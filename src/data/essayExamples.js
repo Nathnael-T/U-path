@@ -1,0 +1,92 @@
+export const essayExamples = [
+  {
+    id: 'personal-project',
+    title: 'The Map with Missing Streets',
+    topic: 'Learning through a personal project',
+    essay: [
+      'When rain filled the unpaved road beside our school, everyone knew which stones to step on. I wondered whether the pattern changed after each storm, so I began recording puddles, blocked drains, and safe paths on a hand-drawn map.',
+      'My first map was mostly guesses. I forgot dates, used symbols that only I understood, and lost two pages when my notebook got wet. I asked neighbors when the flooding started, compared my notes after each rainfall, and taught myself to make a simple digital version. The map did not fix the road, but it helped our student clean-up group choose which drain to clear first.',
+      'I began the project looking for a neat answer. Instead, I learned that useful work improves through questions, revisions, and collaboration. Now, when I see an incomplete problem, I am less eager to hide the gaps and more interested in measuring them carefully.',
+    ],
+    analysis: {
+      centralIdea: 'A small mapping project becomes a lesson about iteration and asking for help.',
+      structure: 'It opens with a specific scene, describes early mistakes and changes, then reflects on the lasting lesson.',
+      details: 'The wet notebook, unclear symbols, rainfall notes, and clean-up group make the project concrete.',
+      reflection: 'The final paragraph explains how the experience changed the writer’s approach to incomplete problems.',
+    },
+    lessons: ['Start with a specific moment instead of a broad claim.', 'Include a problem or revision so the essay has movement.', 'Explain why the experience still affects how you act or think.'],
+    limitation: 'The project’s impact is modest, so the reflection must stay focused on learning rather than exaggerating the result.',
+  },
+  {
+    id: 'family-responsibility',
+    title: 'The Tin Roof Calendar',
+    topic: 'Taking responsibility in a family setting',
+    essay: [
+      'Our small shop had a calendar, but it did not tell us what we owed. My mother marked supplier visits with a blue pen, my younger brother drew footballs over the dates, and I kept a mental list of which shelves needed restocking. That list failed the week I forgot to order cooking oil.',
+      'The next morning, I wrote every recurring task on a sheet of cardboard and taped it beneath the tin roof. I added columns for quantity, delivery day, and the person responsible. My mother corrected my estimates, and my brother learned to mark what he had counted. The cardboard was not sophisticated, but it made our conversations shorter and our mistakes easier to see.',
+      'I used to think responsibility meant quietly remembering everything. The calendar taught me that responsibility can also mean building a system that lets other people participate. At school, I now bring that same habit to group work: I ask what needs to be visible before assuming I must carry it alone.',
+    ],
+    analysis: {
+      centralIdea: 'A family shop teaches the writer to turn private worry into a shared system.',
+      structure: 'The essay moves from a failed memory, to a practical change, to a broader understanding of responsibility.',
+      details: 'The colored pen, football drawings, cooking oil, and cardboard calendar create a believable setting.',
+      reflection: 'The writer connects the home lesson to a changed behavior in school group work.',
+    },
+    lessons: ['Let an ordinary responsibility reveal a personal value.', 'Show the change through an action, not only a statement.', 'Connect the story to a current habit without forcing a grand conclusion.'],
+    limitation: 'The essay does not explain every family circumstance; a longer draft would need to choose carefully what context is necessary.',
+  },
+  {
+    id: 'academic-setback',
+    title: 'The Three-Question Rule',
+    topic: 'Recovering from an academic setback',
+    essay: [
+      'When I received my first chemistry test, I looked at the red marks before I looked at the questions. I had studied by rereading pages and memorizing terms, so I was surprised that the experiment questions felt unfamiliar. My score was not a mystery; my method had prepared me to recognize words, not use ideas.',
+      'For the next unit, I changed one habit at a time. After each lesson, I wrote three questions without looking at my notes, solved one unfamiliar problem, and explained a process aloud to my cousin. At first my explanations stopped halfway through. I brought those gaps to my teacher instead of waiting for the next test to expose them. My scores improved, but more importantly, my mistakes became information I could use.',
+      'The setback did not turn me into a naturally organized student. It made me a more honest one. I now measure studying by what I can retrieve and explain, not by how long my book stays open. That distinction has changed how I approach difficult subjects.',
+    ],
+    analysis: {
+      centralIdea: 'An academic disappointment leads to a specific, testable change in study habits.',
+      structure: 'The writer names the setback, experiments with a new routine, and reflects on a more honest definition of studying.',
+      details: 'The red marks, unfamiliar experiment questions, three-question rule, and explanations to a cousin show the process.',
+      reflection: 'The ending avoids claiming perfection and identifies a durable change in how the writer measures learning.',
+    },
+    lessons: ['Name the old habit honestly without turning the essay into self-criticism.', 'Describe the exact actions that created change.', 'Show improvement as a process, not as an instant transformation.'],
+    limitation: 'The essay focuses on one course and one strategy; a final draft could add a sharper moment showing how the habit worked later.',
+  },
+  {
+    id: 'intellectual-curiosity',
+    title: 'A Sour Question',
+    topic: 'Exploring an intellectual curiosity',
+    essay: [
+      'I first asked why injera batter changes while it rests because my notebook smelled like breakfast. The question sounded too ordinary for a science project, but I wrote it down anyway: what makes one batch sourer than another?',
+      'I compared notes from three batches at home, recording resting time, room temperature, and the bubbles I could see. My measurements were inconsistent because I changed more than one condition at a time. After reading about variables, I repeated the process with the same flour and different resting periods. I did not discover a universal recipe. I discovered how quickly a confident conclusion disappears when the question is not designed carefully.',
+      'The project changed my idea of curiosity. Curiosity is not just collecting interesting facts; it is being willing to make a boring table, notice a weak comparison, and ask a better question. Now I enjoy the moment when an answer creates a more precise question behind it.',
+    ],
+    analysis: {
+      centralIdea: 'A familiar food becomes an entry point into careful scientific questioning.',
+      structure: 'The essay begins with an everyday observation, follows an imperfect investigation, and ends by redefining curiosity.',
+      details: 'The breakfast smell, bubbles, resting time, room temperature, and “boring table” give the intellectual interest a physical shape.',
+      reflection: 'The writer shows that curiosity includes patience and better question design, not just enthusiasm.',
+    },
+    lessons: ['Intellectual topics work best when connected to a lived moment.', 'Include a failed method or complication to make investigation credible.', 'Explain what your process changed about your way of thinking.'],
+    limitation: 'The scientific result remains informal; a stronger revision could clarify what the writer would investigate next without pretending the home experiment was conclusive.',
+  },
+  {
+    id: 'team-collaboration',
+    title: 'The Second Voice',
+    topic: 'Learning from a collaborative activity',
+    essay: [
+      'During our first debate practice, I prepared so many points that I stopped hearing my teammates. When our opening speaker paused, I whispered a correction instead of letting her finish. We lost the round, but the judge’s note was not about our facts. It said our arguments sounded like separate speeches.',
+      'At the next practice, our team tried a rule: before adding an idea, each person had to summarize the point before it. I disliked the silence at first. Then I noticed connections I had missed. One teammate’s example gave evidence to another’s claim, and my research became more useful when I stopped treating it as a script. We still disagreed, but our final outline had one direction instead of four competing ones.',
+      'I used to think being prepared meant being ready with the best sentence. The team taught me that preparation also means making room for someone else’s sentence to improve yours. I still enjoy researching an argument, but I now measure my contribution by what the group can build with it.',
+    ],
+    analysis: {
+      centralIdea: 'A debate team teaches the writer that contribution requires listening, not only preparation.',
+      structure: 'The essay contrasts an early mistake with a team practice that changes how the writer participates.',
+      details: 'The whispered correction, judge’s note, summary rule, silence, and shared outline show collaboration in action.',
+      reflection: 'The conclusion offers a precise shift from valuing the best sentence to valuing what a group can build.',
+    },
+    lessons: ['Use a specific interaction to show a teamwork problem.', 'Let another person or a group practice create the turning point.', 'Define your lesson in a way that can guide future behavior.'],
+    limitation: 'The essay emphasizes the writer’s change more than the team’s final result; that is intentional, but some prompts may call for more context about the activity itself.',
+  },
+]
