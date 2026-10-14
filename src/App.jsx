@@ -8,9 +8,9 @@ import { ProtectedRoute, StatusPage } from './components/ProtectedRoute'
 import { SatPracticePage } from './components/SatPracticePage'
 import { CommonAppGuidePage } from './components/CommonAppGuidePage'
 import { EssayGuidePage } from './components/EssayGuidePage'
+import { OpportunitiesPage } from './components/OpportunitiesPage'
 
 const placeholderPages = {
-  opportunities: ['Opportunities', 'A future collection of scholarships and opportunities for Ethiopian students.'],
   consultation: ['Consultation', 'A future space for guidance on your international college application plan.'],
 }
 
@@ -55,6 +55,8 @@ function App() {
     page = <CommonAppGuidePage />
   } else if (route === 'essay-guide') {
     page = <EssayGuidePage />
+  } else if (route === 'opportunities') {
+    page = <OpportunitiesPage onNavigate={navigate} />
   } else if (route === 'dashboard') {
     page = <ProtectedRoute onNavigate={navigate}><DashboardPage /></ProtectedRoute>
   } else if (placeholderPages[route]) {
