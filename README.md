@@ -19,7 +19,9 @@ Open the local URL shown by Vite, usually `http://localhost:5173`.
 2. In the Supabase dashboard, open the SQL Editor and run `supabase/migrations/202610140001_initial_profiles_and_roles.sql`.
 3. After that, run `supabase/migrations/202610140002_practice_attempts.sql` to enable secure saved SAT practice attempts.
 4. Run `supabase/migrations/202610140003_opportunities_and_applications.sql` to enable the published opportunities directory and student-owned applications.
-5. Copy `.env.example` to `.env` and fill in the project URL and publishable anon key from the project settings:
+5. Run `supabase/migrations/202610140004_consultation_requests.sql` to enable private student consultation requests.
+6. Run `supabase/migrations/202610140005_admin_workflows.sql` to enable database-authorized admin workflows.
+7. Copy `.env.example` to `.env` and fill in the project URL and publishable anon key from the project settings:
 
 ```bash
 copy .env.example .env
@@ -43,4 +45,24 @@ To check a production build:
 npm run build
 ```
 
-The project currently includes the public homepage, authentication foundation, independent SAT-style practice, Common App and opportunities guides, and student-owned opportunity applications. Consultation and admin tools remain placeholders.
+## Admin provisioning
+
+The admin migration does not promote anyone automatically. After the earlier migrations are applied, a trusted project owner must assign the role in the Supabase SQL Editor using the target user's verified Auth UUID:
+
+```sql
+update public.user_roles
+set role = 'admin'
+where user_id = 'USER_UUID_HERE';
+```
+
+Do not expose the service-role key in the browser. The `/admin` route remains unavailable to users whose database role is not `admin`; the database policies are the authorization boundary.
+
+## Release checklist
+
+- Test email sign-up, verification, password recovery, and Google OAuth with live Supabase settings.
+- Test public pages signed out, SAT answer checking, saved attempts, opportunity applications, consultation requests, and dashboard ownership.
+- Provision one trusted admin manually, then test opportunity draft/publish/edit and application/consultation status transitions.
+- Verify a second user cannot read or update another user's records or access `/admin`.
+- Check responsive layouts, keyboard navigation, and error states on the target browsers.
+
+The project includes the public homepage, authentication foundation, independent SAT-style practice, Common App and essay guides, a published opportunities directory, student-owned applications, private consultation requests, a private student dashboard, and database-authorized admin workflows. Admin provisioning and live security behavior require a configured Supabase project.

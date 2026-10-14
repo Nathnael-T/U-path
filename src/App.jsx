@@ -9,10 +9,11 @@ import { SatPracticePage } from './components/SatPracticePage'
 import { CommonAppGuidePage } from './components/CommonAppGuidePage'
 import { EssayGuidePage } from './components/EssayGuidePage'
 import { OpportunitiesPage } from './components/OpportunitiesPage'
+import { ConsultationPage } from './components/ConsultationPage'
+import { StudentDashboardPage } from './components/StudentDashboardPage'
+import { AdminPage } from './components/AdminPage'
 
-const placeholderPages = {
-  consultation: ['Consultation', 'A future space for guidance on your international college application plan.'],
-}
+const placeholderPages = {}
 
 function getRoute() {
   const hashRoute = window.location.hash.replace(/^#/, '')
@@ -57,8 +58,12 @@ function App() {
     page = <EssayGuidePage />
   } else if (route === 'opportunities') {
     page = <OpportunitiesPage onNavigate={navigate} />
+  } else if (route === 'consultation') {
+    page = <ProtectedRoute onNavigate={navigate}><ConsultationPage /></ProtectedRoute>
   } else if (route === 'dashboard') {
-    page = <ProtectedRoute onNavigate={navigate}><DashboardPage /></ProtectedRoute>
+    page = <ProtectedRoute onNavigate={navigate}><StudentDashboardPage /></ProtectedRoute>
+  } else if (route === 'admin') {
+    page = <ProtectedRoute onNavigate={navigate}><AdminPage /></ProtectedRoute>
   } else if (placeholderPages[route]) {
     const [title, description] = placeholderPages[route]
     page = <PlaceholderPage title={title} description={description} />
@@ -99,11 +104,6 @@ function HomePage() {
       </section>
     </main>
   )
-}
-
-function DashboardPage() {
-  const { user } = useAuth()
-  return <main className="mx-auto max-w-5xl px-6 py-16 lg:px-8 lg:py-24"><p className="font-semibold uppercase tracking-[0.2em] text-amber-600">Your space</p><h1 className="mt-4 text-4xl font-bold tracking-tight">Welcome to your dashboard</h1><p className="mt-5 text-lg text-slate-600">You are signed in as {user.email}. Your personalized preparation tools will appear here in a future phase.</p><div className="mt-10 rounded-3xl border border-dashed border-indigo-300 bg-indigo-50 p-8 text-indigo-900"><h2 className="text-xl font-semibold">Dashboard placeholder</h2><p className="mt-2">No application data or admin functionality is available yet.</p></div></main>
 }
 
 export default App
