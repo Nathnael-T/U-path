@@ -1,95 +1,124 @@
-import { essayExamples } from '../data/essayExamples'
+import { useEffect, useState } from 'react'
+import { useLanguage } from '../context/LanguageContext'
+import { supabase } from '../lib/supabase'
 
-const sections = [
-  ['purpose', 'Purpose of the essay'],
-  ['brainstorm', 'Brainstorming'],
-  ['focus', 'Choosing a focused topic'],
-  ['reflection', 'Reflection and growth'],
-  ['craft', 'Details, structure, and voice'],
-  ['process', 'Drafting and revision'],
-  ['integrity', 'Writing with integrity'],
-  ['requirements', 'Prompts and rules'],
-  ['mock-essays', 'Five mock essays'],
-  ['self-review', 'Self-review checklist'],
-]
+const reviewStorageKey = 'collegeprep-essay-self-review-v1'
+const reviewItems = Array.from({ length: 7 }, (_, index) => `essay.review.item${index + 1}`)
+const officialResources = ['https://www.commonapp.org/apply/essay-prompts/', 'https://www.commonapp.org/apply/first-year-students/']
+
+function readReviewState() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(reviewStorageKey) || 'null')
+    return reviewItems.map((_, index) => saved?.[index] === true)
+  } catch {
+    return reviewItems.map(() => false)
+  }
+}
 
 function EssayGuidePage() {
+  const { t, language } = useLanguage()
+  const guide = t('essay.guide')
+  const [examples, setExamples] = useState([])
+  const [examplesLoading, setExamplesLoading] = useState(true)
+  const [examplesError, setExamplesError] = useState(false)
+  const [checkedItems, setCheckedItems] = useState(readReviewState)
+  const completedCount = checkedItems.filter(Boolean).length
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(reviewStorageKey, JSON.stringify(checkedItems))
+    } catch {
+      // The checklist remains interactive for this session when storage is unavailable.
+    }
+  }, [checkedItems])
+
+  useEffect(() => {
+    let active = true
+    setExamplesLoading(true)
+    if (!supabase) {
+      setExamples([])
+      setExamplesError(true)
+      setExamplesLoading(false)
+      return () => { active = false }
+    }
+    supabase.from('essay_examples').select('id, sort_order, content_by_locale').eq('status', 'published').order('sort_order').then(({ data, error }) => {
+      if (!active) return
+      setExamples((data ?? []).map((row) => ({ ...row.content_by_locale?.[language] ?? row.content_by_locale?.en, id: row.id })).filter((example) => example?.title))
+      setExamplesError(Boolean(error))
+      setExamplesLoading(false)
+    }).catch(() => {
+      if (!active) return
+      setExamplesError(true)
+      setExamplesLoading(false)
+    })
+    return () => { active = false }
+  }, [language])
+
+  const retryExamples = () => {
+    setExamplesLoading(true)
+    setExamplesError(false)
+    if (!supabase) { setExamplesError(true); setExamplesLoading(false); return }
+    supabase.from('essay_examples').select('id, sort_order, content_by_locale').eq('status', 'published').order('sort_order').then(({ data, error }) => {
+      setExamples((data ?? []).map((row) => ({ ...row.content_by_locale?.[language] ?? row.content_by_locale?.en, id: row.id })).filter((example) => example?.title))
+      setExamplesError(Boolean(error))
+      setExamplesLoading(false)
+    }).catch(() => { setExamplesError(true); setExamplesLoading(false) })
+  }
+
+  const navigation = [
+    ...guide.sections.map(({ id, title }) => [id, title]),
+    ['mock-essays', guide.examplesTitle],
+    ['self-review', t('essay.review.title')],
+  ]
+
   return (
     <main className="mx-auto max-w-6xl px-6 py-12 lg:px-8 lg:py-16">
       <header className="max-w-3xl">
-        <p className="font-semibold uppercase tracking-[0.2em] text-amber-600">Writing guide</p>
-        <h1 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">Write an essay that sounds like you</h1>
-        <p className="mt-5 text-lg leading-8 text-slate-600">Learn how to find a focused story, develop meaningful reflection, and revise with care. The goal is honest communication—not a formula or a promise of admission.</p>
+        <p className="font-semibold uppercase tracking-[0.2em] text-amber-600">{guide.eyebrow}</p>
+        <h1 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">{guide.title}</h1>
+        <p className="mt-5 text-lg leading-8 text-slate-600">{guide.intro}</p>
       </header>
 
       <div className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
-        <p className="font-semibold">Teaching examples, not submissions</p>
-        <p className="mt-1 text-sm leading-6">The five mock essays below are fictional, original examples for learning. Do not submit them or copy their wording. Use the techniques only to develop your own truthful ideas and voice.</p>
+        <p className="font-semibold">{guide.warningTitle}</p>
+        <p className="mt-1 text-sm leading-6">{guide.warning}</p>
       </div>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <Contents />
+        <nav aria-label={guide.contents} className="self-start lg:sticky lg:top-6">
+          <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-slate-500">{guide.contents}</h2>
+          <ol className="mt-3 grid gap-2 border-s border-slate-200 ps-4 text-sm">
+            {navigation.map(([id, label]) => <li key={id}><a href={`#${id}`} className="text-slate-600 hover:text-indigo-700">{label}</a></li>)}
+          </ol>
+        </nav>
         <article className="min-w-0 space-y-12">
-          <GuideSection id="purpose" title="1. Understand the purpose of a personal essay">
-            <p>A personal essay gives an admissions reader context about you beyond a list of courses, grades, and activities. It can reveal how you notice the world, respond to difficulty, make meaning, or grow through an experience.</p>
-            <p>An effective essay does not need an extraordinary event. A precise story about an ordinary responsibility can be more revealing than a dramatic summary. Focus on what the experience means to you now.</p>
-          </GuideSection>
-
-          <GuideSection id="brainstorm" title="2. Brainstorm meaningful material">
-            <p>Make a list before choosing a topic. Look for moments connected to:</p>
-            <Checklist items={['An interest you follow when no one is grading you.', 'A responsibility at home, school, work, or in your community.', 'A challenge, mistake, or disappointment that changed your approach.', 'A question that made you investigate, practice, or listen differently.', 'A small moment of growth that would be invisible on a résumé.']} />
-            <p className="mt-5">For each idea, ask: What happened? What did I do? What did I notice? What changed in my thinking or behavior? If you can answer only what happened, keep brainstorming.</p>
-          </GuideSection>
-
-          <GuideSection id="focus" title="3. Choose a focused topic">
-            <p>Choose a topic that gives you room to tell one story and reflect on it. A useful topic usually has a clear before, during, and after—even if the change is subtle.</p>
-            <Checklist items={['Avoid trying to summarize your entire life or list every achievement.', 'Avoid choosing a topic only because you think it sounds impressive.', 'Avoid turning hardship into a competition or sharing private details you do not want to explain.', 'Avoid a conclusion that simply says you learned to work hard, unless the essay shows exactly how.']} />
-          </GuideSection>
-
-          <GuideSection id="reflection" title="4. Show reflection and personal growth">
-            <p>Reflection is the part that answers “so what?” It can explain a changed assumption, a new habit, a tension you still think about, or a more honest understanding of your role.</p>
-            <p>Do not attach a lesson to every sentence. Let concrete scenes carry the story, then use a few thoughtful lines to show what you understand now. Growth can be incomplete; you do not need to claim that one event solved everything.</p>
-          </GuideSection>
-
-          <GuideSection id="craft" title="5. Use details, structure, and an authentic voice">
-            <Checklist items={['Concrete details: include a sound, object, action, place, or exact choice that helps the reader enter the moment.', 'Clear structure: guide the reader from a starting situation through development to reflection.', 'Authentic voice: use words you would naturally say after careful editing.', 'Selective context: explain only the background needed to understand the story.']} />
-            <p className="mt-5">A polished essay is not the same as an essay filled with complicated vocabulary. Clarity and specificity usually make your voice stronger.</p>
-          </GuideSection>
-
-          <GuideSection id="process" title="6. Draft, revise, proofread, and seek useful feedback">
-            <ol className="list-decimal space-y-2 pl-5">
-              <li><strong>Draft quickly:</strong> get the story and reflection onto the page before perfecting sentences.</li>
-              <li><strong>Revise for meaning:</strong> remove summary, sharpen the central thread, and add details where the reader needs them.</li>
-              <li><strong>Revise for shape:</strong> check the opening, transitions, pacing, and ending.</li>
-              <li><strong>Proofread:</strong> read aloud, check names and facts, and correct grammar without flattening your voice.</li>
-              <li><strong>Ask for feedback:</strong> ask a trusted reader what they understood, where they wanted more detail, and what felt most like you.</li>
-            </ol>
-            <p className="mt-5">A useful reader should help you make decisions, not rewrite the essay for you.</p>
-          </GuideSection>
-
-          <GuideSection id="integrity" title="7. Write with integrity">
-            <p>Your essay should represent your own experiences, ideas, and writing. Do not plagiarize, fabricate events, inflate responsibilities, or let an editor or tool replace your voice. Feedback and proofreading can help; the story and final decisions must remain yours.</p>
-            <p>When a detail is private or difficult, you may choose another truthful topic. You never need to disclose trauma to prove resilience.</p>
-          </GuideSection>
-
-          <GuideSection id="requirements" title="8. Review current prompts and rules">
-            <p>Before drafting, read each college’s current personal-essay prompt, word limit, optional-or-required status, supplements, and submission instructions. Requirements can change by college and application cycle.</p>
-            <p>Use the <ResourceLink href="https://www.commonapp.org/apply/essay-prompts/">official Common App essay prompts</ResourceLink> and the <ResourceLink href="https://www.commonapp.org/apply/first-year-students/">official first-year application guide</ResourceLink>, then verify college-specific requirements in the application and on the college’s official website.</p>
-          </GuideSection>
+          {guide.sections.map((section) => <GuideSection key={section.id} section={section} />)}
 
           <section id="mock-essays" className="scroll-mt-6">
-            <div className="max-w-3xl"><h2 className="text-3xl font-bold tracking-tight">Five fictional mock essays</h2><p className="mt-4 leading-7 text-slate-600">Each example uses a different kind of story. Read the essay first, then expand the analysis to study the choices behind it.</p></div>
-            <div className="mt-8 space-y-8">{essayExamples.map((example, index) => <MockEssay key={example.id} example={example} number={index + 1} />)}</div>
-          </section>
-
-          <section id="self-review" className="scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
-            <h2 className="text-2xl font-bold tracking-tight">Self-review checklist</h2>
-            <ul className="mt-5 space-y-3 text-slate-600">{['Is the essay centered on one clear experience, question, or idea?', 'Can a reader see what I did and noticed—not only what happened?', 'Does the reflection explain why the story matters to me now?', 'Are the details accurate, specific, and genuinely mine?', 'Does the wording sound like me after editing?', 'Did I check the current prompt, word limit, and submission rules?', 'Have I proofread without asking someone else to write it?'].map((item) => <li key={item} className="flex gap-3"><span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-indigo-300 text-indigo-700" aria-hidden="true">✓</span><span>{item}</span></li>)}</ul>
+            <div className="max-w-3xl"><h2 className="text-3xl font-bold tracking-tight">{guide.examplesTitle}</h2><p className="mt-4 leading-7 text-slate-600">{guide.examplesIntro}</p></div>
+            {examplesLoading ? <p className="mt-6 text-slate-600">{t('cms.loading')}</p> : examplesError ? <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950"><p>{t('cms.loadError')}</p><button type="button" onClick={retryExamples} className="mt-3 rounded-full border border-amber-700 px-4 py-2 font-semibold">{t('cms.retry')}</button></div> : examples.length === 0 ? <p className="mt-6 text-slate-600">{t('cms.emptyEssay')}</p> : <div className="mt-8 space-y-8">{examples.map((example, index) => <MockEssay key={example.id} example={example} number={index + 1} guide={guide} />)}</div>}
           </section>
 
           <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
-            <h2 className="text-xl font-semibold">Official writing resources</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2"><ResourceLink href="https://www.commonapp.org/apply/essay-prompts/">Common App essay prompts</ResourceLink><ResourceLink href="https://www.commonapp.org/apply/first-year-students/">Common App first-year guide</ResourceLink></div>
+            <h2 className="text-xl font-semibold">{guide.resources}</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">{officialResources.map((href, index) => <ResourceLink key={href} href={href}>{guide.resourceLabels[index]}</ResourceLink>)}</div>
+          </section>
+
+          <section id="self-review" aria-labelledby="self-review-title" className="scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+            <h2 id="self-review-title" className="text-2xl font-bold tracking-tight">{t('essay.review.title')}</h2>
+            <p id="essay-review-progress" role="status" aria-live="polite" className="mt-2 text-sm font-semibold text-slate-600">{t('essay.review.progress', { complete: completedCount, total: reviewItems.length })}</p>
+            <ul className="mt-5 space-y-3">{reviewItems.map((key, index) => <li key={key}>
+              <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${checkedItems[index] ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200 bg-white hover:border-indigo-200'}`}>
+                <input type="checkbox" checked={checkedItems[index]} aria-label={`${t('essay.review.itemLabel', { number: index + 1 })}: ${t(key)}`} aria-describedby="essay-review-progress" onChange={(event) => setCheckedItems((current) => current.map((checked, itemIndex) => itemIndex === index ? event.target.checked : checked))} className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500" />
+                <span className={checkedItems[index] ? 'font-medium text-slate-800' : 'text-slate-600'}>{t(key)}</span>
+              </label>
+            </li>)}</ul>
+          </section>
+
+          <section aria-labelledby="essay-consultation-title" className="rounded-3xl bg-[var(--color-forest)] p-6 text-white sm:p-8">
+            <h2 id="essay-consultation-title" className="text-2xl font-bold">{t('essay.consultation.heading')}</h2>
+            <p className="mt-3 max-w-2xl leading-7 text-white/80">{t('essay.consultation.description')}</p>
+            <a href="#consultation" className="mt-6 inline-flex min-h-12 items-center justify-center rounded-full bg-[var(--color-mustard)] px-6 py-3 text-center font-semibold text-[var(--color-ink)] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{t('essay.consultation.button')}</a>
           </section>
         </article>
       </div>
@@ -97,24 +126,32 @@ function EssayGuidePage() {
   )
 }
 
-function Contents() {
-  return <nav aria-label="Essay guide contents" className="self-start lg:sticky lg:top-6"><h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-slate-500">Contents</h2><ol className="mt-3 grid gap-2 border-l border-slate-200 pl-4 text-sm">{sections.map(([id, label]) => <li key={id}><a href={`#${id}`} className="text-slate-600 hover:text-indigo-700">{label}</a></li>)}</ol></nav>
+function GuideSection({ section }) {
+  const { id, title, paragraphs, checklist, steps } = section
+  return <section id={id} className="scroll-mt-6"><h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h2>
+    {paragraphs.map((paragraph, index) => <p key={`${id}-paragraph-${index}`} className="mt-4 leading-7 text-slate-600">{paragraph}</p>)}
+    {checklist && <ul className="mt-5 space-y-3">{checklist.map((item) => <li key={item} className="flex gap-3 leading-7 text-slate-600"><span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-amber-400" aria-hidden="true" /><span>{item}</span></li>)}</ul>}
+    {steps && <ol className="mt-4 list-decimal space-y-2 ps-5">{steps.map(({ label, text }) => <li key={label}><strong>{label}</strong> {text}</li>)}</ol>}
+  </section>
 }
 
-function GuideSection({ id, title, children }) {
-  return <section id={id} className="scroll-mt-6"><h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h2><div className="mt-4 space-y-3 leading-7 text-slate-600">{children}</div></section>
+function MockEssay({ example, number, guide }) {
+  return <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+    <p className="text-sm font-semibold uppercase tracking-[0.15em] text-amber-600">{guide.mockLabel.replace('{number}', number)}</p>
+    <h3 className="mt-3 text-2xl font-bold tracking-tight">{example.title}</h3>
+    <p className="mt-2 text-sm font-semibold text-slate-500">{guide.approach} {example.topic}</p>
+    <div className="mt-6 space-y-4 border-s-2 border-indigo-100 ps-5 text-base leading-7 text-slate-700">{example.essay.map((paragraph, index) => <p key={`${example.id}-essay-${index}`}>{paragraph}</p>)}</div>
+    <details className="mt-6 rounded-2xl bg-slate-50 p-4"><summary className="cursor-pointer font-semibold text-indigo-800">{guide.readAnalysis}</summary>
+      <div className="mt-4 space-y-4 text-sm leading-6 text-slate-600"><AnalysisList analysis={example.analysis} guide={guide} />
+        <div><h4 className="font-semibold text-slate-900">{guide.practicalLessons}</h4><ul className="mt-2 list-disc space-y-1 ps-5">{example.lessons.map((lesson) => <li key={lesson}>{lesson}</li>)}</ul></div>
+        <p><strong className="text-slate-900">{guide.limitation}</strong> {example.limitation}</p>
+      </div>
+    </details>
+  </article>
 }
 
-function Checklist({ items }) {
-  return <ul className="space-y-3">{items.map((item) => <li key={item} className="flex gap-3"><span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-amber-400" aria-hidden="true" /><span>{item}</span></li>)}</ul>
-}
-
-function MockEssay({ example, number }) {
-  return <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"><p className="text-sm font-semibold uppercase tracking-[0.15em] text-amber-600">Fictional teaching example {number}</p><h3 className="mt-3 text-2xl font-bold tracking-tight">{example.title}</h3><p className="mt-2 text-sm font-semibold text-slate-500">Approach: {example.topic}</p><div className="mt-6 space-y-4 border-l-2 border-indigo-100 pl-5 text-base leading-7 text-slate-700">{example.essay.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</div><details className="mt-6 rounded-2xl bg-slate-50 p-4"><summary className="cursor-pointer font-semibold text-indigo-800">Read the analysis and lessons</summary><div className="mt-4 space-y-4 text-sm leading-6 text-slate-600"><AnalysisList analysis={example.analysis} /><div><h4 className="font-semibold text-slate-900">Practical lessons</h4><ul className="mt-2 list-disc space-y-1 pl-5">{example.lessons.map((lesson) => <li key={lesson}>{lesson}</li>)}</ul></div><p><strong className="text-slate-900">A possible limitation:</strong> {example.limitation}</p></div></details></article>
-}
-
-function AnalysisList({ analysis }) {
-  return <dl className="grid gap-3"><div><dt className="font-semibold text-slate-900">Central idea</dt><dd>{analysis.centralIdea}</dd></div><div><dt className="font-semibold text-slate-900">Structure</dt><dd>{analysis.structure}</dd></div><div><dt className="font-semibold text-slate-900">Specific details</dt><dd>{analysis.details}</dd></div><div><dt className="font-semibold text-slate-900">Reflection</dt><dd>{analysis.reflection}</dd></div></dl>
+function AnalysisList({ analysis, guide }) {
+  return <dl className="grid gap-3"><div><dt className="font-semibold text-slate-900">{guide.centralIdea}</dt><dd>{analysis.centralIdea}</dd></div><div><dt className="font-semibold text-slate-900">{guide.structure}</dt><dd>{analysis.structure}</dd></div><div><dt className="font-semibold text-slate-900">{guide.details}</dt><dd>{analysis.details}</dd></div><div><dt className="font-semibold text-slate-900">{guide.reflection}</dt><dd>{analysis.reflection}</dd></div></dl>
 }
 
 function ResourceLink({ href, children }) {

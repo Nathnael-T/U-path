@@ -1,17 +1,22 @@
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 
-function ProtectedRoute({ children, onNavigate }) {
+function ProtectedRoute({ children, onNavigate, returnTo }) {
   const { user, loading } = useAuth()
+  const { t } = useLanguage()
 
   if (loading) {
-    return <StatusPage title="Checking your account…">Please wait while we restore your session.</StatusPage>
+    return <StatusPage title={t('common.checkingAccount')}>{t('common.restoreSession')}</StatusPage>
   }
 
   if (!user) {
     return (
-      <StatusPage title="Sign in required">
-        <p>You need an account to view this page.</p>
-        <button type="button" onClick={() => onNavigate('auth/signin')} className="mt-6 rounded-full bg-indigo-700 px-5 py-3 font-semibold text-white">Go to sign in</button>
+      <StatusPage title={t('common.signInRequired')}>
+        <p>{t('common.needAccount')}</p>
+        <button type="button" onClick={() => {
+          try { window.sessionStorage.setItem('collegeprep-auth-return-route', returnTo) } catch { /* Sign-in still works if storage is unavailable. */ }
+          onNavigate('auth/signin')
+        }} className="mt-6 rounded-full bg-indigo-700 px-5 py-3 font-semibold text-white">{t('common.goToSignIn')}</button>
       </StatusPage>
     )
   }

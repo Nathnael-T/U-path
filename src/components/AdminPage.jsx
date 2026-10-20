@@ -1,105 +1,289 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useLanguage } from '../context/LanguageContext'
+import { AdminLearningContent } from './AdminLearningContent'
+import { ConsultantApplicationsSection } from './ConsultantApplicationsSection'
+import { ConsultationScheduleAction } from './ConsultationScheduleAction'
+import { ConsultationSessionsManager } from './ConsultationSessionsManager'
 
-const emptyOpportunity = { title: '', organization: '', summary: '', eligibility: '', deadline: '', official_url: '', publication_status: 'draft', application_questions: '' }
+const emptyOpportunity = { title: '', organization: '', summary: '', eligibility: '', deadline: '', official_url: '', publication_status: 'draft', application_questions: '', opportunity_type: '', location_scope: '', location_details: '', work_arrangement: '', compensation_type: '', field_of_interest: '' }
+const metadataOptions = {
+  opportunity_type: ['volunteering', 'internship'],
+  location_scope: ['ethiopia', 'international', 'remote'],
+  work_arrangement: ['remote', 'in_person', 'hybrid'],
+  compensation_type: ['paid', 'voluntary_unpaid', 'expenses_stipend'],
+  field_of_interest: ['technology', 'education', 'environment_community', 'business_entrepreneurship', 'health_science', 'other'],
+}
 
 function AdminPage() {
+  const { t, language } = useLanguage()
   const [authorized, setAuthorized] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [dataLoadError, setDataLoadError] = useState(false)
   const [error, setError] = useState('')
   const [opportunities, setOpportunities] = useState([])
   const [applications, setApplications] = useState([])
   const [consultations, setConsultations] = useState([])
+  const [essayExamples, setEssayExamples] = useState([])
+  const [practiceQuestions, setPracticeQuestions] = useState([])
+  const [consultantApplications, setConsultantApplications] = useState([])
+  const [consultantLoadError, setConsultantLoadError] = useState(false)
+  const [consultantInvitationStatuses, setConsultantInvitationStatuses] = useState([])
+  const [consultantInvitationLoadError, setConsultantInvitationLoadError] = useState(false)
   const [opportunity, setOpportunity] = useState(emptyOpportunity)
   const [editingId, setEditingId] = useState(null)
   const [savingOpportunity, setSavingOpportunity] = useState(false)
+  const [activeView, setActiveView] = useState('overview')
 
-  const loadAdminData = async () => {
+  const loadAdminData = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    setDataLoadError(false)
     if (!supabase) {
-      setError('Supabase is not configured. Admin data was not loaded.')
-      setLoading(false)
-      return
-    }
-    const { data: isAdmin, error: authError } = await supabase.rpc('is_admin')
-    if (authError) {
-      setError('Admin authorization could not be checked. Apply the admin migration and try again.')
+      setError(t('admin.error.config'))
       setAuthorized(false)
       setLoading(false)
       return
     }
-    setAuthorized(Boolean(isAdmin))
-    if (!isAdmin) {
+
+    try {
+      const { data: isAdmin, error: authError } = await supabase.rpc('is_admin')
+      if (authError) {
+        setError(t('admin.error.auth'))
+        setAuthorized(false)
+        setLoading(false)
+        return
+      }
+      setAuthorized(Boolean(isAdmin))
+      if (!isAdmin) {
+        setLoading(false)
+        return
+      }
+
+      const [opportunitiesResult, applicationsResult, consultationsResult, essaysResult, questionsResult, consultantResult, invitationStatusesResult] = await Promise.all([
+        supabase.from('opportunities').select('*').order('created_at', { ascending: false }),
+        supabase.from('opportunity_applications').select('*').order('created_at', { ascending: false }),
+        supabase.from('consultation_requests').select('*').order('created_at', { ascending: false }),
+        supabase.from('essay_examples').select('*').order('sort_order').order('created_at'),
+        supabase.rpc('admin_list_practice_questions'),
+        supabase.rpc('admin_list_consultant_applications'),
+        supabase.rpc('admin_list_consultant_invitation_status'),
+      ])
+      const failed = [opportunitiesResult, applicationsResult, consultationsResult, essaysResult, questionsResult].some((result) => result.error)
+      setDataLoadError(failed)
+      if (failed) setError(t('admin.error.load'))
+      setOpportunities(opportunitiesResult.data ?? [])
+      setApplications(applicationsResult.data ?? [])
+      setConsultations(consultationsResult.data ?? [])
+      setEssayExamples(essaysResult.data ?? [])
+      setPracticeQuestions(questionsResult.data ?? [])
+      setConsultantApplications(consultantResult.data ?? [])
+      setConsultantLoadError(Boolean(consultantResult.error))
+      setConsultantInvitationStatuses(invitationStatusesResult.data ?? [])
+      setConsultantInvitationLoadError(Boolean(invitationStatusesResult.error))
+    } catch {
+      setError(t('admin.error.load'))
+      setDataLoadError(true)
+      setConsultantLoadError(true)
+      setConsultantInvitationLoadError(true)
+    } finally {
       setLoading(false)
-      return
     }
+  }, [t])
 
-    const [opportunitiesResult, applicationsResult, consultationsResult] = await Promise.all([
-      supabase.from('opportunities').select('*').order('created_at', { ascending: false }),
-      supabase.from('opportunity_applications').select('*').order('created_at', { ascending: false }),
-      supabase.from('consultation_requests').select('*').order('created_at', { ascending: false }),
-    ])
-    const failed = [opportunitiesResult, applicationsResult, consultationsResult].find((result) => result.error)
-    if (failed) setError('Some admin data could not be loaded. Check the migration order and database permissions.')
-    setOpportunities(opportunitiesResult.data ?? [])
-    setApplications(applicationsResult.data ?? [])
-    setConsultations(consultationsResult.data ?? [])
-    setLoading(false)
-  }
-
-  useEffect(() => { loadAdminData() }, [])
+  useEffect(() => { loadAdminData() }, [loadAdminData])
 
   const updateOpportunityField = (event) => setOpportunity((current) => ({ ...current, [event.target.name]: event.target.value }))
 
   const saveOpportunity = async (event) => {
     event.preventDefault()
     setError('')
-    setSavingOpportunity(true)
-    const payload = {
-      ...opportunity,
-      deadline: opportunity.deadline || null,
-      application_questions: opportunity.application_questions.split('\n').map((question) => question.trim()).filter(Boolean),
-    }
-    const request = editingId
-      ? supabase.from('opportunities').update(payload).eq('id', editingId).select().single()
-      : supabase.from('opportunities').insert(payload).select().single()
-    const { error: saveError } = await request
-    setSavingOpportunity(false)
-    if (saveError) {
-      setError('The opportunity could not be saved. Check every field and your admin permissions.')
+    const invalidMetadata = Object.entries(metadataOptions).some(([field, allowed]) => opportunity[field] && !allowed.includes(opportunity[field]))
+    if (invalidMetadata) {
+      setError(t('admin.opMeta.validation'))
       return
     }
-    setOpportunity(emptyOpportunity)
-    setEditingId(null)
-    await loadAdminData()
+    setSavingOpportunity(true)
+    const payload = {
+      title: opportunity.title.trim(),
+      organization: opportunity.organization.trim(),
+      summary: opportunity.summary.trim(),
+      eligibility: opportunity.eligibility.trim(),
+      deadline: opportunity.deadline || null,
+      official_url: opportunity.official_url.trim(),
+      publication_status: opportunity.publication_status,
+      application_questions: opportunity.application_questions.split('\n').map((question) => question.trim()).filter(Boolean),
+      opportunity_type: opportunity.opportunity_type || null,
+      location_scope: opportunity.location_scope || null,
+      location_details: opportunity.location_details.trim() || null,
+      work_arrangement: opportunity.work_arrangement || null,
+      compensation_type: opportunity.compensation_type || null,
+      field_of_interest: opportunity.field_of_interest || null,
+    }
+    try {
+      const request = editingId
+        ? supabase.from('opportunities').update(payload).eq('id', editingId).select().single()
+        : supabase.from('opportunities').insert(payload).select().single()
+      const { error: saveError } = await request
+      if (saveError) {
+        setError(t('admin.error.save'))
+        return
+      }
+      setOpportunity(emptyOpportunity)
+      setEditingId(null)
+      await loadAdminData()
+    } catch {
+      setError(t('admin.error.save'))
+    } finally {
+      setSavingOpportunity(false)
+    }
   }
 
   const changeStatus = async (table, id, status) => {
     setError('')
-    const { error: updateError } = await supabase.from(table).update({ status }).eq('id', id)
-    if (updateError) setError('That status change was rejected. The record may already be closed or the migration may be missing.')
-    else await loadAdminData()
+    try {
+      const { error: updateError } = await supabase.from(table).update({ status }).eq('id', id)
+      if (updateError) setError(t('admin.error.status'))
+      else await loadAdminData()
+    } catch {
+      setError(t('admin.error.status'))
+    }
   }
 
-  if (loading) return <main className="mx-auto max-w-6xl px-6 py-16 lg:px-8"><p className="text-slate-600">Checking administrator access…</p></main>
-  if (!authorized) return <main className="mx-auto max-w-3xl px-6 py-16 lg:px-8"><h1 className="text-4xl font-bold">Administrator access required</h1><p className="mt-5 text-slate-600">This area is restricted. No role was changed automatically.</p>{error && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{error}</p>}</main>
+  const reviewConsultantApplication = async ({ id, decision, publicReason, adminNotes }) => {
+    const { error: reviewError } = await supabase.rpc('admin_review_consultant_application', {
+      p_application_id: id,
+      p_decision: decision,
+      p_public_rejection_reason: publicReason,
+      p_admin_notes: adminNotes,
+    })
+    if (reviewError) return false
+    await loadAdminData()
+    return true
+  }
+
+  const inviteConsultantApplication = async (applicationId) => {
+    const { error: inviteError } = await supabase.functions.invoke('invite-consultant-applicant', {
+      body: { applicationId },
+    })
+    if (inviteError) {
+      let code = ''
+      try {
+        const response = inviteError.context
+        if (response && typeof response.json === 'function') {
+          const payload = await response.json()
+          code = payload?.code || ''
+        }
+      } catch {
+        code = ''
+      }
+      return { ok: false, code }
+    }
+    await loadAdminData()
+    return { ok: true }
+  }
+
+  if (loading && authorized === null) return <main className="mx-auto max-w-6xl px-6 py-16 lg:px-8"><p className="text-slate-600">{t('admin.view.loading')}</p></main>
+  if (!authorized) return <main className="mx-auto max-w-3xl px-6 py-16"><h1 className="text-4xl font-bold">{t('admin.accessRequired')}</h1><p className="mt-5 text-slate-600">{t('admin.restricted')}</p>{error && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{error}</p>}</main>
+
+  const pendingConsultations = consultations.filter((item) => item.status === 'new' || item.status === 'under_review').length
+  const applicationsById = new Map(consultantApplications.map((application) => [application.id, application]))
+  const schedulableConsultants = [...new Map(consultantInvitationStatuses
+    .filter((invitation) => invitation.invitation_status === 'accepted' && invitation.invited_user_id)
+    .map((invitation) => {
+      const application = applicationsById.get(invitation.application_id)
+      return [invitation.invited_user_id, {
+        id: invitation.invited_user_id,
+        label: application ? `${application.full_name} — ${application.email}` : invitation.invited_user_id,
+      }]
+    })).values()]
+  const recentActivity = [
+    ...consultations.map((item) => ({ id: `consultation-${item.id}`, title: item.topic, kind: t('admin.view.consultationActivity'), status: item.status, createdAt: item.created_at })),
+    ...applications.map((item) => ({ id: `application-${item.id}`, title: t('admin.view.applicationActivity'), kind: t('admin.view.applicationActivity'), status: item.status, createdAt: item.created_at })),
+  ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 6)
+  const metricValue = (value) => dataLoadError ? '—' : value
 
   return (
-    <main className="mx-auto max-w-7xl px-6 py-12 lg:px-8 lg:py-16">
-      <p className="font-semibold uppercase tracking-[0.2em] text-amber-600">Trusted workflow</p>
-      <h1 className="mt-4 text-4xl font-bold tracking-tight">Admin workspace</h1>
-      <p className="mt-5 max-w-3xl text-lg text-slate-600">Verify every opportunity against its official source before publishing. Student submissions are private and should only be reviewed for the intended workflow.</p>
-      {error && <p role="alert" className="mt-6 rounded-xl bg-rose-50 p-4 text-sm text-rose-800">{error}</p>}
-      <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8" aria-labelledby="opportunity-management"><h2 id="opportunity-management" className="text-2xl font-bold">Opportunities</h2><form onSubmit={saveOpportunity} className="mt-5 grid gap-4 md:grid-cols-2"><AdminInput label="Title" name="title" value={opportunity.title} onChange={updateOpportunityField} required /><AdminInput label="Organization" name="organization" value={opportunity.organization} onChange={updateOpportunityField} required /><AdminInput label="Official URL" name="official_url" type="url" value={opportunity.official_url} onChange={updateOpportunityField} required /><AdminInput label="Deadline" name="deadline" type="date" value={opportunity.deadline} onChange={updateOpportunityField} /><AdminTextArea label="Summary" name="summary" value={opportunity.summary} onChange={updateOpportunityField} required /><AdminTextArea label="Eligibility" name="eligibility" value={opportunity.eligibility} onChange={updateOpportunityField} required /><AdminTextArea label="Application questions, one per line" name="application_questions" value={opportunity.application_questions} onChange={updateOpportunityField} /><label className="text-sm font-semibold text-slate-700">Publication status<select className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal" name="publication_status" value={opportunity.publication_status} onChange={updateOpportunityField}><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label><div className="flex items-center gap-3 md:col-span-2"><button disabled={savingOpportunity} className="rounded-full bg-indigo-700 px-5 py-3 font-semibold text-white disabled:opacity-60">{savingOpportunity ? 'Saving…' : editingId ? 'Save changes' : 'Create opportunity'}</button>{editingId && <button type="button" onClick={() => { setOpportunity(emptyOpportunity); setEditingId(null) }} className="rounded-full border border-slate-300 px-5 py-3 font-semibold">Cancel edit</button>}</div></form><div className="mt-8 space-y-3">{opportunities.map((item) => <div key={item.id} className="flex flex-col gap-3 rounded-2xl bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold">{item.title}</p><p className="text-sm text-slate-600">{item.organization} · {item.publication_status}</p></div><button type="button" onClick={() => { setEditingId(item.id); setOpportunity({ ...item, deadline: item.deadline || '', application_questions: (item.application_questions || []).join('\n') }) }} className="rounded-full border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700">Edit</button></div>)}</div></section>
-      <ReviewSection title="Applications" empty="No applications to review yet.">{applications.map((item) => <ReviewItem key={item.id} title="Opportunity application" subtitle={`Submitted ${new Date(item.created_at).toLocaleString()} · User ${item.user_id}`} status={item.status} options={['under_review', 'accepted', 'rejected']} onStatus={(status) => changeStatus('opportunity_applications', item.id, status)} details={<><p><strong>Grade:</strong> {item.grade_level}</p><p><strong>Motivation:</strong> {item.motivation}</p><p><strong>Experience:</strong> {item.relevant_experience || 'Not provided'}</p><p><strong>Skills:</strong> {item.skills || 'Not provided'}</p><p><strong>Achievements:</strong> {item.achievements || 'Not provided'}</p><p><strong>Availability:</strong> {item.availability}</p><p><strong>Opportunity questions:</strong> {Object.keys(item.responses || {}).length ? JSON.stringify(item.responses) : 'None'}</p></>} />)}</ReviewSection>
-      <ReviewSection title="Consultation requests" empty="No consultation requests to review yet.">{consultations.map((item) => <ReviewItem key={item.id} title={item.topic} subtitle={`${item.account_name} · ${item.account_email} · Submitted ${new Date(item.created_at).toLocaleString()}`} status={item.status} options={['under_review', 'completed']} onStatus={(status) => changeStatus('consultation_requests', item.id, status)} details={<><p><strong>Grade:</strong> {item.grade_level}</p><p><strong>Application term:</strong> {item.intended_term}</p><p><strong>Countries:</strong> {item.target_countries}</p><p><strong>Background and goals:</strong> {item.background}</p><p><strong>Questions:</strong> {item.questions}</p><p><strong>Contact:</strong> {item.preferred_contact_method}</p></>} />)}</ReviewSection>
+    <main className="mx-auto grid max-w-[1500px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:px-8 lg:py-8">
+      <AdminSidebar activeView={activeView} setActiveView={setActiveView} t={t} />
+      <div className="min-w-0">
+        <div className="mb-6 flex flex-col gap-4 border-b border-[var(--color-border)] pb-5 sm:flex-row sm:items-end sm:justify-between">
+          <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--color-terracotta)]">{t('admin.eyebrow')}</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{activeView === 'overview' ? t('admin.view.title') : activeView === 'consultations' ? t('admin.nav.consultations') : activeView === 'sessions' ? t('session.admin.title') : activeView === 'opportunities' ? t('admin.nav.opportunities') : activeView === 'consultant-applications' ? t('admin.consultant.title') : t(activeView === 'essay-content' ? 'admin.content.essays' : 'admin.content.questions')}</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{activeView === 'overview' ? t('admin.view.description') : activeView === 'consultant-applications' ? t('admin.consultant.description') : activeView === 'sessions' ? t('session.admin.intro') : t('admin.intro')}</p></div>
+          <button type="button" onClick={loadAdminData} disabled={loading} className="w-fit rounded-full border border-[var(--color-border-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-forest)] hover:bg-[var(--color-forest-soft)] disabled:opacity-60">{loading ? t('common.loading') : t('admin.view.retry')}</button>
+        </div>
+        {error && <div role="alert" className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"><span>{error}</span>{dataLoadError && <button type="button" onClick={loadAdminData} className="w-fit font-semibold underline underline-offset-2">{t('admin.view.retry')}</button>}</div>}
+
+        {activeView === 'overview' && <Overview consultations={consultations} applications={applications} opportunities={opportunities} pending={pendingConsultations} metricValue={metricValue} recentActivity={recentActivity} dataLoadError={dataLoadError} setActiveView={setActiveView} t={t} language={language} />}
+        {activeView === 'consultations' && <ReviewSection title={t('admin.nav.consultations')} empty={t('admin.view.noConsultations')} count={consultations.length} countLabel={t('admin.view.count', { count: consultations.length })}>{consultations.map((item) => <ReviewItem key={item.id} title={item.topic} subtitle={t('admin.submittedConsultation', { name: item.account_name, email: item.account_email, date: new Date(item.created_at).toLocaleString(language) })} status={item.status} options={['under_review', 'completed']} onStatus={(status) => changeStatus('consultation_requests', item.id, status)} actions={item.status === 'new' || item.status === 'under_review' ? <ConsultationScheduleAction request={item} consultants={schedulableConsultants} consultantsUnavailable={consultantInvitationLoadError} onSuccess={loadAdminData} /> : <p className="text-sm text-slate-600">{t('session.schedule.ineligible')}</p>} details={<><p><strong>{t('admin.grade')}</strong> {item.grade_level}</p><p><strong>{t('admin.applicationTerm')}</strong> {item.intended_term}</p><p><strong>{t('admin.countries')}</strong> {item.target_countries}</p><p><strong>{t('admin.background')}</strong> {item.background}</p><p><strong>{t('admin.questionsLabel')}</strong> {item.questions}</p><p><strong>{t('admin.contact')}</strong> {t(`consultation.method.${item.preferred_contact_method}`)}</p></>} />)}</ReviewSection>}
+        {activeView === 'sessions' && <ConsultationSessionsManager consultants={schedulableConsultants} />}
+        {activeView === 'opportunities' && <div className="space-y-6"><OpportunityManager opportunity={opportunity} setOpportunity={setOpportunity} editingId={editingId} setEditingId={setEditingId} savingOpportunity={savingOpportunity} onFieldChange={updateOpportunityField} onSubmit={saveOpportunity} opportunities={opportunities} t={t} /><ReviewSection title={t('admin.applications')} empty={t('admin.view.noApplications')} count={applications.length} countLabel={t('admin.view.count', { count: applications.length })}>{applications.map((item) => <ReviewItem key={item.id} title={t('admin.opportunityApplication')} subtitle={t('admin.submittedBy', { date: new Date(item.created_at).toLocaleString(language), user: item.user_id })} status={item.status} options={['under_review', 'accepted', 'rejected']} onStatus={(status) => changeStatus('opportunity_applications', item.id, status)} details={<><p><strong>{t('admin.grade')}</strong> {item.grade_level}</p><p><strong>{t('admin.motivation')}</strong> {item.motivation}</p><p><strong>{t('admin.experience')}</strong> {item.relevant_experience || t('admin.notProvided')}</p><p><strong>{t('admin.skills')}</strong> {item.skills || t('admin.notProvided')}</p><p><strong>{t('admin.achievements')}</strong> {item.achievements || t('admin.notProvided')}</p><p><strong>{t('admin.availability')}</strong> {item.availability}</p><p><strong>{t('admin.opportunityQuestions')}</strong> {Object.keys(item.responses || {}).length ? JSON.stringify(item.responses) : t('admin.none')}</p></>} />)}</ReviewSection></div>}
+        {activeView === 'consultant-applications' && <ConsultantApplicationsSection applications={consultantApplications} invitationStatuses={consultantInvitationStatuses} loadError={consultantLoadError} invitationLoadError={consultantInvitationLoadError} loading={loading} onReview={reviewConsultantApplication} onInvite={inviteConsultantApplication} />}
+        {(activeView === 'essay-content' || activeView === 'sat-content') && <AdminLearningContent type={activeView} essays={essayExamples} questions={practiceQuestions} onReload={loadAdminData} />}
+      </div>
     </main>
   )
 }
 
+function AdminSidebar({ activeView, setActiveView, t }) {
+  const learningLinks = [['essay-guide', 'admin.nav.essay'], ['sat-practice', 'admin.nav.sat'], ['common-app', 'admin.nav.commonApp']]
+  return <aside className="h-fit rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-sm lg:sticky lg:top-28" aria-label={t('admin.nav.workspace')}>
+    <div className="border-b border-[var(--color-border)] px-3 pb-4"><p className="font-serif text-xl font-semibold text-[var(--color-forest)]">The '<span className="text-[var(--color-terracotta)]">U</span>' Path</p><p className="mt-1 text-xs text-slate-500">{t('admin.title')}</p></div>
+    <nav className="mt-4 space-y-5">
+      <SidebarSection title={t('admin.nav.workspace')}><SidebarButton active={activeView === 'overview'} onClick={() => setActiveView('overview')}>{t('admin.nav.overview')}</SidebarButton></SidebarSection>
+      <SidebarSection title={t('admin.nav.management')}><SidebarButton active={activeView === 'consultations'} onClick={() => setActiveView('consultations')}>{t('admin.nav.consultations')}</SidebarButton><SidebarButton active={activeView === 'sessions'} onClick={() => setActiveView('sessions')}>{t('session.admin.title')}</SidebarButton><SidebarButton active={activeView === 'opportunities'} onClick={() => setActiveView('opportunities')}>{t('admin.nav.opportunities')}</SidebarButton><SidebarButton active={activeView === 'consultant-applications'} onClick={() => setActiveView('consultant-applications')}>{t('admin.consultant.title')}</SidebarButton></SidebarSection>
+      <SidebarSection title={t('admin.nav.learning')}>{learningLinks.map(([route, key]) => <a key={route} href={`#${route}`} className="flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-[var(--color-canvas)] hover:text-[var(--color-forest)]"><NavIcon type={route} />{t(key)}</a>)}</SidebarSection>
+      <SidebarSection title={t('admin.content.nav')}><SidebarButton active={activeView === 'essay-content'} onClick={() => setActiveView('essay-content')}>{t('admin.content.essays')}</SidebarButton><SidebarButton active={activeView === 'sat-content'} onClick={() => setActiveView('sat-content')}>{t('admin.content.questions')}</SidebarButton></SidebarSection>
+    </nav>
+  </aside>
+}
+
+function SidebarSection({ title, children }) { return <section><h2 className="px-3 text-[0.68rem] font-bold uppercase tracking-[0.16em] text-slate-400">{title}</h2><div className="mt-2 space-y-1">{children}</div></section> }
+function SidebarButton({ active, onClick, children }) { return <button type="button" aria-current={active ? 'page' : undefined} onClick={onClick} className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm font-semibold transition ${active ? 'bg-[var(--color-forest-soft)] text-[var(--color-forest)]' : 'text-slate-600 hover:bg-[var(--color-canvas)] hover:text-[var(--color-forest)]'}`}><NavIcon type="section" />{children}</button> }
+function NavIcon({ type }) {
+  const paths = { section: 'M4 6h16M4 12h16M4 18h16', 'essay-guide': 'M8 4h10v16H6V6h2m2 4h5m-5 4h5', 'sat-practice': 'M4 19h16M6 16l4-5 3 2 5-7', 'common-app': 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5' }
+  return <svg aria-hidden="true" className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[type] || paths.section} /></svg>
+}
+
+function Overview({ consultations, applications, opportunities, pending, metricValue, recentActivity, dataLoadError, setActiveView, t, language }) {
+  const stats = [
+    [t('admin.view.pending'), metricValue(pending), 'consultations', 'M4 6h16M4 12h16M4 18h10'],
+    [t('admin.view.totalOpportunities'), metricValue(opportunities.length), 'opportunities', 'M12 3v18m9-9H3'],
+    [t('admin.view.publishedOpportunities'), metricValue(opportunities.filter((item) => item.publication_status === 'published').length), 'opportunities', 'M5 12l4 4L19 6'],
+    [t('admin.view.applications'), metricValue(applications.length), 'opportunities', 'M7 4h10v16H7zM10 8h4m-4 4h4'],
+  ]
+  return <>
+    <section aria-label={t('admin.view.title')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {stats.map(([label, value, view, icon]) => <button key={label} type="button" onClick={() => setActiveView(view)} className="rounded-2xl border border-[var(--color-border)] bg-white p-5 text-start shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]"><div className="flex items-center justify-between gap-3"><span className="text-sm font-medium leading-5 text-slate-600">{label}</span><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-forest-soft)] text-[var(--color-forest)]"><svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg></span></div><span className="mt-5 block font-serif text-3xl font-semibold text-[var(--color-ink)]">{value}</span></button>)}
+    </section>
+    <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.85fr)]">
+      <section className="rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm sm:p-6" aria-labelledby="admin-recent-heading"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="admin-recent-heading" className="text-xl font-semibold">{t('admin.view.recent')}</h2><p className="mt-1 text-sm text-slate-500">{dataLoadError ? '—' : t('admin.view.count', { count: recentActivity.length })}</p></div></div>{recentActivity.length === 0 ? <p className="mt-6 rounded-2xl bg-[var(--color-canvas)] p-5 text-sm text-slate-600">{t('admin.view.noRecent')}</p> : <ul className="mt-5 divide-y divide-[var(--color-border)]">{recentActivity.map((item) => <li key={item.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate font-semibold text-slate-800">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.kind} · {new Date(item.createdAt).toLocaleString(language)}</p></div><span className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${statusTone(item.status)}`}>{t(`status.${item.status}`)}</span></li>)}</ul>}</section>
+      <section className="rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm sm:p-6" aria-labelledby="admin-pending-heading"><h2 id="admin-pending-heading" className="text-xl font-semibold">{t('admin.view.pendingWork')}</h2><div className="mt-5 space-y-3"><button type="button" onClick={() => setActiveView('consultations')} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] p-4 text-start transition hover:border-[var(--color-forest)] hover:bg-[var(--color-canvas)]"><span><span className="block font-semibold">{t('admin.view.reviewQueue')}</span><span className="mt-1 block text-sm text-slate-500">{dataLoadError ? '—' : t('admin.view.count', { count: pending })}</span></span><span aria-hidden="true" className="text-xl text-[var(--color-forest)]">→</span></button><button type="button" onClick={() => setActiveView('opportunities')} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] p-4 text-start transition hover:border-[var(--color-forest)] hover:bg-[var(--color-canvas)]"><span><span className="block font-semibold">{t('admin.view.manageOpportunities')}</span><span className="mt-1 block text-sm text-slate-500">{dataLoadError ? '—' : t('admin.view.count', { count: opportunities.length })}</span></span><span aria-hidden="true" className="text-xl text-[var(--color-forest)]">→</span></button></div>{consultations.length === 0 && applications.length === 0 && !dataLoadError && <p className="mt-4 text-sm text-slate-500">{t('admin.view.noRecent')}</p>}</section>
+    </div>
+  </>
+}
+
+function OpportunityManager({ opportunity, setOpportunity, editingId, setEditingId, savingOpportunity, onFieldChange, onSubmit, opportunities, t }) {
+  const startEdit = (item) => { setEditingId(item.id); setOpportunity({ ...emptyOpportunity, ...item, deadline: item.deadline || '', location_details: item.location_details || '', opportunity_type: item.opportunity_type || '', location_scope: item.location_scope || '', work_arrangement: item.work_arrangement || '', compensation_type: item.compensation_type || '', field_of_interest: item.field_of_interest || '', application_questions: (item.application_questions || []).join('\n') }) }
+  return (
+    <section className="rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm sm:p-7" aria-labelledby="opportunity-management"><div className="flex flex-col gap-2 border-b border-[var(--color-border)] pb-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 id="opportunity-management" className="text-2xl font-semibold">{t('admin.opportunities')}</h2><p className="mt-1 text-sm text-slate-500">{t('admin.view.opportunityForm')}</p></div><span className="text-sm font-medium text-slate-500">{t('admin.view.count', { count: opportunities.length })}</span></div><form onSubmit={onSubmit} className="mt-5 grid gap-4 md:grid-cols-2"><AdminInput label={t('admin.titleField')} name="title" value={opportunity.title} onChange={onFieldChange} required /><AdminInput label={t('admin.organization')} name="organization" value={opportunity.organization} onChange={onFieldChange} required /><AdminInput label={t('admin.officialUrl')} name="official_url" type="url" value={opportunity.official_url} onChange={onFieldChange} required /><AdminInput label={t('admin.deadline')} name="deadline" type="date" value={opportunity.deadline} onChange={onFieldChange} /><AdminTextArea label={t('admin.summary')} name="summary" value={opportunity.summary} onChange={onFieldChange} required /><AdminTextArea label={t('admin.eligibility')} name="eligibility" value={opportunity.eligibility} onChange={onFieldChange} required />
+      <AdminSelect label={t('admin.opMeta.type')} name="opportunity_type" value={opportunity.opportunity_type} onChange={onFieldChange} t={t} options={[['volunteering', 'op.discovery.volunteering'], ['internship', 'op.discovery.internship']]} />
+      <AdminSelect label={t('admin.opMeta.locationScope')} name="location_scope" value={opportunity.location_scope} onChange={onFieldChange} t={t} options={[['ethiopia', 'op.discovery.ethiopia'], ['international', 'op.discovery.international'], ['remote', 'op.discovery.remote']]} />
+      <AdminInput label={t('admin.opMeta.locationDetails')} name="location_details" value={opportunity.location_details} onChange={onFieldChange} maxLength={240} />
+      <AdminSelect label={t('admin.opMeta.work')} name="work_arrangement" value={opportunity.work_arrangement} onChange={onFieldChange} t={t} options={[['remote', 'op.discovery.remote'], ['in_person', 'op.discovery.inPerson'], ['hybrid', 'op.discovery.hybrid']]} />
+      <AdminSelect label={t('admin.opMeta.compensation')} name="compensation_type" value={opportunity.compensation_type} onChange={onFieldChange} t={t} options={[['paid', 'op.discovery.paid'], ['voluntary_unpaid', 'op.discovery.unpaid'], ['expenses_stipend', 'op.discovery.expenses']]} />
+      <AdminSelect label={t('admin.opMeta.field')} name="field_of_interest" value={opportunity.field_of_interest} onChange={onFieldChange} t={t} options={[['technology', 'op.discovery.technology'], ['education', 'op.discovery.education'], ['environment_community', 'op.discovery.environment'], ['business_entrepreneurship', 'op.discovery.business'], ['health_science', 'op.discovery.health'], ['other', 'op.discovery.other']]} />
+      <AdminTextArea label={t('admin.questions')} name="application_questions" value={opportunity.application_questions} onChange={onFieldChange} /><label className="text-sm font-semibold text-slate-700">{t('admin.publicationStatus')}<select className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal" name="publication_status" value={opportunity.publication_status} onChange={onFieldChange}><option value="draft">{t('admin.draft')}</option><option value="published">{t('admin.published')}</option><option value="archived">{t('admin.archived')}</option></select></label><div className="flex flex-wrap items-center gap-3 md:col-span-2"><button disabled={savingOpportunity} className="rounded-full bg-[var(--color-forest)] px-5 py-3 font-semibold text-white hover:bg-[var(--color-forest-dark)] disabled:opacity-60">{savingOpportunity ? t('admin.saving') : editingId ? t('admin.saveChanges') : t('admin.createOpportunity')}</button>{editingId && <button type="button" onClick={() => { setOpportunity(emptyOpportunity); setEditingId(null) }} className="rounded-full border border-[var(--color-border-strong)] px-5 py-3 font-semibold">{t('admin.cancelEdit')}</button>}</div></form>
+      <div className="mt-7 space-y-3">{opportunities.length === 0 ? <p className="rounded-2xl bg-[var(--color-canvas)] p-4 text-sm text-slate-600">{t('admin.view.noOpportunities')}</p> : opportunities.map((item) => <article key={item.id} className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate font-semibold">{item.title}</p><p className="mt-1 text-sm text-slate-600">{item.organization} · {t(`admin.${item.publication_status}`)} · {item.opportunity_type ? t(`op.discovery.${item.opportunity_type}`) : t('admin.opMeta.unknown')}</p></div><button type="button" onClick={() => startEdit(item)} className="w-fit rounded-full border border-[var(--color-border-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-forest)] hover:border-[var(--color-forest)]">{t('admin.edit')}</button></article>)}</div>
+    </section>
+  )
+}
+
 function AdminInput({ label, ...props }) { return <label className="text-sm font-semibold text-slate-700">{label}<input className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 font-normal" {...props} /></label> }
+function AdminSelect({ label, name, value, onChange, options, t }) { return <label className="text-sm font-semibold text-slate-700">{label}<select name={name} value={value} onChange={onChange} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal"><option value="">{t('admin.opMeta.unknown')}</option>{options.map(([option, key]) => <option key={option} value={option}>{t(key)}</option>)}</select></label> }
 function AdminTextArea({ label, ...props }) { return <label className="text-sm font-semibold text-slate-700">{label}<textarea className="mt-2 min-h-28 w-full rounded-xl border border-slate-300 px-4 py-3 font-normal" {...props} /></label> }
-function ReviewSection({ title, empty, children }) { return <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8" aria-labelledby={`${title}-heading`}><h2 id={`${title}-heading`} className="text-2xl font-bold">{title}</h2><div className="mt-5 space-y-4">{children || <p className="text-slate-600">{empty}</p>}</div></section> }
-function ReviewItem({ title, subtitle, status, options, onStatus, details }) { const [open, setOpen] = useState(false); return <article className="rounded-2xl bg-slate-50 p-4"><div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm text-slate-600">{subtitle}</p><p className="mt-1 text-sm font-semibold text-indigo-700">Current status: {formatStatus(status)}</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setOpen((value) => !value)} className="rounded-full border border-slate-300 px-3 py-2 text-sm font-semibold">{open ? 'Hide details' : 'View details'}</button><select aria-label={`Change status for ${title}`} value={status} onChange={(event) => onStatus(event.target.value)} className="rounded-full border border-indigo-200 bg-white px-3 py-2 text-sm font-semibold text-indigo-700"><option value={status}>{formatStatus(status)}</option>{options.filter((option) => option !== status).map((option) => <option key={option} value={option}>{formatStatus(option)}</option>)}</select></div></div>{open && <div className="mt-4 space-y-2 border-t border-slate-200 pt-4 text-sm leading-6 text-slate-700">{details}</div>}</article> }
-function formatStatus(status) { return { new: 'New', under_review: 'Under Review', accepted: 'Accepted', rejected: 'Rejected', completed: 'Completed' }[status] || status }
+function ReviewSection({ title, empty, children, countLabel }) { return <section className="rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm sm:p-7" aria-labelledby="review-section-heading"><div className="flex flex-wrap items-center justify-between gap-3"><h2 id="review-section-heading" className="text-2xl font-semibold">{title}</h2>{countLabel && <span className="rounded-full bg-[var(--color-canvas)] px-3 py-1 text-xs font-semibold text-slate-600">{countLabel}</span>}</div><div className="mt-5 space-y-4">{children || <p className="rounded-2xl bg-[var(--color-canvas)] p-4 text-sm text-slate-600">{empty}</p>}</div></section> }
+function ReviewItem({ title, subtitle, status, options, onStatus, details, actions }) { const [open, setOpen] = useState(false); const { t } = useLanguage(); return <article className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4"><div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><h3 className="font-semibold">{title}</h3><p className="mt-1 break-words text-sm text-slate-600">{subtitle}</p><p className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${statusTone(status)}`}>{t('admin.review', { status: formatStatus(status, t) })}</p></div><div className="flex flex-wrap items-center gap-2">{actions}<button type="button" onClick={() => setOpen((value) => !value)} className="rounded-full border border-[var(--color-border-strong)] bg-white px-3 py-2 text-sm font-semibold">{open ? t('admin.hideDetails') : t('admin.viewDetails')}</button><select aria-label={t('admin.changeStatus', { title })} value={status} onChange={(event) => onStatus(event.target.value)} className="max-w-full rounded-full border border-[var(--color-border-strong)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-forest)]"><option value={status}>{formatStatus(status, t)}</option>{options.filter((option) => option !== status).map((option) => <option key={option} value={option}>{formatStatus(option, t)}</option>)}</select></div></div>{open && <div className="mt-4 space-y-2 border-t border-[var(--color-border)] pt-4 text-sm leading-6 text-slate-700">{details}</div>}</article> }
+function formatStatus(status, t) { return t(`status.${status}`) || status }
+function statusTone(status) { return { new: 'bg-sky-50 text-sky-800', under_review: 'bg-amber-50 text-amber-900', accepted: 'bg-emerald-50 text-emerald-900', completed: 'bg-emerald-50 text-emerald-900', rejected: 'bg-rose-50 text-rose-900' }[status] || 'bg-slate-100 text-slate-700' }
 
 export { AdminPage }

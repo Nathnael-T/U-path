@@ -1,0 +1,5 @@
+[functions.submit-consultant-application]
+verify_jwt = false
+
+[functions.invite-consultant-applicant]
+verify_jwt = true
