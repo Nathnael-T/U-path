@@ -1,5 +1,10 @@
 export const consultantTranslations = {
   en: {
+    'consultant.setupPasswordUpdateError': "We couldn't update your password. Check the password requirements and try again.",
+    'consultant.setupActivationRpcError': 'Your password was updated, but we could not activate the account. Please try again or contact an administrator.',
+    'consultant.setupActivationExpired': 'This invitation may have expired. An administrator may need to issue a new invitation.',
+    'consultant.setupActivationUnexpected': 'Your password was updated, but setup did not finish. Please contact an administrator for help.',
+    'consultant.setupUnexpectedException': 'We could not complete account setup. Please try again or contact an administrator.',
     'home.volunteer.button': 'Become a Consultant',
     'consultant.applyTitle': 'Apply to become a consultant',
     'consultant.applyIntro': 'We welcome volunteers who want to support students with their college application journey. Complete this form for administrator review.',
@@ -25,6 +30,11 @@ export const consultantTranslations = {
     'consultant.setupTitle': 'Set up your consultant account', 'consultant.setupSuccessTitle': 'Account activated', 'consultant.setupIntro': 'Choose a password to finish creating the separate account for your approved consultant application.', 'consultant.setupPassword': 'Create a password', 'consultant.setupConfirm': 'Confirm password', 'consultant.setupSubmit': 'Activate consultant account', 'consultant.setupWorking': 'Activating account…', 'consultant.setupSuccess': 'Your separate consultant account is active. Consultant tools will be available when the portal opens.', 'consultant.setupMismatch': 'The passwords do not match.', 'consultant.setupShort': 'Use at least 6 characters for your password.', 'consultant.setupExpired': 'This invitation is invalid or has expired. Contact the CollegePrep team for help.', 'consultant.setupError': 'We could not activate this invitation. Check your connection and try again.',
   },
   am: {
+    'consultant.setupPasswordUpdateError': 'የይለፍ ቃልዎን ማዘመን አልተቻለም። መስፈርቶቹን ያረጋግጡና እንደገና ይሞክሩ።',
+    'consultant.setupActivationRpcError': 'የይለፍ ቃልዎ ተዘምኗል፣ ግን መለያውን ማግበር አልተቻለም። እንደገና ይሞክሩ ወይም አስተዳዳሪን ያነጋግሩ።',
+    'consultant.setupActivationExpired': 'ግብዣው ጊዜው አልፎ ሊሆን ይችላል። አስተዳዳሪ አዲስ ግብዣ መላክ ሊያስፈልገው ይችላል።',
+    'consultant.setupActivationUnexpected': 'የይለፍ ቃልዎ ተዘምኗል፣ ግን ማዋቀሩ አልተጠናቀቀም። እባክዎ አስተዳዳሪን ያነጋግሩ።',
+    'consultant.setupUnexpectedException': 'የመለያ ማዋቀሩን ማጠናቀቅ አልተቻለም። እንደገና ይሞክሩ ወይም አስተዳዳሪን ያነጋግሩ።',
     'home.volunteer.button': 'አማካሪ ለመሆን ያመልክቱ',
     'consultant.applyTitle': 'አማካሪ ለመሆን ያመልክቱ',
     'consultant.applyIntro': 'ተማሪዎችን በኮሌጅ ማመልከቻ ጉዞአቸው መደገፍ የሚፈልጉ በጎ ፈቃደኞችን እንቀበላለን። ይህን ቅጽ ሞልተው ለአስተዳዳሪ ግምገማ ያቅርቡ።',
@@ -50,6 +60,11 @@ export const consultantTranslations = {
     'consultant.setupTitle': 'የአማካሪ መለያዎን ያዘጋጁ', 'consultant.setupSuccessTitle': 'መለያው ነቅቷል', 'consultant.setupIntro': 'ለጸደቀው የአማካሪ ማመልከቻዎ የተለየ መለያ ለመፍጠር የይለፍ ቃል ይምረጡ።', 'consultant.setupPassword': 'የይለፍ ቃል ይፍጠሩ', 'consultant.setupConfirm': 'የይለፍ ቃሉን ያረጋግጡ', 'consultant.setupSubmit': 'የአማካሪ መለያን አግብር', 'consultant.setupWorking': 'መለያው በማግበር ላይ…', 'consultant.setupSuccess': 'የተለየው የአማካሪ መለያዎ ንቁ ነው። ፖርታሉ ሲከፈት የአማካሪ መሣሪያዎች ይገኛሉ።', 'consultant.setupMismatch': 'የይለፍ ቃሎቹ አይዛመዱም።', 'consultant.setupShort': 'ቢያንስ 6 ቁምፊ ያለው የይለፍ ቃል ይጠቀሙ።', 'consultant.setupExpired': 'ይህ ግብዣ ትክክል አይደለም ወይም ጊዜው አልፏል። እርዳታ ለማግኘት የCollegePrep ቡድንን ያነጋግሩ።', 'consultant.setupError': 'ግብዣውን ማግበር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።',
   },
   fr: {
+    'consultant.setupPasswordUpdateError': 'Impossible de modifier votre mot de passe. Vérifiez les exigences et réessayez.',
+    'consultant.setupActivationRpcError': 'Votre mot de passe a été modifié, mais le compte n’a pas pu être activé. Réessayez ou contactez un administrateur.',
+    'consultant.setupActivationExpired': 'Cette invitation a peut-être expiré. Un administrateur devra peut-être en envoyer une nouvelle.',
+    'consultant.setupActivationUnexpected': 'Votre mot de passe a été modifié, mais la configuration n’a pas abouti. Contactez un administrateur.',
+    'consultant.setupUnexpectedException': 'La configuration du compte n’a pas abouti. Réessayez ou contactez un administrateur.',
     'home.volunteer.button': 'Devenir consultant·e',
     'consultant.applyTitle': 'Candidater comme consultant·e',
     'consultant.applyIntro': 'Nous accueillons les bénévoles qui souhaitent accompagner les élèves dans leurs démarches universitaires. Remplissez ce formulaire pour qu’un administrateur l’examine.',
@@ -75,6 +90,11 @@ export const consultantTranslations = {
     'consultant.setupTitle': 'Configurez votre compte consultant', 'consultant.setupSuccessTitle': 'Compte activé', 'consultant.setupIntro': 'Choisissez un mot de passe pour terminer la création du compte distinct associé à votre candidature approuvée.', 'consultant.setupPassword': 'Créer un mot de passe', 'consultant.setupConfirm': 'Confirmer le mot de passe', 'consultant.setupSubmit': 'Activer le compte consultant', 'consultant.setupWorking': 'Activation du compte…', 'consultant.setupSuccess': 'Votre compte consultant distinct est actif. Les outils consultant seront disponibles lorsque le portail ouvrira.', 'consultant.setupMismatch': 'Les mots de passe ne correspondent pas.', 'consultant.setupShort': 'Choisissez un mot de passe d’au moins 6 caractères.', 'consultant.setupExpired': 'Cette invitation est invalide ou a expiré. Contactez l’équipe CollegePrep pour obtenir de l’aide.', 'consultant.setupError': 'Impossible d’activer cette invitation. Vérifiez votre connexion et réessayez.',
   },
   es: {
+    'consultant.setupPasswordUpdateError': 'No se pudo actualizar tu contraseña. Revisa los requisitos e inténtalo de nuevo.',
+    'consultant.setupActivationRpcError': 'Tu contraseña se actualizó, pero no se pudo activar la cuenta. Inténtalo de nuevo o contacta con un administrador.',
+    'consultant.setupActivationExpired': 'Es posible que la invitación haya vencido. Un administrador quizá deba enviar otra.',
+    'consultant.setupActivationUnexpected': 'Tu contraseña se actualizó, pero la configuración no terminó. Contacta con un administrador.',
+    'consultant.setupUnexpectedException': 'No se pudo completar la configuración de la cuenta. Inténtalo de nuevo o contacta con un administrador.',
     'home.volunteer.button': 'Solicitar ser asesor',
     'consultant.applyTitle': 'Solicita ser asesor',
     'consultant.applyIntro': 'Damos la bienvenida a quienes desean apoyar a estudiantes en su proceso de solicitud universitaria. Completa este formulario para que lo revise un administrador.',
@@ -100,6 +120,11 @@ export const consultantTranslations = {
     'consultant.setupTitle': 'Configura tu cuenta de asesor', 'consultant.setupSuccessTitle': 'Cuenta activada', 'consultant.setupIntro': 'Elige una contraseña para terminar de crear la cuenta separada vinculada a tu solicitud aprobada.', 'consultant.setupPassword': 'Crear contraseña', 'consultant.setupConfirm': 'Confirmar contraseña', 'consultant.setupSubmit': 'Activar cuenta de asesor', 'consultant.setupWorking': 'Activando cuenta…', 'consultant.setupSuccess': 'Tu cuenta separada de asesor está activa. Las herramientas estarán disponibles cuando se abra el portal.', 'consultant.setupMismatch': 'Las contraseñas no coinciden.', 'consultant.setupShort': 'La contraseña debe tener al menos 6 caracteres.', 'consultant.setupExpired': 'Esta invitación no es válida o ha vencido. Contacta al equipo de CollegePrep para recibir ayuda.', 'consultant.setupError': 'No se pudo activar la invitación. Comprueba tu conexión e inténtalo de nuevo.',
   },
   ar: {
+    'consultant.setupPasswordUpdateError': 'تعذر تحديث كلمة المرور. تحقق من المتطلبات وحاول مرة أخرى.',
+    'consultant.setupActivationRpcError': 'تم تحديث كلمة المرور، لكن تعذر تفعيل الحساب. حاول مرة أخرى أو تواصل مع أحد المسؤولين.',
+    'consultant.setupActivationExpired': 'ربما انتهت صلاحية هذه الدعوة. قد يحتاج أحد المسؤولين إلى إرسال دعوة جديدة.',
+    'consultant.setupActivationUnexpected': 'تم تحديث كلمة المرور، لكن لم يكتمل الإعداد. تواصل مع أحد المسؤولين للمساعدة.',
+    'consultant.setupUnexpectedException': 'تعذر إكمال إعداد الحساب. حاول مرة أخرى أو تواصل مع أحد المسؤولين.',
     'home.volunteer.button': 'التقدم للعمل مستشارًا',
     'consultant.applyTitle': 'التقدم للعمل مستشارًا',
     'consultant.applyIntro': 'نرحب بالمتطوعين الراغبين في دعم الطلاب خلال رحلة التقديم إلى الجامعات. املأ هذا النموذج لمراجعته من مسؤول.',

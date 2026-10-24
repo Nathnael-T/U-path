@@ -80,7 +80,7 @@ Deno.serve(async (request) => {
       applicantUserId = authData.user?.id ?? null
     }
 
-    const { error: submissionError } = await supabase.rpc('submit_consultant_application', {
+    const { data: submitted, error: submissionError } = await supabase.rpc('submit_consultant_application', {
       p_full_name: fullName,
       p_email: email,
       p_phone_number: phoneNumber,
@@ -89,10 +89,9 @@ Deno.serve(async (request) => {
       p_applicant_user_id: applicantUserId,
     })
     if (submissionError) return response(400, { error: 'This request could not be processed. Please review the form and try again.' })
+    if (submitted === false) return response(409, { error: 'An application for this email is already pending or approved.' })
+    if (submitted !== true) return response(500, { error: 'Applications are temporarily unavailable. Please try again later.' })
 
-    // The database treats an existing pending or approved application as an
-    // idempotent submission. The public response does not disclose which case
-    // occurred or reveal another applicant's status.
     return response(202, { message: 'Request processed.' })
   } catch {
     return response(500, { error: 'Applications are temporarily unavailable. Please try again later.' })

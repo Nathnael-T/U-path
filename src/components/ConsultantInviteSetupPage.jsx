@@ -20,16 +20,37 @@ function ConsultantInviteSetupPage({ onNavigate }) {
     if (!supabase || !session?.user) { setError(t('consultant.setupExpired')); return }
 
     setSubmitting(true)
+    let stage = 'password-update'
     try {
       const { error: passwordError } = await supabase.auth.updateUser({ password })
-      if (passwordError) { setError(t('consultant.setupError')); return }
+      if (passwordError) {
+        console.warn('[consultant-invite] password-update-failed')
+        setError(t('consultant.setupPasswordUpdateError'))
+        return
+      }
+      stage = 'activation-rpc'
       const { data, error: activationError } = await supabase.rpc('complete_consultant_invitation')
-      if (activationError || data !== true) { setError(t('consultant.setupError')); return }
+      if (activationError) {
+        console.warn('[consultant-invite] activation-rpc-error')
+        setError(t('consultant.setupActivationRpcError'))
+        return
+      }
+      if (data === false) {
+        console.warn('[consultant-invite] activation-rpc-false')
+        setError(t('consultant.setupActivationExpired'))
+        return
+      }
+      if (data !== true) {
+        console.warn('[consultant-invite] activation-rpc-unexpected-value')
+        setError(t('consultant.setupActivationUnexpected'))
+        return
+      }
       setPassword('')
       setConfirmation('')
       setSuccess(true)
     } catch {
-      setError(t('consultant.setupError'))
+      console.warn(`[consultant-invite] unexpected-exception-during-${stage}`)
+      setError(t('consultant.setupUnexpectedException'))
     } finally {
       setSubmitting(false)
     }
