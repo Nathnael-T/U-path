@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
@@ -29,6 +29,8 @@ function AuthPage({ initialMode, onNavigate }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [passwordVisible, setPasswordVisible] = useState(false)
+  const [confirmationVisible, setConfirmationVisible] = useState(false)
   const [displayName, setDisplayName] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -38,6 +40,8 @@ function AuthPage({ initialMode, onNavigate }) {
     setMode(initialMode)
     setMessage('')
     setError('')
+    setPasswordVisible(false)
+    setConfirmationVisible(false)
   }, [initialMode])
 
   useEffect(() => {
@@ -50,6 +54,8 @@ function AuthPage({ initialMode, onNavigate }) {
     setMode(nextMode)
     setMessage('')
     setError('')
+    setPasswordVisible(false)
+    setConfirmationVisible(false)
     onNavigate(`auth/${nextMode}`)
   }
 
@@ -180,8 +186,8 @@ function AuthPage({ initialMode, onNavigate }) {
       <form onSubmit={submit} className="space-y-4">
         {isSignUp && <Field label={t('auth.displayName')} value={displayName} onChange={setDisplayName} autoComplete="name" />}
         {!isReset && <Field label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" required />}
-        {!isForgot && <Field label={isReset ? t('auth.newPassword') : t('auth.password')} type="password" value={password} onChange={setPassword} autoComplete={isSignUp ? 'new-password' : 'current-password'} required />}
-        {(isSignUp || isReset) && <Field label={t('auth.confirmPassword')} type="password" value={confirmation} onChange={setConfirmation} autoComplete="new-password" required />}
+        {!isForgot && <PasswordField label={isReset ? t('auth.newPassword') : t('auth.password')} value={password} onChange={setPassword} visible={passwordVisible} onToggle={() => setPasswordVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete={isSignUp ? 'new-password' : 'current-password'} required />}
+        {(isSignUp || isReset) && <PasswordField label={t('auth.confirmPassword')} value={confirmation} onChange={setConfirmation} visible={confirmationVisible} onToggle={() => setConfirmationVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete="new-password" required />}
         <button type="submit" disabled={submitting} className="w-full rounded-full bg-indigo-700 px-5 py-3 font-semibold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60">
           {submitting ? t('auth.pleaseWaitButton') : isSignUp ? t('auth.createAccount') : isForgot ? t('auth.sendResetLink') : isReset ? t('auth.updatePassword') : t('nav.signIn')}
         </button>
@@ -209,6 +215,20 @@ function Field({ label, type = 'text', value, onChange, ...props }) {
       {label}
       <input type={type} value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal outline-none ring-indigo-200 transition focus:border-indigo-500 focus:ring-4" {...props} />
     </label>
+  )
+}
+
+function PasswordField({ label, value, onChange, visible, onToggle, showLabel, hideLabel, ...props }) {
+  const inputId = useId()
+  const toggleLabel = visible ? hideLabel : showLabel
+  return (
+    <div className="text-sm font-semibold text-slate-700">
+      <label htmlFor={inputId}>{label}</label>
+      <span className="relative mt-2 block">
+        <input id={inputId} type={visible ? 'text' : 'password'} value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pe-28 font-normal outline-none ring-indigo-200 transition focus:border-indigo-500 focus:ring-4" {...props} />
+        <button type="button" aria-label={toggleLabel} onClick={onToggle} className="absolute inset-y-1 end-1 rounded-lg px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">{toggleLabel}</button>
+      </span>
+    </div>
   )
 }
 

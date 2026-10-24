@@ -8,6 +8,8 @@ import { adminContentTranslations } from './adminContentTranslations.js'
 import { consultantTranslations } from './consultantTranslations.js'
 import { consultantPortalTranslations } from './consultantPortalTranslations.js'
 import { sessionTranslations } from './sessionTranslations.js'
+import { authVisibilityTranslations } from './authVisibilityTranslations.js'
+import { satDateTranslations } from './satDateTranslations.js'
 
 export const supportedLanguages = ['en', 'am', 'fr', 'es', 'ar']
 
@@ -149,6 +151,8 @@ export function translate(language, key, values = {}) {
   const template = consultantTranslations[language]?.[key]
     ?? sessionTranslations[language]?.[key]
     ?? consultantPortalTranslations[language]?.[key]
+    ?? authVisibilityTranslations[language]?.[key]
+    ?? satDateTranslations[language]?.[key]
     ?? translations[language]?.[key]
     ?? adminNavigationTranslations[language]?.[key]
     ?? adminContentTranslations[language]?.[key]

@@ -218,9 +218,11 @@ function SatPracticePage() {
 }
 
 function StudyPlanPanel({ testDate, onDateChange, plan, t, language, guide }) {
-  const dateNeedsAction = plan.type === 'past' || plan.type === 'invalid'
-  const planText = guide.plans[plan.type]
-  const steps = planText.steps ?? plan.steps.map(([period, task], index) => {
+  const planText = guide?.plans?.[plan?.type]
+  const dateNeedsAction = plan?.type === 'past' || plan?.type === 'invalid'
+  const steps = (Array.isArray(planText?.steps) ? planText.steps : Array.isArray(plan?.steps) ? plan.steps : [])
+    .filter((step) => Array.isArray(step) && step.length >= 2)
+    .map(([period, task], index) => {
     if (typeof task !== 'string' || !planText.tasks) return [period, task]
     const number = new Intl.NumberFormat(language).format(index + 1)
     const total = new Intl.NumberFormat(language).format(plan.weeks ?? 1)
@@ -229,6 +231,10 @@ function StudyPlanPanel({ testDate, onDateChange, plan, t, language, guide }) {
       : period
     return [localizedPeriod, planText.tasks[task] ?? task]
   })
+  if (!planText) {
+    return <section id="study-plan-panel" role="tabpanel" aria-labelledby="study-plan-tab" className="mt-8"><div className="max-w-4xl"><h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t('sat.study.title')}</h2><div role="status" className="mt-7 rounded-2xl border border-amber-200 bg-amber-50 p-5"><p className="leading-7 text-amber-950">{t('sat.study.dateUnavailable')}</p><button type="button" onClick={() => onDateChange('')} className="mt-4 rounded-full bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">{t('sat.study.continueFlexible')}</button></div></div></section>
+  }
+
   return (
     <section id="study-plan-panel" role="tabpanel" aria-labelledby="study-plan-tab" className="mt-8">
       <div className="max-w-4xl">

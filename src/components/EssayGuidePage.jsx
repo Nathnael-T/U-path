@@ -65,12 +65,6 @@ function EssayGuidePage() {
     }).catch(() => { setExamplesError(true); setExamplesLoading(false) })
   }
 
-  const navigation = [
-    ...guide.sections.map(({ id, title }) => [id, title]),
-    ['mock-essays', guide.examplesTitle],
-    ['self-review', t('essay.review.title')],
-  ]
-
   return (
     <main className="mx-auto max-w-6xl px-6 py-12 lg:px-8 lg:py-16">
       <header className="max-w-3xl">
@@ -84,14 +78,8 @@ function EssayGuidePage() {
         <p className="mt-1 text-sm leading-6">{guide.warning}</p>
       </div>
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <nav aria-label={guide.contents} className="self-start lg:sticky lg:top-6">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-slate-500">{guide.contents}</h2>
-          <ol className="mt-3 grid gap-2 border-s border-slate-200 ps-4 text-sm">
-            {navigation.map(([id, label]) => <li key={id}><a href={`#${id}`} className="text-slate-600 hover:text-indigo-700">{label}</a></li>)}
-          </ol>
-        </nav>
-        <article className="min-w-0 space-y-12">
+      <div className="mt-10">
+        <article className="mx-auto min-w-0 w-full max-w-4xl space-y-12">
           {guide.sections.map((section) => <GuideSection key={section.id} section={section} />)}
 
           <section id="mock-essays" className="scroll-mt-6">
