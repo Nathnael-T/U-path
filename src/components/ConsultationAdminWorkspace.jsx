@@ -14,6 +14,7 @@ function ConsultationAdminWorkspace() {
   const [changes, setChanges] = useState([])
   const [conflicts, setConflicts] = useState([])
   const [sessions, setSessions] = useState([])
+  const [events, setEvents] = useState([])
   const [requests, setRequests] = useState([])
   const [selectedConsultant, setSelectedConsultant] = useState('')
   const [assignedSubjects, setAssignedSubjects] = useState([])
@@ -53,6 +54,20 @@ function ConsultationAdminWorkspace() {
       setConflicts(pendingConflicts.data || [])
       setSessions(bookings.data || [])
       setRequests(consultationRequests.data || [])
+      const sessionIds = (bookings.data || []).map((session) => session.id)
+      if (sessionIds.length) {
+        const { data: eventRows, error: eventError } = await supabase.from('consultation_session_events')
+          .select('id,session_id,event_type,previous_status,new_status,related_session_id,occurred_at')
+          .in('session_id', sessionIds)
+          .order('occurred_at', { ascending: false })
+        if (eventError) {
+          setError('loadError')
+          return
+        }
+        setEvents(eventRows || [])
+      } else {
+        setEvents([])
+      }
       setHasLoaded(true)
       if (announceSuccess) setMessage('refreshed')
     } catch {
@@ -90,6 +105,14 @@ function ConsultationAdminWorkspace() {
   const filteredSessions = sessions.filter((session) => (filterConsultant === 'all' || session.assigned_consultant_id === filterConsultant)
     && (filterStatus === 'all' || session.status === filterStatus)
     && (!filterDate || getZonedDateKey(session.starts_at, session.time_zone) === filterDate))
+  const workloadSessions = sessions.filter((session) => filterConsultant === 'all' || session.assigned_consultant_id === filterConsultant)
+  const sessionById = new Map(sessions.map((session) => [session.id, session]))
+  const filteredEvents = events.filter((event) => {
+    const session = sessionById.get(event.session_id)
+    return session
+      && (filterConsultant === 'all' || session.assigned_consultant_id === filterConsultant)
+      && (!filterDate || getZonedDateKey(session.starts_at, session.time_zone) === filterDate)
+  })
   const unmapped = requests.filter((request) => !request.consultation_request_subjects?.length || request.workflow_status === 'legacy')
   const activeConsultants = consultants.filter((consultant) => consultant.active)
   const errorMessage = error ? t(`admin.workspace.${error}`) || t('admin.workspace.actionError') : ''
@@ -157,6 +180,13 @@ function ConsultationAdminWorkspace() {
     {!hasLoaded && loading ? <Card><LoadingState>{t('admin.workspace.loading')}</LoadingState></Card>
       : !hasLoaded ? <Card><EmptyState title={t('admin.workspace.loadError')}><Button type="button" variant="secondary" className="mt-3" onClick={() => load()}>{t('admin.workspace.retry')}</Button></EmptyState></Card>
         : <div className="space-y-5" aria-busy={loading || busy}>
+          <section aria-label={t('admin.workspace.workload.title')} className="grid gap-3 sm:grid-cols-3">
+            {[
+              ['awaitingConsultant', workloadSessions.filter((session) => session.status === 'awaiting_consultant').length],
+              ['awaitingStudent', workloadSessions.filter((session) => session.status === 'awaiting_student').length],
+              ['scheduled', workloadSessions.filter((session) => session.status === 'scheduled').length],
+            ].map(([key, count]) => <Card key={key}><p className="text-sm text-[var(--color-muted)]">{t(`admin.workspace.workload.${key}`)}</p><p className="mt-1 text-2xl font-semibold text-[var(--color-ink)]">{count}</p></Card>)}
+          </section>
           <div className="grid gap-4 xl:grid-cols-2">
             <Card>
               <h3 className="font-serif text-xl font-semibold text-[var(--color-ink)]">{t('admin.workspace.qualifications.title')}</h3>
@@ -208,6 +238,25 @@ function ConsultationAdminWorkspace() {
               <div className="min-w-0 sm:max-w-[55%] sm:text-end"><span className="inline-flex rounded-full bg-[var(--color-forest-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-forest)]">{statusLabel(session.status)}</span><p className="mt-2 break-words text-[var(--color-muted)]">{formatAdminSession(session, language, t)}</p></div>
             </li>)}</ul>}
           </Card>
+          <Card>
+            <h3 className="font-serif text-xl font-semibold text-[var(--color-ink)]">{t('admin.workspace.activity.title')}</h3>
+            <p className="mt-1 text-sm leading-6 text-[var(--color-muted)]">{t('admin.workspace.activity.description')}</p>
+            {filteredEvents.length === 0 ? <EmptyState className="mt-4" title={t('admin.workspace.activity.empty')} /> : <ol className="mt-4 divide-y divide-[var(--color-border)]">
+              {filteredEvents.map((event) => {
+                const session = sessionById.get(event.session_id)
+                const stateChange = event.previous_status
+                  ? `${statusLabel(event.previous_status)} → ${statusLabel(event.new_status)}`
+                  : statusLabel(event.new_status)
+                return <li key={event.id} className="py-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <p className="font-semibold text-[var(--color-ink)]">{t(`admin.workspace.activity.event.${event.event_type}`)}</p>
+                    <time className="text-xs text-[var(--color-muted)]" dateTime={event.occurred_at}>{formatAdminEventTime(event, session, language, t)}</time>
+                  </div>
+                  <p className="mt-1 break-words text-sm text-[var(--color-muted)]">{session?.consultation_requests?.topic || t('consultation.topic')} · {consultantNames.get(session?.assigned_consultant_id) || t('admin.workspace.consultantFallback')} · {stateChange}</p>
+                </li>
+              })}
+            </ol>}
+          </Card>
         </div>}
   </section>
 }
@@ -228,6 +277,14 @@ function formatAdminSession(session, language, t) {
     const end = formatSessionDateTime(session.ends_at, session.time_zone, language, { timeStyle: 'short' })
     const duration = Math.round((Date.parse(session.ends_at) - Date.parse(session.starts_at)) / 60_000)
     return `${date}, ${start}–${end} · ${duration} ${t('consultant.workflow.minutes')} · ${session.time_zone}`
+  } catch {
+    return t('admin.workspace.appointmentTimeUnavailable')
+  }
+}
+
+function formatAdminEventTime(event, session, language, t) {
+  try {
+    return formatSessionDateTime(event.occurred_at, session.time_zone, language, { dateStyle: 'medium', timeStyle: 'short' })
   } catch {
     return t('admin.workspace.appointmentTimeUnavailable')
   }

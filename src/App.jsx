@@ -14,7 +14,11 @@ import { AdminPage } from './components/AdminPage'
 import { ConsultantApplicationPage } from './components/ConsultantApplicationPage'
 import { ConsultantInviteSetupPage } from './components/ConsultantInviteSetupPage'
 import { ConsultantDashboardPage } from './components/ConsultantDashboardPage'
+import { ConsultantProfilePage } from './components/ConsultantProfilePage'
 import { useLanguage } from './context/LanguageContext'
+import { useAuth } from './context/AuthContext'
+import { getAuthenticatedUserRole } from './lib/roles'
+import { getRequiredRoleForRoute } from './lib/routeAccess'
 
 const placeholderPages = {}
 
@@ -29,13 +33,38 @@ function getRoute() {
 
 function App() {
   const { t } = useLanguage()
+  const { user, loading: authLoading } = useAuth()
   const [route, setRoute] = useState(getRoute)
+  const [rootRoleState, setRootRoleState] = useState({ userId: '', status: 'idle' })
 
   useEffect(() => {
     const handleRouteChange = () => setRoute(getRoute())
     window.addEventListener('hashchange', handleRouteChange)
     return () => window.removeEventListener('hashchange', handleRouteChange)
   }, [])
+
+  useEffect(() => {
+    if (authLoading || !user || route !== '') {
+      setRootRoleState({ userId: user?.id || '', status: 'idle' })
+      return undefined
+    }
+    let active = true
+    setRootRoleState({ userId: user.id, status: 'checking' })
+    getAuthenticatedUserRole(user.id).then(({ role, error }) => {
+      if (!active) return
+      if (error) {
+        setRootRoleState({ userId: user.id, status: 'error' })
+      } else if (role === 'consultant') {
+        setRootRoleState({ userId: user.id, status: 'ready' })
+        window.location.hash = 'consultant'
+      } else {
+        setRootRoleState({ userId: user.id, status: 'ready' })
+      }
+    }).catch(() => {
+      if (active) setRootRoleState({ userId: user.id, status: 'error' })
+    })
+    return () => { active = false }
+  }, [authLoading, route, user?.id])
 
   const navigate = (nextRoute) => {
     if (!nextRoute) {
@@ -55,7 +84,13 @@ function App() {
   }
 
   let page
-  if (route === '') {
+  const resolvingSignedInRoot = !authLoading && user && route === ''
+    && (rootRoleState.userId !== user.id || rootRoleState.status === 'checking')
+  if (resolvingSignedInRoot) {
+    page = <StatusPage title={t('common.checkingAccount')}><p>{t('common.restoreSession')}</p></StatusPage>
+  } else if (rootRoleState.userId === user?.id && rootRoleState.status === 'error' && route === '') {
+    page = <StatusPage title={t('auth.signInUnavailable')}><p role="alert">{t('auth.roleLookupError')}</p></StatusPage>
+  } else if (route === '') {
     page = <HomePage />
   } else if (route === 'sat-practice') {
     page = <SatPracticePage />
@@ -66,13 +101,15 @@ function App() {
   } else if (route === 'opportunities') {
     page = <OpportunitiesPage onNavigate={navigate} />
   } else if (route === 'consultation') {
-    page = <ProtectedRoute returnTo={route} onNavigate={navigate}><ConsultationPage /></ProtectedRoute>
+    page = <ProtectedRoute returnTo={route} requiredRole={getRequiredRoleForRoute(route)} onNavigate={navigate}><ConsultationPage /></ProtectedRoute>
   } else if (route === 'dashboard') {
-    page = <ProtectedRoute returnTo={route} onNavigate={navigate}><StudentDashboardPage /></ProtectedRoute>
+    page = <ProtectedRoute returnTo={route} requiredRole={getRequiredRoleForRoute(route)} onNavigate={navigate}><StudentDashboardPage /></ProtectedRoute>
   } else if (route === 'admin') {
-    page = <ProtectedRoute returnTo={route} onNavigate={navigate}><AdminPage /></ProtectedRoute>
+    page = <ProtectedRoute returnTo={route} requiredRole={getRequiredRoleForRoute(route)} onNavigate={navigate}><AdminPage /></ProtectedRoute>
   } else if (route === 'consultant' || route === 'consultant/sessions') {
-    page = <ProtectedRoute returnTo={route} onNavigate={navigate}><ConsultantDashboardPage route={route} onNavigate={navigate} /></ProtectedRoute>
+    page = <ProtectedRoute returnTo={route} requiredRole={getRequiredRoleForRoute(route)} onNavigate={navigate}><ConsultantDashboardPage /></ProtectedRoute>
+  } else if (route === 'consultant/profile') {
+    page = <ProtectedRoute returnTo={route} requiredRole={getRequiredRoleForRoute(route)} onNavigate={navigate}><ConsultantProfilePage /></ProtectedRoute>
   } else if (route === 'consultant-application') {
     page = <ConsultantApplicationPage />
   } else if (placeholderPages[route]) {

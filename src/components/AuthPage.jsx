@@ -3,6 +3,9 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { Button, Card, Feedback } from './UiPrimitives'
+import { PasswordVisibilityButton } from './PasswordVisibilityButton'
+import { getAuthenticatedLandingRoute } from '../lib/authRoutes'
+import { getAuthenticatedUserRole } from '../lib/roles'
 
 const modes = {
   signIn: 'signin',
@@ -17,7 +20,7 @@ function consumeReturnRoute() {
   try {
     const route = window.sessionStorage.getItem('collegeprep-auth-return-route')
     window.sessionStorage.removeItem('collegeprep-auth-return-route')
-    return ['consultation', 'dashboard', 'admin'].includes(route) ? route : ''
+    return ['consultation', 'dashboard', 'admin', 'consultant', 'consultant/sessions', 'consultant/profile'].includes(route) ? route : ''
   } catch {
     return ''
   }
@@ -36,6 +39,7 @@ function AuthPage({ initialMode, onNavigate }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [callbackRoutingUserId, setCallbackRoutingUserId] = useState('')
 
   useEffect(() => {
     setMode(initialMode)
@@ -45,11 +49,22 @@ function AuthPage({ initialMode, onNavigate }) {
     setConfirmationVisible(false)
   }, [initialMode])
 
+  const routeAfterAuthentication = async (userId) => {
+    const intendedRoute = consumeReturnRoute()
+    const { role, error: roleError } = await getAuthenticatedUserRole(userId)
+    if (roleError) throw roleError
+    const { data: isAdmin, error: adminError } = await supabase.rpc('is_admin')
+    if (adminError) throw adminError
+    return getAuthenticatedLandingRoute({ role, isAdmin, intendedRoute })
+  }
+
   useEffect(() => {
-    if (mode === modes.callback && !authLoading && session) {
-      onNavigate(consumeReturnRoute())
-    }
-  }, [authLoading, mode, onNavigate, session])
+    if (mode !== modes.callback || authLoading || !session?.user?.id || callbackRoutingUserId === session.user.id) return
+    setCallbackRoutingUserId(session.user.id)
+    routeAfterAuthentication(session.user.id).then(onNavigate).catch(() => {
+      setError(t('auth.roleLookupError'))
+    })
+  }, [authLoading, callbackRoutingUserId, mode, onNavigate, session?.user?.id, t])
 
   const changeMode = (nextMode) => {
     setMode(nextMode)
@@ -108,7 +123,11 @@ function AuthPage({ initialMode, onNavigate }) {
       result = await supabase.auth.signInWithPassword({ email, password })
       if (!result.error) {
         setPassword('')
-        onNavigate(consumeReturnRoute())
+        try {
+          onNavigate(await routeAfterAuthentication(result.data.user.id))
+        } catch {
+          setError(t('auth.roleLookupError'))
+        }
       }
     } else if (mode === modes.forgotPassword) {
       result = await supabase.auth.resetPasswordForEmail(email, {
@@ -136,29 +155,12 @@ function AuthPage({ initialMode, onNavigate }) {
     setSubmitting(false)
   }
 
-  const signInWithGoogle = async () => {
-    setError('')
-    setMessage('')
-    if (!supabase) {
-      setError(t('auth.supabaseMissing'))
-      return
-    }
-    setSubmitting(true)
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}${window.location.pathname}#auth/callback`,
-      },
-    })
-    if (oauthError) {
-      setError(oauthError.message)
-      setSubmitting(false)
-    }
-  }
-
   if (mode === modes.callback) {
     if (!supabase) {
       return <AuthCard title={t('auth.signInUnavailable')}><p className="text-slate-600">{t('auth.notConfigured')}</p></AuthCard>
+    }
+    if (error) {
+      return <AuthCard title={t('auth.signInUnavailable')}><p role="alert" className="text-rose-800">{error}</p></AuthCard>
     }
     if (!authLoading && !session) {
       return <AuthCard title={t('auth.notCompleted')}><p className="text-slate-600">{t('auth.expiredLink')}</p></AuthCard>
@@ -194,13 +196,6 @@ function AuthPage({ initialMode, onNavigate }) {
         </Button>
       </form>
 
-      {!isForgot && !isReset && (
-        <>
-          <div className="my-6 flex items-center gap-3 text-sm text-slate-400"><span className="h-px flex-1 bg-slate-200" />{t('auth.or')}<span className="h-px flex-1 bg-slate-200" /></div>
-          <Button type="button" variant="secondary" disabled={submitting} onClick={signInWithGoogle} className="w-full">{t('auth.continueGoogle')}</Button>
-        </>
-      )}
-
       <div className="mt-6 space-y-2 text-center text-sm text-slate-600">
         {mode === modes.signIn && <><button type="button" onClick={() => changeMode(modes.forgotPassword)} className="block w-full font-semibold text-indigo-700 hover:text-indigo-900">{t('auth.forgotPassword')}</button><p>{t('auth.newTo')} <button type="button" onClick={() => changeMode(modes.signUp)} className="font-semibold text-indigo-700 hover:text-indigo-900">{t('auth.createAnAccount')}</button></p></>}
         {isSignUp && <><p>{t('auth.alreadyAccount')} <button type="button" onClick={() => changeMode(modes.signIn)} className="font-semibold text-indigo-700 hover:text-indigo-900">{t('nav.signIn')}</button></p><button type="button" onClick={() => onNavigate('consultant-application')} className="font-semibold text-[var(--color-forest)] underline underline-offset-4">{t('consultant.become')}</button></>}
@@ -226,8 +221,8 @@ function PasswordField({ label, value, onChange, visible, onToggle, showLabel, h
     <div className="text-sm font-semibold text-slate-700">
       <label htmlFor={inputId}>{label}</label>
       <span className="relative mt-2 block">
-        <input id={inputId} type={visible ? 'text' : 'password'} value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-4 py-3 pe-28 font-normal transition focus:border-[var(--color-forest)]" {...props} />
-        <button type="button" aria-label={toggleLabel} onClick={onToggle} className="absolute inset-y-1 end-1 rounded-lg px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">{toggleLabel}</button>
+        <input id={inputId} type={visible ? 'text' : 'password'} value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-xl border border-[var(--color-border-strong)] bg-white py-3 ps-4 pe-14 font-normal transition focus:border-[var(--color-forest)]" {...props} />
+        <PasswordVisibilityButton visible={visible} showLabel={showLabel} hideLabel={hideLabel} onClick={onToggle} />
       </span>
     </div>
   )

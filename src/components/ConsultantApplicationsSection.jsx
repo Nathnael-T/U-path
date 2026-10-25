@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useLanguage } from '../context/LanguageContext'
+import { getConsultationSubjectLabel } from '../lib/consultationSubjects'
 
 const invitationStatusLabels = {
   preparing: 'admin.consultant.invitePreparing',
@@ -31,6 +32,11 @@ function ConsultantApplicationItem({ application, invitation, invitationLoadErro
   const pending = application.status === 'pending'
   const statusLabel = t(`admin.consultant.${application.status}`)
   const invitationStatus = invitation?.invitation_status
+  const specializations = (application.specializations || []).map((subject) => getConsultationSubjectLabel(subject, t)).join(', ')
+  const preferredSchedule = (application.preferred_schedule || []).map((item) => {
+    const weekday = t(`consultant.weekday.${item.iso_weekday}`)
+    return `${weekday} ${item.starts_local.slice(0, 5)}–${item.ends_local.slice(0, 5)} ${item.time_zone}`
+  }).join('; ')
 
   const sendInvitation = async () => {
     if (!window.confirm(t('admin.consultant.inviteConfirm'))) return
@@ -65,7 +71,7 @@ function ConsultantApplicationItem({ application, invitation, invitationLoadErro
 
   return <article className="rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm sm:p-7">
     <header className="flex flex-col gap-3 border-b border-[var(--color-border)] pb-4 sm:flex-row sm:items-start sm:justify-between"><div><h3 className="text-xl font-semibold">{application.full_name}</h3><p className="mt-1 text-sm text-slate-600">{t('admin.consultant.submitted', { date: new Date(application.submitted_at).toLocaleString(language) })}</p>{application.reviewed_at && <p className="mt-1 text-sm text-slate-600">{t('admin.consultant.reviewed', { date: new Date(application.reviewed_at).toLocaleString(language) })}</p>}</div><span className={`w-fit rounded-full px-3 py-1 text-sm font-semibold ${application.status === 'approved' ? 'bg-emerald-50 text-emerald-900' : application.status === 'rejected' ? 'bg-rose-50 text-rose-900' : 'bg-amber-50 text-amber-950'}`}>{t('admin.consultant.status', { status: statusLabel })}</span></header>
-    <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2"><Detail label={t('admin.consultant.name')} value={application.full_name} /><Detail label={t('admin.consultant.email')} value={application.email} /><Detail label={t('admin.consultant.phone')} value={application.phone_number} /><Detail label={t('admin.consultant.grade')} value={application.grade} /></dl>
+    <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2"><Detail label={t('admin.consultant.name')} value={application.full_name} /><Detail label={t('admin.consultant.email')} value={application.email} /><Detail label={t('admin.consultant.phone')} value={application.phone_number} /><Detail label={t('admin.consultant.age')} value={application.age ?? t('admin.notProvided')} /><Detail label={t('admin.consultant.grade')} value={application.grade} /><Detail label={t('admin.consultant.subjects')} value={specializations || t('admin.notProvided')} /><Detail label={t('admin.consultant.preferredSchedule')} value={preferredSchedule || t('admin.notProvided')} /></dl>
     <div className="mt-5 rounded-2xl bg-[var(--color-canvas)] p-4"><h4 className="font-semibold">{t('admin.consultant.essay')}</h4><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{application.personal_essay}</p></div>
     <div className="mt-5 grid gap-4 lg:grid-cols-2"><NotePanel title={t('admin.consultant.internalNotes')} help={t('admin.consultant.internalNotesHelp')} maxLength={4000} value={notes} onChange={setNotes} disabled={!pending || busy} /><NotePanel title={t('admin.consultant.publicReason')} help={t('admin.consultant.publicReasonHelp')} maxLength={2000} value={publicReason} onChange={setPublicReason} disabled={!pending || busy} /></div>
     {!pending && <div className="mt-4 space-y-2 text-sm"><p><strong>{t('admin.consultant.reviewer')}:</strong> {application.reviewed_by || t('admin.notProvided')}</p>{application.public_rejection_reason && <p><strong>{t('admin.consultant.publicReason')}:</strong> {application.public_rejection_reason}</p>}{application.admin_notes && <p><strong>{t('admin.consultant.internalNotes')}:</strong> {application.admin_notes}</p>}</div>}

@@ -6,12 +6,15 @@ import { opportunityFilterTranslations } from './opportunityFilterTranslations.j
 import { opportunityDiscoveryTranslations } from './opportunityDiscoveryTranslations.js'
 import { adminContentTranslations } from './adminContentTranslations.js'
 import { consultantTranslations } from './consultantTranslations.js'
+import { consultantApplicationTranslations } from './consultantApplicationTranslations.js'
 import { consultantPortalTranslations } from './consultantPortalTranslations.js'
 import { sessionTranslations } from './sessionTranslations.js'
 import { authVisibilityTranslations } from './authVisibilityTranslations.js'
 import { satDateTranslations } from './satDateTranslations.js'
 import { consultationBookingTranslations } from './consultationBookingTranslations.js'
 import { consultationWorkspaceTranslations } from './consultationWorkspaceTranslations.js'
+import { consultationMonitoringTranslations } from './consultationMonitoringTranslations.js'
+import { accountMenuTranslations } from './accountMenuTranslations.js'
 
 export const supportedLanguages = ['en', 'am', 'fr', 'es', 'ar']
 
@@ -150,11 +153,14 @@ const translations = {
 }
 
 export function translate(language, key, values = {}) {
-  const template = consultationWorkspaceTranslations[language]?.[key]
+  const template = consultationMonitoringTranslations[language]?.[key]
+    ?? consultationWorkspaceTranslations[language]?.[key]
     ?? consultationBookingTranslations[language]?.[key]
+    ?? consultantApplicationTranslations[language]?.[key]
     ?? consultantTranslations[language]?.[key]
     ?? sessionTranslations[language]?.[key]
     ?? consultantPortalTranslations[language]?.[key]
+    ?? accountMenuTranslations[language]?.[key]
     ?? authVisibilityTranslations[language]?.[key]
     ?? satDateTranslations[language]?.[key]
     ?? translations[language]?.[key]

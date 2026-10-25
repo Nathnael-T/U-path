@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext'
 import { Button, Card, EmptyState, Feedback, LoadingState } from './UiPrimitives'
 import { BOOKING_DURATION_CHOICES, getConsultantDateOptions, getSlotSelectionKey, getUtcRangeForZonedDate, getZonedDateKey } from '../lib/consultationAvailability'
 import { canAdvanceBookingStep } from '../lib/consultationBookingFlow'
+import { getConsultationSubjectLabel } from '../lib/consultationSubjects'
 
 const blank = { account_name: '', topic: '', grade_level: '', intended_term: '', target_countries: '', background: '', questions: '', contact_method: 'Email', contact_detail: '' }
 const STEPS = ['subjects', 'slots', 'details', 'review']
@@ -347,7 +348,7 @@ function ConsultationPage() {
                 <legend className="text-sm font-semibold text-[var(--color-ink)]">{t('booking.subjectSummary')}</legend>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">{subjects.map((subject) => <label key={subject.id} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-[var(--color-border)] p-3 text-sm leading-5 text-[var(--color-ink)] transition hover:bg-[var(--color-canvas)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-forest)]">
                   <input type="checkbox" checked={selected.includes(subject.id)} onChange={() => toggleSubject(subject.id)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-forest)]" />
-                  <span>{subject.name}</span>
+                  <span>{getConsultationSubjectLabel(subject, t)}</span>
                 </label>)}</div>
               </fieldset>}
           <div className="mt-6 flex justify-end"><Button type="button" onClick={nextFromSelection} disabled={subjectsLoading || subjects.length === 0 || selected.length === 0}>{t('booking.continue')}</Button></div>
@@ -433,7 +434,7 @@ function ConsultationPage() {
         {step === 4 && <form className="mt-6 space-y-5" onSubmit={book}>
           <div><h2 className="font-serif text-2xl font-semibold text-[var(--color-ink)]">{t('booking.reviewTitle')}</h2><p className="mt-2 text-sm leading-6 text-[var(--color-muted)]">{t('booking.reviewIntro')}</p></div>
           <Card className="space-y-3 bg-[var(--color-canvas)] p-4 sm:p-5">
-            <ReviewRow label={t('booking.subjectSummary')} value={selectedSubjects.map((subject) => subject.name).join(', ')} />
+            <ReviewRow label={t('booking.subjectSummary')} value={selectedSubjects.map((subject) => getConsultationSubjectLabel(subject, t)).join(', ')} />
             <ReviewRow label={t('booking.consultantSummary')} value={selectedConsultant?.name || ''} />
             <ReviewRow label={t('booking.durationSummary')} value={t('booking.durationOption', { minutes: duration })} />
             <ReviewRow label={t('booking.dateTimeSummary')} value={selectedSlotRow ? formatSlot(selectedSlotRow, language) : ''} />
@@ -465,7 +466,7 @@ function ConsultationPage() {
             : requests.length === 0 ? <EmptyState className="mt-4" title={t('booking.historyEmpty')} />
             : <ul className="mt-4 space-y-4">{requests.map((request) => <li key={request.id} className="rounded-2xl bg-[var(--color-canvas)] p-4">
               <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold text-[var(--color-ink)]">{request.topic}</h3><span className="text-xs font-semibold text-[var(--color-forest)]">{t('booking.requestStatus', { status: request.workflow_status?.replaceAll('_', ' ') || '' })}</span></div>
-              <p className="mt-2 text-xs text-[var(--color-muted)]">{(request.consultation_request_subjects || []).map((item) => item.consultation_subjects?.name || subjectNames.get(item.subject_id)).filter(Boolean).join(', ')}</p>
+              <p className="mt-2 text-xs text-[var(--color-muted)]">{(request.consultation_request_subjects || []).map((item) => getConsultationSubjectLabel({ id: item.subject_id, name: item.consultation_subjects?.name || subjectNames.get(item.subject_id) || item.subject_id }, t)).filter(Boolean).join(', ')}</p>
               <div className="mt-3 space-y-3">{(request.consultation_sessions || []).map((session) => <article key={session.id} className="rounded-xl border border-[var(--color-border)] bg-white p-3 text-sm">
                 <p className="font-medium text-[var(--color-ink)]">{formatSlot(session, language)} · {sessionDuration(session)} {t('booking.minutes')} · {session.time_zone}</p>
                 <p className="mt-1 text-[var(--color-muted)]">{t('booking.sessionStatus', { status: t(`session.status.${session.status}`) || session.status.replaceAll('_', ' ') })}</p>

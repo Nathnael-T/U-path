@@ -9,7 +9,7 @@ import { Button, Card, EmptyState, Feedback, LoadingState } from './UiPrimitives
 
 const DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 
-function ConsultantDashboardPage({ route, onNavigate }) {
+function ConsultantDashboardPage() {
   const { user } = useAuth()
   const { t, language } = useLanguage()
   const [access, setAccess] = useState({ userId: null, status: 'loading' })
@@ -22,8 +22,6 @@ function ConsultantDashboardPage({ route, onNavigate }) {
   const [actionError, setActionError] = useState('')
   const [actionMessage, setActionMessage] = useState('')
   const [now, setNow] = useState(Date.now())
-  const sessionsView = route === 'consultant/sessions'
-
   useEffect(() => {
     let active = true
     if (!user?.id) {
@@ -89,7 +87,7 @@ function ConsultantDashboardPage({ route, onNavigate }) {
     if (currentStatus === 'allowed') loadSessions()
   }, [currentStatus, user?.id])
 
-  if (currentStatus === 'loading') return <PortalStatus title={t('consultant.portal.accessLoading')} />
+  if (currentStatus === 'loading') return <ConsultantLoadingSkeleton message={t('consultant.portal.accessLoading')} />
   if (currentStatus === 'error') return <PortalStatus title={t('consultant.portal.accessErrorTitle')} message={t('consultant.portal.accessErrorBody')} alert />
   if (currentStatus !== 'allowed') return <PortalStatus title={t('consultant.portal.accessDeniedTitle')} message={t('consultant.portal.accessDeniedBody')} />
 
@@ -136,22 +134,17 @@ function ConsultantDashboardPage({ route, onNavigate }) {
     <header>
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-terracotta)]">{t('consultant.portal.eyebrow')}</p>
       <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)] sm:text-4xl">{t(sessionsView ? 'consultant.portal.sessionsTitle' : 'consultant.portal.title')}</h1>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)] sm:text-4xl">{t('consultant.portal.title')}</h1>
         <p className="mt-3 max-w-3xl text-base leading-7 text-[var(--color-muted)]">{t('consultant.workflow.intro')}</p>
       </div></div>
     </header>
 
-    <nav aria-label={t('consultant.portal.navigation')} className="mt-7 flex flex-wrap gap-2 border-b border-[var(--color-border)] pb-4">
-      <button type="button" aria-current={!sessionsView ? 'page' : undefined} onClick={() => onNavigate('consultant')} className={portalTabClass(!sessionsView)}>{t('consultant.portal.overviewNav')}</button>
-      <button type="button" aria-current={sessionsView ? 'page' : undefined} onClick={() => onNavigate('consultant/sessions')} className={portalTabClass(sessionsView)}>{t('consultant.portal.sessionsNav')}</button>
-    </nav>
     {feedbackError && <Feedback role="alert" variant="error" className="mt-4">{feedbackError}</Feedback>}
     {feedbackMessage && <Feedback role="status" variant="success" aria-live="polite" className="mt-4">{feedbackMessage}</Feedback>}
 
-    {sessionsView
-      ? <ConsultantSessions sessions={sessionData.sessions} status={sessionData.status} language={language} t={t} onRetry={loadSessions} now={now} onAction={onSessionAction} />
-      : <div className="mt-7 space-y-6">
-        <ConsultantOverview sessions={sessionData.sessions} status={sessionData.status} language={language} t={t} now={now} onOpenSessions={() => onNavigate('consultant/sessions')} onRetry={loadSessions} />
+    <div className="mt-7 space-y-6">
+        <ConsultantOverview sessions={sessionData.sessions} status={sessionData.status} language={language} t={t} now={now} onOpenSessions={() => document.getElementById('consultant-session-list')?.scrollIntoView({ behavior: 'smooth' })} onRetry={loadSessions} />
+        <ConsultantSessions sessions={sessionData.sessions} status={sessionData.status} language={language} t={t} onRetry={loadSessions} now={now} onAction={onSessionAction} />
         <Card>
           <h2 className="font-serif text-2xl font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.title')}</h2>
           <p className="mt-2 text-sm leading-6 text-[var(--color-muted)]">{t('consultant.workflow.hours.description')}</p>
@@ -163,7 +156,7 @@ function ConsultantDashboardPage({ route, onNavigate }) {
               </li>)}</ul> : <EmptyState className="mt-4" title={t('consultant.workflow.hours.empty')} />}
           <ScheduleRequest hours={hours} draft={scheduleDraft} setDraft={setScheduleDraft} busy={scheduleBusy} t={t} language={language} onSubmit={submitScheduleChange} />
         </Card>
-      </div>}
+    </div>
   </main>
 }
 
@@ -208,7 +201,7 @@ function ConsultantSessions({ sessions, status, language, t, onRetry, now, onAct
     ['conflicts', 'consultant.workflow.conflicts'], ['incoming', 'consultant.workflow.incoming'], ['waitingStudent', 'consultant.workflow.waitingStudent'],
     ['upcoming', 'consultant.workflow.upcoming'], ['followUp', 'consultant.workflow.followUp'], ['history', 'consultant.workflow.history'],
   ]
-  return <section className="mt-7 space-y-6" aria-label={t('consultant.portal.sessionsTitle')}>
+  return <section id="consultant-session-list" className="mt-7 scroll-mt-24 space-y-6" aria-label={t('consultant.portal.sessionsTitle')}>
     {sections.filter(([group]) => groups[group].length > 0).map(([group, titleKey]) => <section key={group} aria-labelledby={`session-group-${group}`} className="space-y-3">
       <div className="flex items-center justify-between gap-3"><h2 id={`session-group-${group}`} className="font-serif text-xl font-semibold text-[var(--color-ink)]">{t(titleKey)}</h2><span className="rounded-full bg-[var(--color-canvas)] px-3 py-1 text-xs font-semibold text-[var(--color-muted)]">{groups[group].length}</span></div>
       <div className="space-y-3">{groups[group].map((session) => <SessionCard key={session.id} session={session} language={language} t={t} now={now} onAction={onAction} />)}</div>
@@ -310,12 +303,20 @@ function formatWeekday(isoWeekday, language) {
   return new Intl.DateTimeFormat(language, { weekday: 'long', timeZone: 'UTC' }).format(date)
 }
 
-function portalTabClass(active) {
-  return `min-h-10 rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] ${active ? 'bg-[var(--color-forest)] text-white' : 'border border-[var(--color-border)] bg-white text-[var(--color-forest)] hover:bg-[var(--color-forest-soft)]'}`
-}
-
 function PortalStatus({ title, message, alert = false }) {
   return <main className="mx-auto max-w-3xl px-5 py-16 sm:px-6 sm:py-20"><Card className="p-7 text-center sm:p-10"><h1 className="font-serif text-3xl font-semibold text-[var(--color-ink)]">{title}</h1>{message && <p role={alert ? 'alert' : undefined} className="mx-auto mt-4 max-w-xl leading-7 text-[var(--color-muted)]">{message}</p>}</Card></main>
+}
+
+function ConsultantLoadingSkeleton({ message }) {
+  return <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8" aria-busy="true">
+    <LoadingState>{message}</LoadingState>
+    <div aria-hidden="true" className="mt-6 animate-pulse space-y-5">
+      <div className="h-9 w-2/3 rounded-lg bg-slate-200" />
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[1, 2, 3, 4].map((item) => <div key={item} className="h-24 rounded-2xl bg-white" />)}</div>
+      <div className="grid gap-5 lg:grid-cols-2"><div className="min-h-56 rounded-3xl bg-white" /><div className="min-h-56 rounded-3xl bg-white" /></div>
+      <div className="min-h-56 rounded-3xl bg-white" />
+    </div>
+  </main>
 }
 
 export { ConsultantDashboardPage }

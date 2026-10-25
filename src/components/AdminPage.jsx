@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useLanguage } from '../context/LanguageContext'
 import { AdminLearningContent } from './AdminLearningContent'
 import { ConsultantApplicationsSection } from './ConsultantApplicationsSection'
 import { ConsultationAdminWorkspace } from './ConsultationAdminWorkspace'
+import { ADMIN_OVERVIEW_VIEW } from '../lib/routeAccess'
 
 const emptyOpportunity = { title: '', organization: '', summary: '', eligibility: '', deadline: '', official_url: '', publication_status: 'draft', application_questions: '', opportunity_type: '', location_scope: '', location_details: '', work_arrangement: '', compensation_type: '', field_of_interest: '' }
 const metadataOptions = {
@@ -19,6 +20,8 @@ function AdminPage() {
   const [authorized, setAuthorized] = useState(null)
   const [loading, setLoading] = useState(true)
   const [dataLoadError, setDataLoadError] = useState(false)
+  const [contentLoadError, setContentLoadError] = useState(false)
+  const [opportunityLoadError, setOpportunityLoadError] = useState(false)
   const [error, setError] = useState('')
   const [opportunities, setOpportunities] = useState([])
   const [applications, setApplications] = useState([])
@@ -32,12 +35,15 @@ function AdminPage() {
   const [opportunity, setOpportunity] = useState(emptyOpportunity)
   const [editingId, setEditingId] = useState(null)
   const [savingOpportunity, setSavingOpportunity] = useState(false)
+  const [opportunityMessage, setOpportunityMessage] = useState('')
   const [activeView, setActiveView] = useState('overview')
 
   const loadAdminData = useCallback(async () => {
     setLoading(true)
     setError('')
     setDataLoadError(false)
+    setContentLoadError(false)
+    setOpportunityLoadError(false)
     if (!supabase) {
       setError(t('admin.error.config'))
       setAuthorized(false)
@@ -59,30 +65,39 @@ function AdminPage() {
         return
       }
 
-      const [opportunitiesResult, applicationsResult, consultationsResult, essaysResult, questionsResult, consultantResult, invitationStatusesResult] = await Promise.all([
+      const [opportunitiesResult, applicationsResult, consultationsResult, essaysResult, questionsResult, consultantResult, consultantPreferencesResult, invitationStatusesResult] = await Promise.all([
         supabase.from('opportunities').select('*').order('created_at', { ascending: false }),
         supabase.from('opportunity_applications').select('*').order('created_at', { ascending: false }),
         supabase.from('consultation_requests').select('*').order('created_at', { ascending: false }),
         supabase.from('essay_examples').select('*').order('sort_order').order('created_at'),
         supabase.rpc('admin_list_practice_questions'),
         supabase.rpc('admin_list_consultant_applications'),
+        supabase.rpc('admin_list_consultant_application_preferences'),
         supabase.rpc('admin_list_consultant_invitation_status'),
       ])
       const failed = [opportunitiesResult, applicationsResult, consultationsResult, essaysResult, questionsResult].some((result) => result.error)
       setDataLoadError(failed)
+      setContentLoadError(Boolean(essaysResult.error || questionsResult.error))
+      setOpportunityLoadError(Boolean(opportunitiesResult.error))
       if (failed) setError(t('admin.error.load'))
       setOpportunities(opportunitiesResult.data ?? [])
       setApplications(applicationsResult.data ?? [])
       setConsultations(consultationsResult.data ?? [])
       setEssayExamples(essaysResult.data ?? [])
       setPracticeQuestions(questionsResult.data ?? [])
-      setConsultantApplications(consultantResult.data ?? [])
-      setConsultantLoadError(Boolean(consultantResult.error))
+      const preferencesByApplication = new Map((consultantPreferencesResult.data ?? []).map((item) => [item.application_id, item]))
+      setConsultantApplications((consultantResult.data ?? []).map((application) => ({
+        ...application,
+        ...(preferencesByApplication.get(application.id) ?? {}),
+      })))
+      setConsultantLoadError(Boolean(consultantResult.error || consultantPreferencesResult.error))
       setConsultantInvitationStatuses(invitationStatusesResult.data ?? [])
       setConsultantInvitationLoadError(Boolean(invitationStatusesResult.error))
     } catch {
       setError(t('admin.error.load'))
       setDataLoadError(true)
+      setContentLoadError(true)
+      setOpportunityLoadError(true)
       setConsultantLoadError(true)
       setConsultantInvitationLoadError(true)
     } finally {
@@ -102,7 +117,9 @@ function AdminPage() {
 
   const saveOpportunity = async (event) => {
     event.preventDefault()
+    if (savingOpportunity) return
     setError('')
+    setOpportunityMessage('')
     const invalidMetadata = Object.entries(metadataOptions).some(([field, allowed]) => opportunity[field] && !allowed.includes(opportunity[field]))
     if (invalidMetadata) {
       setError(t('admin.opMeta.validation'))
@@ -137,6 +154,7 @@ function AdminPage() {
       setOpportunity(emptyOpportunity)
       setEditingId(null)
       await loadAdminData()
+      setOpportunityMessage(t('cms.saveSuccess'))
     } catch {
       setError(t('admin.error.save'))
     } finally {
@@ -220,21 +238,19 @@ function AdminPage() {
 
         {activeView === 'overview' && <Overview consultations={consultations} applications={applications} opportunities={opportunities} pending={pendingConsultations} metricValue={metricValue} recentActivity={recentActivity} dataLoadError={dataLoadError} setActiveView={setActiveView} t={t} language={language} />}
         {(activeView === 'consultations' || activeView === 'sessions') && <ConsultationAdminWorkspace />}
-        {activeView === 'opportunities' && <div className="space-y-6"><OpportunityManager opportunity={opportunity} setOpportunity={setOpportunity} editingId={editingId} setEditingId={setEditingId} savingOpportunity={savingOpportunity} onFieldChange={updateOpportunityField} onSubmit={saveOpportunity} opportunities={opportunities} t={t} /><ReviewSection title={t('admin.applications')} empty={t('admin.view.noApplications')} count={applications.length} countLabel={t('admin.view.count', { count: applications.length })}>{applications.map((item) => <ReviewItem key={item.id} title={t('admin.opportunityApplication')} subtitle={t('admin.submittedBy', { date: new Date(item.created_at).toLocaleString(language), user: item.user_id })} status={item.status} options={['under_review', 'accepted', 'rejected']} onStatus={(status) => changeStatus('opportunity_applications', item.id, status)} details={<><p><strong>{t('admin.grade')}</strong> {item.grade_level}</p><p><strong>{t('admin.motivation')}</strong> {item.motivation}</p><p><strong>{t('admin.experience')}</strong> {item.relevant_experience || t('admin.notProvided')}</p><p><strong>{t('admin.skills')}</strong> {item.skills || t('admin.notProvided')}</p><p><strong>{t('admin.achievements')}</strong> {item.achievements || t('admin.notProvided')}</p><p><strong>{t('admin.availability')}</strong> {item.availability}</p><p><strong>{t('admin.opportunityQuestions')}</strong> {Object.keys(item.responses || {}).length ? JSON.stringify(item.responses) : t('admin.none')}</p></>} />)}</ReviewSection></div>}
+        {activeView === 'opportunities' && <div className="space-y-6"><ReviewSection title={t('admin.applications')} empty={t('admin.view.noApplications')} count={applications.length} countLabel={t('admin.view.count', { count: applications.length })}>{applications.map((item) => <ReviewItem key={item.id} title={t('admin.opportunityApplication')} subtitle={t('admin.submittedBy', { date: new Date(item.created_at).toLocaleString(language), user: item.user_id })} status={item.status} options={['under_review', 'accepted', 'rejected']} onStatus={(status) => changeStatus('opportunity_applications', item.id, status)} details={<><p><strong>{t('admin.grade')}</strong> {item.grade_level}</p><p><strong>{t('admin.motivation')}</strong> {item.motivation}</p><p><strong>{t('admin.experience')}</strong> {item.relevant_experience || t('admin.notProvided')}</p><p><strong>{t('admin.skills')}</strong> {item.skills || t('admin.notProvided')}</p><p><strong>{t('admin.achievements')}</strong> {item.achievements || t('admin.notProvided')}</p><p><strong>{t('admin.availability')}</strong> {item.availability}</p><p><strong>{t('admin.opportunityQuestions')}</strong> {Object.keys(item.responses || {}).length ? JSON.stringify(item.responses) : t('admin.none')}</p></>} />)}</ReviewSection><OpportunityManager opportunity={opportunity} setOpportunity={setOpportunity} editingId={editingId} setEditingId={setEditingId} savingOpportunity={savingOpportunity} message={opportunityMessage} setMessage={setOpportunityMessage} loading={loading} loadError={opportunityLoadError} onReload={loadAdminData} onFieldChange={updateOpportunityField} onSubmit={saveOpportunity} opportunities={opportunities} t={t} /></div>}
         {activeView === 'consultant-applications' && <ConsultantApplicationsSection applications={consultantApplications} invitationStatuses={consultantInvitationStatuses} loadError={consultantLoadError} invitationLoadError={consultantInvitationLoadError} loading={loading} onReview={reviewConsultantApplication} onInvite={inviteConsultantApplication} />}
-        {(activeView === 'essay-content' || activeView === 'sat-content') && <AdminLearningContent type={activeView} essays={essayExamples} questions={practiceQuestions} onReload={loadAdminData} />}
+        {(activeView === 'essay-content' || activeView === 'sat-content') && <AdminLearningContent type={activeView} essays={essayExamples} questions={practiceQuestions} onReload={loadAdminData} loading={loading} loadError={contentLoadError} />}
       </div>
     </main>
   )
 }
 
 function AdminSidebar({ activeView, setActiveView, t }) {
-  const learningLinks = [['essay-guide', 'admin.nav.essay'], ['sat-practice', 'admin.nav.sat'], ['common-app', 'admin.nav.commonApp']]
   return <aside className="h-fit rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-sm lg:sticky lg:top-28" aria-label={t('admin.nav.workspace')}>
     <div className="border-b border-[var(--color-border)] px-3 pb-4"><p className="font-serif text-xl font-semibold text-[var(--color-forest)]">The '<span className="text-[var(--color-terracotta)]">U</span>' Path</p><p className="mt-1 text-xs text-slate-500">{t('admin.title')}</p></div>
     <nav className="mt-4 space-y-5">
-      <SidebarSection title={t('admin.nav.management')}><SidebarButton active={activeView === 'consultations' || activeView === 'sessions'} onClick={() => setActiveView('consultations')}>Consultation operations</SidebarButton><SidebarButton active={activeView === 'opportunities'} onClick={() => setActiveView('opportunities')}>{t('admin.nav.opportunities')}</SidebarButton><SidebarButton active={activeView === 'consultant-applications'} onClick={() => setActiveView('consultant-applications')}>{t('admin.consultant.title')}</SidebarButton></SidebarSection>
-      <SidebarSection title={t('admin.nav.learning')}>{learningLinks.map(([route, key]) => <a key={route} href={`#${route}`} className="flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-[var(--color-canvas)] hover:text-[var(--color-forest)]"><NavIcon type={route} />{t(key)}</a>)}</SidebarSection>
+      <SidebarSection title={t('admin.nav.management')}><SidebarButton active={activeView === ADMIN_OVERVIEW_VIEW} onClick={() => setActiveView(ADMIN_OVERVIEW_VIEW)}>{t('admin.nav.overview')}</SidebarButton><SidebarButton active={activeView === 'consultations' || activeView === 'sessions'} onClick={() => setActiveView('consultations')}>Consultation operations</SidebarButton><SidebarButton active={activeView === 'opportunities'} onClick={() => setActiveView('opportunities')}>{t('admin.nav.opportunities')}</SidebarButton><SidebarButton active={activeView === 'consultant-applications'} onClick={() => setActiveView('consultant-applications')}>{t('admin.consultant.title')}</SidebarButton></SidebarSection>
       <SidebarSection title={t('admin.content.nav')}><SidebarButton active={activeView === 'essay-content'} onClick={() => setActiveView('essay-content')}>{t('admin.content.essays')}</SidebarButton><SidebarButton active={activeView === 'sat-content'} onClick={() => setActiveView('sat-content')}>{t('admin.content.questions')}</SidebarButton></SidebarSection>
     </nav>
   </aside>
@@ -265,20 +281,46 @@ function Overview({ consultations, applications, opportunities, pending, metricV
   </>
 }
 
-function OpportunityManager({ opportunity, setOpportunity, editingId, setEditingId, savingOpportunity, onFieldChange, onSubmit, opportunities, t }) {
-  const startEdit = (item) => { setEditingId(item.id); setOpportunity({ ...emptyOpportunity, ...item, deadline: item.deadline || '', location_details: item.location_details || '', opportunity_type: item.opportunity_type || '', location_scope: item.location_scope || '', work_arrangement: item.work_arrangement || '', compensation_type: item.compensation_type || '', field_of_interest: item.field_of_interest || '', application_questions: (item.application_questions || []).join('\n') }) }
-  return (
-    <section className="rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm sm:p-7" aria-labelledby="opportunity-management"><div className="flex flex-col gap-2 border-b border-[var(--color-border)] pb-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 id="opportunity-management" className="text-2xl font-semibold">{t('admin.opportunities')}</h2><p className="mt-1 text-sm text-slate-500">{t('admin.view.opportunityForm')}</p></div><span className="text-sm font-medium text-slate-500">{t('admin.view.count', { count: opportunities.length })}</span></div><form onSubmit={onSubmit} className="mt-5 grid gap-4 md:grid-cols-2"><AdminInput label={t('admin.titleField')} name="title" value={opportunity.title} onChange={onFieldChange} required /><AdminInput label={t('admin.organization')} name="organization" value={opportunity.organization} onChange={onFieldChange} required /><AdminInput label={t('admin.officialUrl')} name="official_url" type="url" value={opportunity.official_url} onChange={onFieldChange} required /><AdminInput label={t('admin.deadline')} name="deadline" type="date" value={opportunity.deadline} onChange={onFieldChange} /><AdminTextArea label={t('admin.summary')} name="summary" value={opportunity.summary} onChange={onFieldChange} required /><AdminTextArea label={t('admin.eligibility')} name="eligibility" value={opportunity.eligibility} onChange={onFieldChange} required />
-      <AdminSelect label={t('admin.opMeta.type')} name="opportunity_type" value={opportunity.opportunity_type} onChange={onFieldChange} t={t} options={[['volunteering', 'op.discovery.volunteering'], ['internship', 'op.discovery.internship']]} />
-      <AdminSelect label={t('admin.opMeta.locationScope')} name="location_scope" value={opportunity.location_scope} onChange={onFieldChange} t={t} options={[['ethiopia', 'op.discovery.ethiopia'], ['international', 'op.discovery.international'], ['remote', 'op.discovery.remote']]} />
-      <AdminInput label={t('admin.opMeta.locationDetails')} name="location_details" value={opportunity.location_details} onChange={onFieldChange} maxLength={240} />
-      <AdminSelect label={t('admin.opMeta.work')} name="work_arrangement" value={opportunity.work_arrangement} onChange={onFieldChange} t={t} options={[['remote', 'op.discovery.remote'], ['in_person', 'op.discovery.inPerson'], ['hybrid', 'op.discovery.hybrid']]} />
-      <AdminSelect label={t('admin.opMeta.compensation')} name="compensation_type" value={opportunity.compensation_type} onChange={onFieldChange} t={t} options={[['paid', 'op.discovery.paid'], ['voluntary_unpaid', 'op.discovery.unpaid'], ['expenses_stipend', 'op.discovery.expenses']]} />
-      <AdminSelect label={t('admin.opMeta.field')} name="field_of_interest" value={opportunity.field_of_interest} onChange={onFieldChange} t={t} options={[['technology', 'op.discovery.technology'], ['education', 'op.discovery.education'], ['environment_community', 'op.discovery.environment'], ['business_entrepreneurship', 'op.discovery.business'], ['health_science', 'op.discovery.health'], ['other', 'op.discovery.other']]} />
-      <AdminTextArea label={t('admin.questions')} name="application_questions" value={opportunity.application_questions} onChange={onFieldChange} /><label className="text-sm font-semibold text-slate-700">{t('admin.publicationStatus')}<select className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal" name="publication_status" value={opportunity.publication_status} onChange={onFieldChange}><option value="draft">{t('admin.draft')}</option><option value="published">{t('admin.published')}</option><option value="archived">{t('admin.archived')}</option></select></label><div className="flex flex-wrap items-center gap-3 md:col-span-2"><button disabled={savingOpportunity} className="rounded-full bg-[var(--color-forest)] px-5 py-3 font-semibold text-white hover:bg-[var(--color-forest-dark)] disabled:opacity-60">{savingOpportunity ? t('admin.saving') : editingId ? t('admin.saveChanges') : t('admin.createOpportunity')}</button>{editingId && <button type="button" onClick={() => { setOpportunity(emptyOpportunity); setEditingId(null) }} className="rounded-full border border-[var(--color-border-strong)] px-5 py-3 font-semibold">{t('admin.cancelEdit')}</button>}</div></form>
-      <div className="mt-7 space-y-3">{opportunities.length === 0 ? <p className="rounded-2xl bg-[var(--color-canvas)] p-4 text-sm text-slate-600">{t('admin.view.noOpportunities')}</p> : opportunities.map((item) => <article key={item.id} className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate font-semibold">{item.title}</p><p className="mt-1 text-sm text-slate-600">{item.organization} · {t(`admin.${item.publication_status}`)} · {item.opportunity_type ? t(`op.discovery.${item.opportunity_type}`) : t('admin.opMeta.unknown')}</p></div><button type="button" onClick={() => startEdit(item)} className="w-fit rounded-full border border-[var(--color-border-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-forest)] hover:border-[var(--color-forest)]">{t('admin.edit')}</button></article>)}</div>
+function OpportunityManager({ opportunity, setOpportunity, editingId, setEditingId, savingOpportunity, message, setMessage, loading, loadError, onReload, onFieldChange, onSubmit, opportunities, t }) {
+  const formRef = useRef(null)
+  const focusForm = () => focusContentForm(formRef.current)
+  const startCreate = () => {
+    setOpportunity(emptyOpportunity)
+    setEditingId(null)
+    setMessage('')
+    focusForm()
+  }
+  const startEdit = (item) => {
+    setEditingId(item.id)
+    setOpportunity({ ...emptyOpportunity, ...item, deadline: item.deadline || '', location_details: item.location_details || '', opportunity_type: item.opportunity_type || '', location_scope: item.location_scope || '', work_arrangement: item.work_arrangement || '', compensation_type: item.compensation_type || '', field_of_interest: item.field_of_interest || '', application_questions: (item.application_questions || []).join('\n') })
+    setMessage('')
+    focusForm()
+  }
+  return <>
+    <section className="rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm sm:p-7" aria-labelledby="opportunity-management">
+      <div className="flex flex-col gap-2 border-b border-[var(--color-border)] pb-4 sm:flex-row sm:items-end sm:justify-between">
+        <div><h2 id="opportunity-management" className="text-2xl font-semibold">{t('admin.opportunities')}</h2><p className="mt-1 text-sm text-slate-500">{t('admin.view.opportunityForm')}</p></div>
+        <div className="flex flex-wrap items-center gap-3"><span className="text-sm font-medium text-slate-500">{t('admin.view.count', { count: opportunities.length })}</span><button type="button" onClick={startCreate} className="rounded-full bg-[var(--color-forest)] px-5 py-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">{t('admin.createOpportunity')}</button></div>
+      </div>
+      {loading && <p role="status" aria-live="polite" className="mt-4 text-sm text-slate-600">{t('admin.view.loading')}</p>}
+      {loadError && <div role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><p>{t('admin.error.load')}</p><button type="button" onClick={onReload} disabled={loading} className="mt-3 rounded-full border border-amber-700 px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-800 disabled:opacity-60">{t('admin.view.retry')}</button></div>}
+      <div className="mt-5 space-y-3">{!loading && !loadError && opportunities.length === 0 ? <p className="rounded-2xl bg-[var(--color-canvas)] p-4 text-sm text-slate-600">{t('admin.view.noOpportunities')}</p> : opportunities.map((item) => <article key={item.id} className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate font-semibold">{item.title}</p><p className="mt-1 text-sm text-slate-600">{item.organization} · {t(`admin.${item.publication_status}`)} · {item.opportunity_type ? t(`op.discovery.${item.opportunity_type}`) : t('admin.opMeta.unknown')}</p></div><button type="button" onClick={() => startEdit(item)} className="w-fit rounded-full border border-[var(--color-border-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-forest)] hover:border-[var(--color-forest)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">{t('admin.edit')}</button></article>)}</div>
     </section>
-  )
+    <section ref={formRef} id="opportunity-creation-form" tabIndex={-1} aria-labelledby="opportunity-form-heading" className="scroll-mt-32 rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-forest)] sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="opportunity-form-heading" className="text-2xl font-semibold">{t(editingId ? 'admin.edit' : 'admin.createOpportunity')}</h2></div>
+      {savingOpportunity && <p role="status" aria-live="polite" className="mt-4 text-sm text-slate-600">{t('admin.saving')}</p>}
+      {message && <p role="status" aria-live="polite" className="mt-4 text-sm text-emerald-800">{message}</p>}
+      <form onSubmit={onSubmit} className="mt-5 grid gap-4 md:grid-cols-2"><AdminInput label={t('admin.titleField')} name="title" value={opportunity.title} onChange={onFieldChange} required /><AdminInput label={t('admin.organization')} name="organization" value={opportunity.organization} onChange={onFieldChange} required /><AdminInput label={t('admin.officialUrl')} name="official_url" type="url" value={opportunity.official_url} onChange={onFieldChange} required /><AdminInput label={t('admin.deadline')} name="deadline" type="date" value={opportunity.deadline} onChange={onFieldChange} /><AdminTextArea label={t('admin.summary')} name="summary" value={opportunity.summary} onChange={onFieldChange} required /><AdminTextArea label={t('admin.eligibility')} name="eligibility" value={opportunity.eligibility} onChange={onFieldChange} required />
+        <AdminSelect label={t('admin.opMeta.type')} name="opportunity_type" value={opportunity.opportunity_type} onChange={onFieldChange} t={t} options={ [['volunteering', 'op.discovery.volunteering'], ['internship', 'op.discovery.internship']]} />
+        <AdminSelect label={t('admin.opMeta.locationScope')} name="location_scope" value={opportunity.location_scope} onChange={onFieldChange} t={t} options={[['ethiopia', 'op.discovery.ethiopia'], ['international', 'op.discovery.international'], ['remote', 'op.discovery.remote']]} />
+        <AdminInput label={t('admin.opMeta.locationDetails')} name="location_details" value={opportunity.location_details} onChange={onFieldChange} maxLength={240} />
+        <AdminSelect label={t('admin.opMeta.work')} name="work_arrangement" value={opportunity.work_arrangement} onChange={onFieldChange} t={t} options={[['remote', 'op.discovery.remote'], ['in_person', 'op.discovery.inPerson'], ['hybrid', 'op.discovery.hybrid']]} />
+        <AdminSelect label={t('admin.opMeta.compensation')} name="compensation_type" value={opportunity.compensation_type} onChange={onFieldChange} t={t} options={[['paid', 'op.discovery.paid'], ['voluntary_unpaid', 'op.discovery.unpaid'], ['expenses_stipend', 'op.discovery.expenses']]} />
+        <AdminSelect label={t('admin.opMeta.field')} name="field_of_interest" value={opportunity.field_of_interest} onChange={onFieldChange} t={t} options={[['technology', 'op.discovery.technology'], ['education', 'op.discovery.education'], ['environment_community', 'op.discovery.environment'], ['business_entrepreneurship', 'op.discovery.business'], ['health_science', 'op.discovery.health'], ['other', 'op.discovery.other']]} />
+        <AdminTextArea label={t('admin.questions')} name="application_questions" value={opportunity.application_questions} onChange={onFieldChange} /><label className="text-sm font-semibold text-slate-700">{t('admin.publicationStatus')}<select className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal" name="publication_status" value={opportunity.publication_status} onChange={onFieldChange}><option value="draft">{t('admin.draft')}</option><option value="published">{t('admin.published')}</option><option value="archived">{t('admin.archived')}</option></select></label><div className="flex flex-wrap items-center gap-3 md:col-span-2"><button disabled={savingOpportunity} className="rounded-full bg-[var(--color-forest)] px-5 py-3 font-semibold text-white hover:bg-[var(--color-forest-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:opacity-60">{savingOpportunity ? t('admin.saving') : editingId ? t('admin.saveChanges') : t('admin.createOpportunity')}</button>{editingId && <button type="button" onClick={startCreate} className="rounded-full border border-[var(--color-border-strong)] px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">{t('admin.cancelEdit')}</button>}</div>
+      </form>
+    </section>
+  </>
 }
 
 function AdminInput({ label, ...props }) { return <label className="text-sm font-semibold text-slate-700">{label}<input className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 font-normal" {...props} /></label> }

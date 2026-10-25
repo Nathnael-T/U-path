@@ -63,12 +63,23 @@ Deno.serve(async (request) => {
     const fullName = cleanField(body.fullName, 120)
     const email = cleanField(body.email, 320).toLowerCase()
     const phoneNumber = cleanField(body.phoneNumber, 40)
-    const grade = cleanField(body.grade, 80)
+    // The database RPC still requires its legacy grade column; use a neutral value when clients omit the removed form field.
+    const grade = cleanField(body.grade, 80) || 'Not provided'
+    const age = Number(body.age)
+    const subjectIds = Array.isArray(body.subjectIds) && body.subjectIds.every((value) => typeof value === 'string')
+      ? body.subjectIds.map((value) => value.trim())
+      : []
+    const preferredSchedule = Array.isArray(body.preferredSchedule) ? body.preferredSchedule : null
     const personalEssay = typeof body.personalEssay === 'string'
       ? body.personalEssay.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/gu, '').trim()
       : ''
     const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(email)
-    if (!fullName || fullName.length > 120 || !emailIsValid || email.length > 320 || phoneNumber.length < 3 || phoneNumber.length > 40 || !grade || grade.length > 80 || !personalEssay || personalEssay.length > 12000 || countWords(personalEssay) > 400) {
+    const phoneDigits = phoneNumber.replace(/\D/gu, '')
+    if (!fullName || fullName.length > 120 || !emailIsValid || email.length > 320 || phoneNumber.length < 3 || phoneNumber.length > 40
+      || !/^[+()\d\s.-]{7,40}$/u.test(phoneNumber) || phoneDigits.length < 7 || phoneDigits.length > 15
+      || !grade || grade.length > 80 || !Number.isInteger(age) || age < 18 || age > 120
+      || subjectIds.length === 0 || subjectIds.some((value) => !value) || preferredSchedule === null || preferredSchedule.length === 0
+      || !personalEssay || personalEssay.length > 12000 || countWords(personalEssay) > 400) {
       return response(400, { error: 'This request could not be processed. Please review the form and try again.' })
     }
 
@@ -80,12 +91,15 @@ Deno.serve(async (request) => {
       applicantUserId = authData.user?.id ?? null
     }
 
-    const { data: submitted, error: submissionError } = await supabase.rpc('submit_consultant_application', {
+    const { data: submitted, error: submissionError } = await supabase.rpc('submit_consultant_application_with_preferences', {
       p_full_name: fullName,
       p_email: email,
       p_phone_number: phoneNumber,
       p_grade: grade,
       p_personal_essay: personalEssay,
+      p_age: age,
+      p_subject_ids: subjectIds,
+      p_preferred_schedule: preferredSchedule,
       p_applicant_user_id: applicantUserId,
     })
     if (submissionError) return response(400, { error: 'This request could not be processed. Please review the form and try again.' })
