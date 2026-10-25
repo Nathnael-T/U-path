@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext'
 import { languageNames, supportedLanguages } from '../i18n/translations'
 import { supabase } from '../lib/supabase'
 import { getAuthenticatedUserRole } from '../lib/roles'
+import { NotificationCenter } from './NotificationCenter'
 
 const navigation = [
   ['opportunities', 'nav.opportunities'],
@@ -53,7 +54,7 @@ function AppLayout({ route, onNavigate, children }) {
       <Header route={route} onNavigate={onNavigate} isAdmin={isAdmin} isConsultant={isConsultant} roleCheckComplete={roleCheckComplete} showStudentLinks={showStudentLinks} />
       {isAdmin && ['essay-guide', 'sat-practice', 'common-app'].includes(route) && <div className="border-b border-[var(--color-border)] bg-white px-5 py-2 lg:px-8"><div className="mx-auto max-w-7xl"><button type="button" onClick={() => onNavigate('admin')} className="rounded-lg px-2 py-1 text-sm font-semibold text-[var(--color-forest)] hover:bg-[var(--color-forest-soft)]">← {t('admin.nav.overview')}</button></div></div>}
       {children}
-      <Footer onNavigate={onNavigate} showStudentLinks={showStudentLinks} />
+      <Footer onNavigate={onNavigate} showStudentLinks={showStudentLinks} isConsultant={isConsultant} />
     </div>
   )
 }
@@ -97,9 +98,10 @@ function Header({ route, onNavigate, isAdmin, isConsultant, roleCheckComplete, s
           <nav id="main-navigation" aria-label={t('nav.main')} className={`${menuOpen ? 'block' : 'hidden'} absolute inset-x-0 top-full z-10 border-b border-slate-200 bg-white px-5 py-4 md:static md:block md:border-0 md:bg-transparent md:p-0`}>
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
               <button type="button" onClick={() => goTo('')} className={linkClass(route === '')}>{t('nav.home')}</button>
-              {navigation.filter(([href]) => !(href === 'consultation' && !showStudentLinks)).map(([href, label]) => <button type="button" key={href} onClick={() => goTo(href)} className={linkClass(route === href)}>{t(label)}</button>)}
-              <div className="flex items-center gap-4 border-t border-slate-200 pt-3 md:border-0 md:pt-0">
-                {loading ? <span className="text-sm text-slate-400">{t('nav.checkingAccount')}</span> : user ? <>{roleCheckComplete && (isAdmin ? <button type="button" onClick={() => goTo('admin')} className={linkClass(route === 'admin')}>{t('admin.nav.overview')}</button> : isConsultant ? <><button type="button" onClick={() => goTo('consultant')} className={linkClass(route === 'consultant')}>{t('consultant.portal.nav')}</button><button type="button" onClick={() => goTo('consultant/sessions')} className={linkClass(route === 'consultant/sessions')}>{t('consultant.portal.sessionsNav')}</button></> : showStudentLinks && <button type="button" onClick={() => goTo('dashboard')} className={linkClass(route === 'dashboard')}>{t('nav.dashboard')}</button>)}<span className="hidden max-w-36 truncate text-sm text-slate-500 lg:inline" title={user.email}>{user.email}</span><button type="button" disabled={signingOut} onClick={handleSignOut} className="rounded-full border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-60">{signingOut ? t('nav.signingOut') : t('nav.signOut')}</button></> : <><button type="button" onClick={() => goTo('auth/signin')} className="text-start text-sm font-semibold text-indigo-700">{t('nav.signIn')}</button><button type="button" onClick={() => goTo('auth/signup')} className="rounded-full bg-indigo-700 px-4 py-2 text-start text-sm font-semibold text-white">{t('nav.createAccount')}</button></>}
+              {!isConsultant && navigation.filter(([href]) => !(href === 'consultation' && !showStudentLinks)).map(([href, label]) => <button type="button" key={href} onClick={() => goTo(href)} className={linkClass(route === href)}>{t(label)}</button>)}
+              <div className="flex items-center gap-3 border-t border-slate-200 pt-3 md:border-0 md:pt-0">
+                {user && <NotificationCenter />}
+                {loading ? <span className="text-sm text-slate-400">{t('nav.checkingAccount')}</span> : user ? <>{roleCheckComplete && (isAdmin ? <button type="button" onClick={() => { if (route === 'admin') window.dispatchEvent(new Event('collegeprep-admin-home')); goTo('admin') }} className={linkClass(route === 'admin')}>{t('admin.nav.overview')}</button> : isConsultant ? <><button type="button" onClick={() => goTo('consultant')} className={linkClass(route === 'consultant')}>{t('consultant.portal.nav')}</button><button type="button" onClick={() => goTo('consultant/sessions')} className={linkClass(route === 'consultant/sessions')}>{t('consultant.portal.sessionsNav')}</button></> : showStudentLinks && <button type="button" onClick={() => goTo('dashboard')} className={linkClass(route === 'dashboard')}>{t('nav.dashboard')}</button>)}<span className="hidden max-w-36 truncate text-sm text-slate-500 lg:inline" title={user.email}>{user.email}</span><button type="button" disabled={signingOut} onClick={handleSignOut} className="rounded-full border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-60">{signingOut ? t('nav.signingOut') : t('nav.signOut')}</button></> : <><button type="button" onClick={() => goTo('auth/signin')} className="text-start text-sm font-semibold text-indigo-700">{t('nav.signIn')}</button><button type="button" onClick={() => goTo('auth/signup')} className="rounded-full bg-indigo-700 px-4 py-2 text-start text-sm font-semibold text-white">{t('nav.createAccount')}</button></>}
               </div>
               {signOutError && <span role="alert" className="text-sm text-rose-700">{signOutError}</span>}
             </div>
@@ -110,7 +112,7 @@ function Header({ route, onNavigate, isAdmin, isConsultant, roleCheckComplete, s
   )
 }
 
-function Footer({ onNavigate, showStudentLinks }) {
+function Footer({ onNavigate, showStudentLinks, isConsultant }) {
   const { t } = useLanguage()
   return (
     <footer className="border-t border-[var(--color-forest-dark)] bg-[var(--color-forest)] text-white">
@@ -120,7 +122,7 @@ function Footer({ onNavigate, showStudentLinks }) {
           <p className="mt-4 max-w-sm text-sm leading-6 text-white/75">{t('footer.description')}</p>
           <p className="mt-8 text-xs text-white/65">{t('footer.copyright')}</p>
         </div>
-        <div>
+        {!isConsultant && <div>
           <h2 className="font-sans text-sm font-semibold text-white">{t('nav.explore')}</h2>
           <div className="mt-4 flex flex-col items-start gap-3 text-sm text-white/75">
             <button type="button" onClick={() => onNavigate('opportunities')} className="hover:text-[var(--color-mustard)]">{t('nav.opportunities')}</button>
@@ -128,7 +130,7 @@ function Footer({ onNavigate, showStudentLinks }) {
             <button type="button" onClick={() => onNavigate('essay-guide')} className="hover:text-[var(--color-mustard)]">{t('nav.essays')}</button>
             <button type="button" onClick={() => onNavigate('common-app')} className="hover:text-[var(--color-mustard)]">{t('nav.commonApp')}</button>
           </div>
-        </div>
+        </div>}
         <div>
           <h2 className="font-sans text-sm font-semibold text-white">{t('nav.getInvolved')}</h2>
           <div className="mt-4 flex flex-col items-start gap-3 text-sm text-white/75">

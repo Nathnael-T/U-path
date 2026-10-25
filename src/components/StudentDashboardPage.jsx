@@ -28,7 +28,7 @@ function StudentDashboardPage() {
     Promise.all([
       supabase.from('practice_attempts').select('id, subject, answered_count, correct_count, completed_at').order('completed_at', { ascending: false }).limit(5),
       supabase.from('opportunity_applications').select('id, opportunity_id, status, created_at').order('created_at', { ascending: false }).limit(10),
-      supabase.from('consultation_requests').select('id, topic, status, created_at').order('created_at', { ascending: false }).limit(10),
+      supabase.from('consultation_requests').select('id, topic, status, workflow_status, created_at').order('created_at', { ascending: false }).limit(10),
       supabase.from('opportunities').select('id, title').eq('publication_status', 'published'),
       supabase.from('opportunity_bookmarks').select('opportunity_id, created_at, opportunity:opportunities(id, title, organization, deadline)').order('created_at', { ascending: false }),
     ]).then(async ([attemptsResult, applicationsResult, consultationsResult, opportunitiesResult, bookmarksResult]) => {
@@ -104,7 +104,7 @@ function StudentDashboardPage() {
           {data.applications.length === 0 ? <p className="text-sm text-slate-600">{t('dashboard.noApplications')}</p> : <ul className="space-y-3">{data.applications.map((application) => <li key={application.id} className="rounded-xl bg-slate-50 p-3 text-sm"><p className="font-semibold">{opportunityNames[application.opportunity_id] || t('dashboard.applicationFallback')}</p><p className="mt-1 text-slate-600">{t('dashboard.status', { status: t(`status.${application.status}`) })}</p><p className="mt-1 text-xs text-slate-500">{new Date(application.created_at).toLocaleDateString(language)}</p></li>)}</ul>}
         </DashboardCard>
         <DashboardCard title={t('dashboard.consultations')} link="#consultation" linkLabel={t('dashboard.requestSupport')}>
-          {data.consultations.length === 0 ? <p className="text-sm text-slate-600">{t('dashboard.noConsultations')}</p> : <ul className="space-y-3">{data.consultations.map((request) => <li key={request.id} className="rounded-xl bg-slate-50 p-3 text-sm"><p className="font-semibold">{request.topic}</p><p className="mt-1 text-slate-600">{t('dashboard.status', { status: t(`status.${request.status}`) })}</p><p className="mt-1 text-xs text-slate-500">{new Date(request.created_at).toLocaleDateString(language)}</p><StudentSessions sessions={data.sessions.filter((session) => session.consultation_request_id === request.id)} language={language} t={t} /></li>)}</ul>}
+          {data.consultations.length === 0 ? <p className="text-sm text-slate-600">{t('dashboard.noConsultations')}</p> : <ul className="space-y-3">{data.consultations.map((request) => <li key={request.id} className="rounded-xl bg-slate-50 p-3 text-sm"><p className="font-semibold">{request.topic}</p><p className="mt-1 text-slate-600">Consultation: {(request.workflow_status || request.status).replaceAll('_', ' ')}</p><p className="mt-1 text-xs text-slate-500">{new Date(request.created_at).toLocaleDateString(language)}</p><StudentSessions sessions={data.sessions.filter((session) => session.consultation_request_id === request.id)} language={language} t={t} /></li>)}</ul>}
         </DashboardCard>
       </div>
       <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8" aria-labelledby="saved-opportunities-heading">
@@ -131,10 +131,11 @@ function StudentSessions({ sessions, language, t }) {
     {sessions.length === 0 ? <p className="mt-1 text-xs text-slate-600">{t('session.student.empty')}</p> : <ul className="mt-2 space-y-2">{sessions.map((session) => {
       const start = formatStudentSessionDateTime(session.starts_at, session.time_zone, language)
       const end = formatStudentSessionDateTime(session.ends_at, session.time_zone, language, { timeStyle: 'short' })
+      const duration = Math.round((Date.parse(session.ends_at) - Date.parse(session.starts_at)) / 60_000)
       const meetingUrl = /^https:\/\//i.test(session.meeting_url || '') ? session.meeting_url : null
       return <li key={session.id} className="rounded-lg border border-[var(--color-border)] bg-white p-2.5">
         <p className="font-medium text-slate-800">{t('session.student.time', { start, end })}</p>
-        <p className="mt-1 text-xs text-slate-600">{t(`session.status.${session.status}`)} · {session.time_zone}</p>
+        <p className="mt-1 text-xs text-slate-600">{t(`session.status.${session.status}`)} · {duration} minutes · {session.time_zone}</p>
         {meetingUrl && <a href={meetingUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block break-all text-xs font-semibold text-[var(--color-forest)] underline underline-offset-2">{t('session.meeting')}</a>}
         {session.location && <p className="mt-1 text-xs text-slate-600">{t('session.location')}: {session.location}</p>}
       </li>
@@ -143,7 +144,7 @@ function StudentSessions({ sessions, language, t }) {
 }
 
 function formatStudentSessionDateTime(value, timeZone, language, options = { dateStyle: 'medium', timeStyle: 'short' }) {
-  try { return formatSessionDateTime(value, timeZone, language, options) } catch { return new Date(value).toLocaleString(language) }
+  try { return formatSessionDateTime(value, timeZone, language, options) } catch { return `${new Date(value).toISOString()} (UTC)` }
 }
 
 export { StudentDashboardPage }

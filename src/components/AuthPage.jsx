@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
+import { Button, Card, Feedback } from './UiPrimitives'
 
 const modes = {
   signIn: 'signin',
@@ -181,22 +182,22 @@ function AuthPage({ initialMode, onNavigate }) {
 
   return (
     <AuthCard title={title} onBack={() => onNavigate('')}>
-      {message && <p role="status" className="mb-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
-      {error && <p role="alert" className="mb-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      {message && <Feedback role="status" className="mb-5 border-0 bg-emerald-50 text-emerald-800">{message}</Feedback>}
+      {error && <Feedback role="alert" variant="error" className="mb-5 border-0">{error}</Feedback>}
       <form onSubmit={submit} className="space-y-4">
         {isSignUp && <Field label={t('auth.displayName')} value={displayName} onChange={setDisplayName} autoComplete="name" />}
         {!isReset && <Field label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" required />}
         {!isForgot && <PasswordField label={isReset ? t('auth.newPassword') : t('auth.password')} value={password} onChange={setPassword} visible={passwordVisible} onToggle={() => setPasswordVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete={isSignUp ? 'new-password' : 'current-password'} required />}
         {(isSignUp || isReset) && <PasswordField label={t('auth.confirmPassword')} value={confirmation} onChange={setConfirmation} visible={confirmationVisible} onToggle={() => setConfirmationVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete="new-password" required />}
-        <button type="submit" disabled={submitting} className="w-full rounded-full bg-indigo-700 px-5 py-3 font-semibold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60">
+        <Button type="submit" disabled={submitting} className="w-full">
           {submitting ? t('auth.pleaseWaitButton') : isSignUp ? t('auth.createAccount') : isForgot ? t('auth.sendResetLink') : isReset ? t('auth.updatePassword') : t('nav.signIn')}
-        </button>
+        </Button>
       </form>
 
       {!isForgot && !isReset && (
         <>
           <div className="my-6 flex items-center gap-3 text-sm text-slate-400"><span className="h-px flex-1 bg-slate-200" />{t('auth.or')}<span className="h-px flex-1 bg-slate-200" /></div>
-          <button type="button" disabled={submitting} onClick={signInWithGoogle} className="w-full rounded-full border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">{t('auth.continueGoogle')}</button>
+          <Button type="button" variant="secondary" disabled={submitting} onClick={signInWithGoogle} className="w-full">{t('auth.continueGoogle')}</Button>
         </>
       )}
 
@@ -213,7 +214,7 @@ function Field({ label, type = 'text', value, onChange, ...props }) {
   return (
     <label className="block text-sm font-semibold text-slate-700">
       {label}
-      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal outline-none ring-indigo-200 transition focus:border-indigo-500 focus:ring-4" {...props} />
+      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-4 py-3 font-normal transition focus:border-[var(--color-forest)]" {...props} />
     </label>
   )
 }
@@ -225,7 +226,7 @@ function PasswordField({ label, value, onChange, visible, onToggle, showLabel, h
     <div className="text-sm font-semibold text-slate-700">
       <label htmlFor={inputId}>{label}</label>
       <span className="relative mt-2 block">
-        <input id={inputId} type={visible ? 'text' : 'password'} value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pe-28 font-normal outline-none ring-indigo-200 transition focus:border-indigo-500 focus:ring-4" {...props} />
+        <input id={inputId} type={visible ? 'text' : 'password'} value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-4 py-3 pe-28 font-normal transition focus:border-[var(--color-forest)]" {...props} />
         <button type="button" aria-label={toggleLabel} onClick={onToggle} className="absolute inset-y-1 end-1 rounded-lg px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">{toggleLabel}</button>
       </span>
     </div>
@@ -238,10 +239,10 @@ function AuthCard({ title, children, onBack }) {
     <main lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'} className="min-h-screen bg-slate-50 px-6 py-10 text-slate-900">
       <div className="mx-auto max-w-md">
         <a href="#" onClick={(event) => { event.preventDefault(); onBack?.() }} className="flex flex-col font-serif text-xl font-semibold leading-[0.92] tracking-tight text-[var(--color-forest)]"><span>The '<span className="text-[var(--color-terracotta)]">U</span>'</span><span>Path</span></a>
-        <section className="mt-8 rounded-3xl bg-white p-6 shadow-xl shadow-slate-200 sm:p-8">
+        <Card as="section" className="mt-8 shadow-xl shadow-slate-200 sm:p-8">
           <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
           <div className="mt-6">{children}</div>
-        </section>
+        </Card>
       </div>
     </main>
   )

@@ -16,5 +16,8 @@
     "react-dom": "latest",
     "tailwindcss": "latest",
     "vite": "latest"
+  },
+  "devDependencies": {
+    "supabase": "^2.122.0"
   }
 }

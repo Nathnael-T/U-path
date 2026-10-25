@@ -1,3 +1,5 @@
+project_id = "collegeprep-local-test"
+
 [functions.submit-consultant-application]
 verify_jwt = false
 

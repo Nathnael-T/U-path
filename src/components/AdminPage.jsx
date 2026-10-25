@@ -3,8 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useLanguage } from '../context/LanguageContext'
 import { AdminLearningContent } from './AdminLearningContent'
 import { ConsultantApplicationsSection } from './ConsultantApplicationsSection'
-import { ConsultationScheduleAction } from './ConsultationScheduleAction'
-import { ConsultationSessionsManager } from './ConsultationSessionsManager'
+import { ConsultationAdminWorkspace } from './ConsultationAdminWorkspace'
 
 const emptyOpportunity = { title: '', organization: '', summary: '', eligibility: '', deadline: '', official_url: '', publication_status: 'draft', application_questions: '', opportunity_type: '', location_scope: '', location_details: '', work_arrangement: '', compensation_type: '', field_of_interest: '' }
 const metadataOptions = {
@@ -92,6 +91,12 @@ function AdminPage() {
   }, [t])
 
   useEffect(() => { loadAdminData() }, [loadAdminData])
+
+  useEffect(() => {
+    const showOverview = () => setActiveView('overview')
+    window.addEventListener('collegeprep-admin-home', showOverview)
+    return () => window.removeEventListener('collegeprep-admin-home', showOverview)
+  }, [])
 
   const updateOpportunityField = (event) => setOpportunity((current) => ({ ...current, [event.target.name]: event.target.value }))
 
@@ -214,8 +219,7 @@ function AdminPage() {
         {error && <div role="alert" className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"><span>{error}</span>{dataLoadError && <button type="button" onClick={loadAdminData} className="w-fit font-semibold underline underline-offset-2">{t('admin.view.retry')}</button>}</div>}
 
         {activeView === 'overview' && <Overview consultations={consultations} applications={applications} opportunities={opportunities} pending={pendingConsultations} metricValue={metricValue} recentActivity={recentActivity} dataLoadError={dataLoadError} setActiveView={setActiveView} t={t} language={language} />}
-        {activeView === 'consultations' && <ReviewSection title={t('admin.nav.consultations')} empty={t('admin.view.noConsultations')} count={consultations.length} countLabel={t('admin.view.count', { count: consultations.length })}>{consultations.map((item) => <ReviewItem key={item.id} title={item.topic} subtitle={t('admin.submittedConsultation', { name: item.account_name, email: item.account_email, date: new Date(item.created_at).toLocaleString(language) })} status={item.status} options={['under_review', 'completed']} onStatus={(status) => changeStatus('consultation_requests', item.id, status)} actions={item.status === 'new' || item.status === 'under_review' ? <ConsultationScheduleAction request={item} consultants={schedulableConsultants} consultantsUnavailable={consultantInvitationLoadError} onSuccess={loadAdminData} /> : <p className="text-sm text-slate-600">{t('session.schedule.ineligible')}</p>} details={<><p><strong>{t('admin.grade')}</strong> {item.grade_level}</p><p><strong>{t('admin.applicationTerm')}</strong> {item.intended_term}</p><p><strong>{t('admin.countries')}</strong> {item.target_countries}</p><p><strong>{t('admin.background')}</strong> {item.background}</p><p><strong>{t('admin.questionsLabel')}</strong> {item.questions}</p><p><strong>{t('admin.contact')}</strong> {t(`consultation.method.${item.preferred_contact_method}`)}</p></>} />)}</ReviewSection>}
-        {activeView === 'sessions' && <ConsultationSessionsManager consultants={schedulableConsultants} />}
+        {(activeView === 'consultations' || activeView === 'sessions') && <ConsultationAdminWorkspace />}
         {activeView === 'opportunities' && <div className="space-y-6"><OpportunityManager opportunity={opportunity} setOpportunity={setOpportunity} editingId={editingId} setEditingId={setEditingId} savingOpportunity={savingOpportunity} onFieldChange={updateOpportunityField} onSubmit={saveOpportunity} opportunities={opportunities} t={t} /><ReviewSection title={t('admin.applications')} empty={t('admin.view.noApplications')} count={applications.length} countLabel={t('admin.view.count', { count: applications.length })}>{applications.map((item) => <ReviewItem key={item.id} title={t('admin.opportunityApplication')} subtitle={t('admin.submittedBy', { date: new Date(item.created_at).toLocaleString(language), user: item.user_id })} status={item.status} options={['under_review', 'accepted', 'rejected']} onStatus={(status) => changeStatus('opportunity_applications', item.id, status)} details={<><p><strong>{t('admin.grade')}</strong> {item.grade_level}</p><p><strong>{t('admin.motivation')}</strong> {item.motivation}</p><p><strong>{t('admin.experience')}</strong> {item.relevant_experience || t('admin.notProvided')}</p><p><strong>{t('admin.skills')}</strong> {item.skills || t('admin.notProvided')}</p><p><strong>{t('admin.achievements')}</strong> {item.achievements || t('admin.notProvided')}</p><p><strong>{t('admin.availability')}</strong> {item.availability}</p><p><strong>{t('admin.opportunityQuestions')}</strong> {Object.keys(item.responses || {}).length ? JSON.stringify(item.responses) : t('admin.none')}</p></>} />)}</ReviewSection></div>}
         {activeView === 'consultant-applications' && <ConsultantApplicationsSection applications={consultantApplications} invitationStatuses={consultantInvitationStatuses} loadError={consultantLoadError} invitationLoadError={consultantInvitationLoadError} loading={loading} onReview={reviewConsultantApplication} onInvite={inviteConsultantApplication} />}
         {(activeView === 'essay-content' || activeView === 'sat-content') && <AdminLearningContent type={activeView} essays={essayExamples} questions={practiceQuestions} onReload={loadAdminData} />}
@@ -229,8 +233,7 @@ function AdminSidebar({ activeView, setActiveView, t }) {
   return <aside className="h-fit rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-sm lg:sticky lg:top-28" aria-label={t('admin.nav.workspace')}>
     <div className="border-b border-[var(--color-border)] px-3 pb-4"><p className="font-serif text-xl font-semibold text-[var(--color-forest)]">The '<span className="text-[var(--color-terracotta)]">U</span>' Path</p><p className="mt-1 text-xs text-slate-500">{t('admin.title')}</p></div>
     <nav className="mt-4 space-y-5">
-      <SidebarSection title={t('admin.nav.workspace')}><SidebarButton active={activeView === 'overview'} onClick={() => setActiveView('overview')}>{t('admin.nav.overview')}</SidebarButton></SidebarSection>
-      <SidebarSection title={t('admin.nav.management')}><SidebarButton active={activeView === 'consultations'} onClick={() => setActiveView('consultations')}>{t('admin.nav.consultations')}</SidebarButton><SidebarButton active={activeView === 'sessions'} onClick={() => setActiveView('sessions')}>{t('session.admin.title')}</SidebarButton><SidebarButton active={activeView === 'opportunities'} onClick={() => setActiveView('opportunities')}>{t('admin.nav.opportunities')}</SidebarButton><SidebarButton active={activeView === 'consultant-applications'} onClick={() => setActiveView('consultant-applications')}>{t('admin.consultant.title')}</SidebarButton></SidebarSection>
+      <SidebarSection title={t('admin.nav.management')}><SidebarButton active={activeView === 'consultations' || activeView === 'sessions'} onClick={() => setActiveView('consultations')}>Consultation operations</SidebarButton><SidebarButton active={activeView === 'opportunities'} onClick={() => setActiveView('opportunities')}>{t('admin.nav.opportunities')}</SidebarButton><SidebarButton active={activeView === 'consultant-applications'} onClick={() => setActiveView('consultant-applications')}>{t('admin.consultant.title')}</SidebarButton></SidebarSection>
       <SidebarSection title={t('admin.nav.learning')}>{learningLinks.map(([route, key]) => <a key={route} href={`#${route}`} className="flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-[var(--color-canvas)] hover:text-[var(--color-forest)]"><NavIcon type={route} />{t(key)}</a>)}</SidebarSection>
       <SidebarSection title={t('admin.content.nav')}><SidebarButton active={activeView === 'essay-content'} onClick={() => setActiveView('essay-content')}>{t('admin.content.essays')}</SidebarButton><SidebarButton active={activeView === 'sat-content'} onClick={() => setActiveView('sat-content')}>{t('admin.content.questions')}</SidebarButton></SidebarSection>
     </nav>
