@@ -79,7 +79,7 @@ function NotificationCenter() {
 
   return <div className="relative">
     <Button type="button" variant="quiet" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls="notification-menu" aria-label={`${t('notifications.button')}${unread ? `, ${t('notifications.unreadCount', { count: unread })}` : ''}`} className="relative min-h-10 w-10 p-2">
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="var(--color-forest)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0"><path d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
       {unread > 0 && <span aria-hidden="true" className="absolute -end-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--color-terracotta)] px-1.5 py-0.5 text-xs text-white">{unread > 99 ? '99+' : unread}</span>}
     </Button>
     {open && <section id="notification-menu" className="absolute end-0 top-full z-30 mt-3 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-[var(--color-border)] bg-white p-3 shadow-xl" aria-label={t('notifications.title')}>
