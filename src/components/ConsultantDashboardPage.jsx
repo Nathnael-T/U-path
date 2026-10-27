@@ -7,18 +7,11 @@ import { formatSessionDateTime } from '../lib/sessionTime'
 import { groupConsultantSessions, getConsultantSessionNextActionKey } from '../lib/consultantSessionGroups'
 import { Button, Card, EmptyState, Feedback, LoadingState } from './UiPrimitives'
 
-const DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
-
 function ConsultantDashboardPage() {
   const { user } = useAuth()
   const { t, language } = useLanguage()
   const [access, setAccess] = useState({ userId: null, status: 'loading' })
   const [sessionData, setSessionData] = useState({ status: 'idle', sessions: [] })
-  const [hoursStatus, setHoursStatus] = useState('idle')
-  const [hours, setHours] = useState([])
-  const [excludedHours, setExcludedHours] = useState([])
-  const [scheduleDraft, setScheduleDraft] = useState({ iso_weekday: '1', starts_local: '09:00', ends_local: '17:00', time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })
-  const [scheduleBusy, setScheduleBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const [actionMessage, setActionMessage] = useState('')
   const [now, setNow] = useState(Date.now())
@@ -54,11 +47,9 @@ function ConsultantDashboardPage() {
   const loadSessions = async () => {
     if (!supabase || !user?.id) {
       setSessionData({ status: 'error', sessions: [] })
-      setHoursStatus('error')
       return
     }
     setSessionData((current) => ({ ...current, status: 'loading' }))
-    setHoursStatus('loading')
     try {
       const { data, error } = await supabase.from('consultation_sessions')
         .select('id, consultation_request_id, assigned_consultant_id, starts_at, ends_at, time_zone, status, meeting_url, location, rescheduled_from, consultation_requests(id,topic,consultation_request_subjects(subject_id)), consultation_schedule_conflicts(id,status), consultation_cancellation_requests(id,status,requested_by)')
@@ -68,18 +59,6 @@ function ConsultantDashboardPage() {
       setSessionData({ status: 'ready', sessions })
     } catch {
       setSessionData((current) => ({ ...current, status: 'error' }))
-      setHoursStatus('error')
-      return
-    }
-    try {
-      const { data: workingHours, error: hoursError } = await supabase.from('consultant_working_hours')
-        .select('id,iso_weekday,starts_local,ends_local,time_zone').eq('consultant_id', user.id).order('iso_weekday').order('starts_local')
-      if (hoursError) throw hoursError
-      setHours(workingHours || [])
-      setExcludedHours([])
-      setHoursStatus('ready')
-    } catch {
-      setHoursStatus('error')
     }
   }
 
@@ -90,22 +69,6 @@ function ConsultantDashboardPage() {
   if (currentStatus === 'loading') return <ConsultantLoadingSkeleton message={t('consultant.portal.accessLoading')} />
   if (currentStatus === 'error') return <PortalStatus title={t('consultant.portal.accessErrorTitle')} message={t('consultant.portal.accessErrorBody')} alert />
   if (currentStatus !== 'allowed') return <PortalStatus title={t('consultant.portal.accessDeniedTitle')} message={t('consultant.portal.accessDeniedBody')} />
-
-  const submitScheduleChange = async (event) => {
-    event.preventDefault()
-    if (scheduleBusy) return
-    setScheduleBusy(true); setActionError(''); setActionMessage('')
-    const proposed = [...hours.filter((hour) => !excludedHours.includes(hour.id)).map(({ iso_weekday, starts_local, ends_local, time_zone }) => ({ iso_weekday, starts_local: String(starts_local).slice(0, 5), ends_local: String(ends_local).slice(0, 5), time_zone })), { ...scheduleDraft, iso_weekday: Number(scheduleDraft.iso_weekday) }]
-    try {
-      const { error } = await supabase.rpc('submit_consultant_schedule_change', { p_proposed_schedule: proposed })
-      if (error) setActionError('schedule.error')
-      else setActionMessage('hours.success')
-    } catch {
-      setActionError('schedule.error')
-    } finally {
-      setScheduleBusy(false)
-    }
-  }
 
   const onSessionAction = async (session, name, values = {}) => {
     setActionError(''); setActionMessage('')
@@ -145,17 +108,6 @@ function ConsultantDashboardPage() {
     <div className="mt-7 space-y-6">
         <ConsultantOverview sessions={sessionData.sessions} status={sessionData.status} language={language} t={t} now={now} onOpenSessions={() => document.getElementById('consultant-session-list')?.scrollIntoView({ behavior: 'smooth' })} onRetry={loadSessions} />
         <ConsultantSessions sessions={sessionData.sessions} status={sessionData.status} language={language} t={t} onRetry={loadSessions} now={now} onAction={onSessionAction} />
-        <Card>
-          <h2 className="font-serif text-2xl font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.title')}</h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--color-muted)]">{t('consultant.workflow.hours.description')}</p>
-          {hoursStatus === 'loading' || hoursStatus === 'idle' ? <LoadingState className="mt-4">{t('common.loading')}</LoadingState>
-            : hoursStatus === 'error' ? <><Feedback role="alert" variant="error" className="mt-4">{t('session.list.error')}</Feedback><Button type="button" variant="secondary" className="mt-3" onClick={loadSessions}>{t('session.list.retry')}</Button></>
-              : hours.length ? <ul className="mt-4 grid gap-2 sm:grid-cols-2">{hours.map((hour) => <li key={hour.id} className="flex min-w-0 items-start gap-3 rounded-xl bg-[var(--color-canvas)] p-3 text-sm">
-                <input id={`keep-hour-${hour.id}`} aria-label={t('consultant.workflow.hours.keep')} type="checkbox" checked={!excludedHours.includes(hour.id)} onChange={() => setExcludedHours((current) => current.includes(hour.id) ? current.filter((id) => id !== hour.id) : [...current, hour.id])} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-forest)]" />
-                <label htmlFor={`keep-hour-${hour.id}`} className={`min-w-0 break-words ${excludedHours.includes(hour.id) ? 'text-[var(--color-muted)] line-through' : 'text-[var(--color-ink)]'}`}>{formatWeekday(hour.iso_weekday, language)} · {String(hour.starts_local).slice(0, 5)}–{String(hour.ends_local).slice(0, 5)} · {hour.time_zone}</label>
-              </li>)}</ul> : <EmptyState className="mt-4" title={t('consultant.workflow.hours.empty')} />}
-          <ScheduleRequest hours={hours} draft={scheduleDraft} setDraft={setScheduleDraft} busy={scheduleBusy} t={t} language={language} onSubmit={submitScheduleChange} />
-        </Card>
     </div>
   </main>
 }
@@ -184,7 +136,7 @@ function ConsultantOverview({ sessions, status, language, t, now, onOpenSessions
       <Card>
         <h3 className="font-serif text-xl font-semibold text-[var(--color-ink)]">{t(needsAttention.length ? 'consultant.workflow.incoming' : 'consultant.workflow.upcoming')}</h3>
         {needsAttention.length === 0 ? <p className="mt-2 text-sm text-[var(--color-muted)]">{t('consultant.workflow.next.none')}</p> : <ul className="mt-3 divide-y divide-[var(--color-border)]">{needsAttention.map((session) => <li key={session.id} className="flex min-w-0 flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0"><p className="break-words font-semibold text-[var(--color-ink)]">{session.consultation_requests?.topic || t('consultant.workflow.request')}</p><p className="mt-1 text-xs text-[var(--color-muted)]">{formatConsultantSession(session, language)} · {session.time_zone}</p></div><p className="max-w-xl text-sm leading-6 text-[var(--color-muted)]">{t(getNextActionKey(session, now))}</p>
+          <div className="min-w-0"><p className="break-words font-semibold text-[var(--color-ink)]">{session.consultation_requests?.topic || t('consultant.workflow.request')}</p><p className="mt-1 text-xs text-[var(--color-muted)]">{formatConsultantSession(session, language)} · {session.time_zone}</p></div><p className="max-w-xl text-sm leading-6 text-[var(--color-muted)]">{t(getConsultantSessionNextActionKey(session, now))}</p>
         </li>)}</ul>}
       </Card>
       {groups.upcoming.length > 0 && <Card><h3 className="font-serif text-xl font-semibold text-[var(--color-ink)]">{t('consultant.workflow.upcoming')}</h3><ul className="mt-3 divide-y divide-[var(--color-border)]">{groups.upcoming.slice(0, 4).map((session) => <li key={session.id} className="flex min-w-0 flex-col gap-1 py-3 sm:flex-row sm:justify-between"><span className="break-words font-medium">{session.consultation_requests?.topic || t('consultant.workflow.request')}</span><span className="text-sm text-[var(--color-muted)]">{formatConsultantSession(session, language)} · {session.time_zone}</span></li>)}</ul></Card>}
@@ -265,23 +217,6 @@ function SessionCard({ session, language, t, onAction, now }) {
   </Card>
 }
 
-function ScheduleRequest({ hours, draft, setDraft, busy, t, language, onSubmit }) {
-  const overlapsHour = hours.some((hour) => Number(hour.iso_weekday) === Number(draft.iso_weekday)
-    && String(hour.time_zone) === draft.time_zone
-    && draft.starts_local < String(hour.ends_local).slice(0, 5)
-    && draft.ends_local > String(hour.starts_local).slice(0, 5))
-  return <form onSubmit={onSubmit} className="mt-5 border-t border-[var(--color-border)] pt-5">
-    <h3 className="font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.submitTitle')}</h3>
-    <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <label className="block text-sm font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.day')}<select value={draft.iso_weekday} onChange={(event) => setDraft((current) => ({ ...current, iso_weekday: event.target.value }))} className="mt-1 block min-h-11 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">{DAY_KEYS.map((day, index) => <option key={day} value={index + 1}>{formatWeekday(index + 1, language)}</option>)}</select></label>
-      <Field label={t('consultant.workflow.hours.start')} type="time" required value={draft.starts_local} onChange={(value) => setDraft((current) => ({ ...current, starts_local: value }))} />
-      <Field label={t('consultant.workflow.hours.end')} type="time" required value={draft.ends_local} onChange={(value) => setDraft((current) => ({ ...current, ends_local: value }))} />
-      <Field label={t('consultant.workflow.hours.zone')} required value={draft.time_zone} onChange={(value) => setDraft((current) => ({ ...current, time_zone: value }))} />
-    </div>
-    <Button type="submit" disabled={busy || overlapsHour} className="mt-4">{busy ? t('consultant.workflow.hours.submitting') : t('consultant.workflow.hours.submit')}</Button>
-  </form>
-}
-
 function Field({ label, onChange, ...props }) {
   return <label className="block min-w-0 text-sm font-semibold text-[var(--color-ink)]">{label}<input onChange={(event) => onChange(event.target.value)} className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:cursor-not-allowed disabled:bg-[var(--color-canvas)]" {...props} /></label>
 }
@@ -296,11 +231,6 @@ function safeFormat(value, timeZone, language, options) {
 
 function formatConsultantSession(session, language) {
   return `${safeFormat(session.starts_at, session.time_zone, language, { dateStyle: 'medium' })}, ${safeFormat(session.starts_at, session.time_zone, language, { timeStyle: 'short' })}–${safeFormat(session.ends_at, session.time_zone, language, { timeStyle: 'short' })}`
-}
-
-function formatWeekday(isoWeekday, language) {
-  const date = new Date(Date.UTC(2024, 0, isoWeekday))
-  return new Intl.DateTimeFormat(language, { weekday: 'long', timeZone: 'UTC' }).format(date)
 }
 
 function PortalStatus({ title, message, alert = false }) {

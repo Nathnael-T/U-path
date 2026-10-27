@@ -3,12 +3,14 @@ import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { getAuthenticatedUserRole } from '../lib/roles'
 import { supabase } from '../lib/supabase'
-import { Button, Card, Feedback, LoadingState } from './UiPrimitives'
+import { Button, Card, EmptyState, Feedback, LoadingState } from './UiPrimitives'
 import { PasswordVisibilityButton } from './PasswordVisibilityButton'
+
+const DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 
 function ConsultantProfilePage() {
   const { user } = useAuth()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [access, setAccess] = useState('loading')
   const [profile, setProfile] = useState(null)
   const [password, setPassword] = useState('')
@@ -18,6 +20,14 @@ function ConsultantProfilePage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [hoursStatus, setHoursStatus] = useState('idle')
+  const [hours, setHours] = useState([])
+  const [excludedHours, setExcludedHours] = useState([])
+  const [scheduleDraft, setScheduleDraft] = useState({ iso_weekday: '1', starts_local: '09:00', ends_local: '17:00', time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })
+  const [scheduleBusy, setScheduleBusy] = useState(false)
+  const [scheduleError, setScheduleError] = useState('')
+  const [scheduleMessage, setScheduleMessage] = useState('')
+  const [hoursRefresh, setHoursRefresh] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -43,6 +53,46 @@ function ConsultantProfilePage() {
     })
     return () => { active = false }
   }, [user?.id])
+
+  useEffect(() => {
+    if (access !== 'allowed') return undefined
+    let active = true
+    const loadWorkingHours = async () => {
+      setHoursStatus('loading')
+      try {
+        const { data, error: hoursError } = await supabase.from('consultant_working_hours')
+          .select('id,iso_weekday,starts_local,ends_local,time_zone').eq('consultant_id', user.id).order('iso_weekday').order('starts_local')
+        if (hoursError) throw hoursError
+        if (active) {
+          setHours(data || [])
+          setExcludedHours([])
+          setHoursStatus('ready')
+        }
+      } catch {
+        if (active) setHoursStatus('error')
+      }
+    }
+    loadWorkingHours()
+    return () => { active = false }
+  }, [access, hoursRefresh, user?.id])
+
+  const submitScheduleChange = async (event) => {
+    event.preventDefault()
+    if (scheduleBusy) return
+    setScheduleBusy(true)
+    setScheduleError('')
+    setScheduleMessage('')
+    const proposed = [...hours.filter((hour) => !excludedHours.includes(hour.id)).map(({ iso_weekday, starts_local, ends_local, time_zone }) => ({ iso_weekday, starts_local: String(starts_local).slice(0, 5), ends_local: String(ends_local).slice(0, 5), time_zone })), { ...scheduleDraft, iso_weekday: Number(scheduleDraft.iso_weekday) }]
+    try {
+      const { error: submitError } = await supabase.rpc('submit_consultant_schedule_change', { p_proposed_schedule: proposed })
+      if (submitError) setScheduleError('schedule.error')
+      else setScheduleMessage('hours.success')
+    } catch {
+      setScheduleError('schedule.error')
+    } finally {
+      setScheduleBusy(false)
+    }
+  }
 
   const updatePassword = async (event) => {
     event.preventDefault()
@@ -95,6 +145,19 @@ function ConsultantProfilePage() {
       </dl>
     </Card>
     <Card>
+      <h2 className="font-serif text-2xl font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.title')}</h2>
+      <p className="mt-2 text-sm leading-6 text-[var(--color-muted)]">{t('consultant.workflow.hours.description')}</p>
+      {scheduleError && <Feedback role="alert" variant="error" className="mt-4">{t(`consultant.workflow.${scheduleError}`)}</Feedback>}
+      {scheduleMessage && <Feedback role="status" variant="success" aria-live="polite" className="mt-4">{t(`consultant.workflow.${scheduleMessage}`)}</Feedback>}
+      {hoursStatus === 'loading' || hoursStatus === 'idle' ? <LoadingState className="mt-4">{t('common.loading')}</LoadingState>
+        : hoursStatus === 'error' ? <><Feedback role="alert" variant="error" className="mt-4">{t('session.list.error')}</Feedback><Button type="button" variant="secondary" className="mt-3" onClick={() => setHoursRefresh((current) => current + 1)}>{t('session.list.retry')}</Button></>
+          : hours.length ? <ul className="mt-4 grid gap-2 sm:grid-cols-2">{hours.map((hour) => <li key={hour.id} className="flex min-w-0 items-start gap-3 rounded-xl bg-[var(--color-canvas)] p-3 text-sm">
+            <input id={`keep-hour-${hour.id}`} aria-label={t('consultant.workflow.hours.keep')} type="checkbox" checked={!excludedHours.includes(hour.id)} onChange={() => setExcludedHours((current) => current.includes(hour.id) ? current.filter((id) => id !== hour.id) : [...current, hour.id])} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-forest)]" />
+            <label htmlFor={`keep-hour-${hour.id}`} className={`min-w-0 break-words ${excludedHours.includes(hour.id) ? 'text-[var(--color-muted)] line-through' : 'text-[var(--color-ink)]'}`}>{formatWeekday(hour.iso_weekday, language)} · {String(hour.starts_local).slice(0, 5)}–{String(hour.ends_local).slice(0, 5)} · {hour.time_zone}</label>
+          </li>)}</ul> : <EmptyState className="mt-4" title={t('consultant.workflow.hours.empty')} />}
+      <ScheduleRequest hours={hours} draft={scheduleDraft} setDraft={setScheduleDraft} busy={scheduleBusy} t={t} language={language} onSubmit={submitScheduleChange} />
+    </Card>
+    <Card>
       <h2 className="font-serif text-xl font-semibold text-[var(--color-ink)]">{t('consultant.portal.passwordTitle')}</h2>
       <form onSubmit={updatePassword} className="mt-4 space-y-4">
         <label className="block text-sm font-semibold text-[var(--color-ink)]">{t('consultant.portal.newPassword')}
@@ -107,6 +170,32 @@ function ConsultantProfilePage() {
       </form>
     </Card>
   </main>
+}
+
+function ScheduleRequest({ hours, draft, setDraft, busy, t, language, onSubmit }) {
+  const overlapsHour = hours.some((hour) => Number(hour.iso_weekday) === Number(draft.iso_weekday)
+    && String(hour.time_zone) === draft.time_zone
+    && draft.starts_local < String(hour.ends_local).slice(0, 5)
+    && draft.ends_local > String(hour.starts_local).slice(0, 5))
+  return <form onSubmit={onSubmit} className="mt-5 border-t border-[var(--color-border)] pt-5">
+    <h3 className="font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.submitTitle')}</h3>
+    <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <label className="block text-sm font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.day')}<select value={draft.iso_weekday} onChange={(event) => setDraft((current) => ({ ...current, iso_weekday: event.target.value }))} className="mt-1 block min-h-11 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">{DAY_KEYS.map((day, index) => <option key={day} value={index + 1}>{formatWeekday(index + 1, language)}</option>)}</select></label>
+      <ScheduleField label={t('consultant.workflow.hours.start')} type="time" required value={draft.starts_local} onChange={(value) => setDraft((current) => ({ ...current, starts_local: value }))} />
+      <ScheduleField label={t('consultant.workflow.hours.end')} type="time" required value={draft.ends_local} onChange={(value) => setDraft((current) => ({ ...current, ends_local: value }))} />
+      <ScheduleField label={t('consultant.workflow.hours.zone')} required value={draft.time_zone} onChange={(value) => setDraft((current) => ({ ...current, time_zone: value }))} />
+    </div>
+    <Button type="submit" disabled={busy || overlapsHour} className="mt-4">{busy ? t('consultant.workflow.hours.submitting') : t('consultant.workflow.hours.submit')}</Button>
+  </form>
+}
+
+function ScheduleField({ label, onChange, ...props }) {
+  return <label className="block min-w-0 text-sm font-semibold text-[var(--color-ink)]">{label}<input onChange={(event) => onChange(event.target.value)} className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:cursor-not-allowed disabled:bg-[var(--color-canvas)]" {...props} /></label>
+}
+
+function formatWeekday(isoWeekday, language) {
+  const date = new Date(Date.UTC(2024, 0, isoWeekday))
+  return new Intl.DateTimeFormat(language, { weekday: 'long', timeZone: 'UTC' }).format(date)
 }
 
 function ProfileStatus({ children }) {
