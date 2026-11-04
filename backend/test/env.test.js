@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { parseEnvironment } from '../src/config/env.js'
+
+const requiredEnvironment = {
+  DATABASE_URL: 'postgresql://test:test@127.0.0.1:5432/test',
+  FRONTEND_ORIGIN: 'https://frontend.example.test',
+  SESSION_SECRET: 'test-secret-with-more-than-thirty-two-characters',
+}
+
+test('environment parsing applies safe session defaults without exposing values', () => {
+  const config = parseEnvironment(requiredEnvironment)
+
+  assert.equal(config.port, 3001)
+  assert.equal(config.sessionCookieName, 'upath_session')
+  assert.equal(config.sessionCookiePath, '/api')
+  assert.equal(config.sessionMaxAgeSeconds, 604_800)
+  assert.equal(config.sessionIdleTimeoutSeconds, 1_800)
+  assert.equal(config.secureCookies, false)
+  assert.equal(Object.hasOwn(config, 'sessionSecret'), true)
+})
+
+test('production cookies are secure, including SameSite=None', () => {
+  const config = parseEnvironment({
+    ...requiredEnvironment,
+    NODE_ENV: 'production',
+    SESSION_SAME_SITE: 'none',
+  })
+
+  assert.equal(config.secureCookies, true)
+})
+
+test('invalid configuration fails with a generic message', () => {
+  assert.throws(
+    () => parseEnvironment({
+      ...requiredEnvironment,
+      DATABASE_URL: 'not-a-database-url',
+    }),
+    {
+      message: 'Invalid environment configuration. Check the required backend environment variables.',
+    },
+  )
+
+  assert.throws(
+    () => parseEnvironment({
+      ...requiredEnvironment,
+      SESSION_SECRET: 'short',
+    }),
+    {
+      message: 'Invalid environment configuration. Check the required backend environment variables.',
+    },
+  )
+})
+
+test('SameSite=None is rejected outside production', () => {
+  assert.throws(
+    () => parseEnvironment({
+      ...requiredEnvironment,
+      SESSION_SAME_SITE: 'none',
+    }),
+    { message: 'SESSION_SAME_SITE=none requires NODE_ENV=production and secure cookies.' },
+  )
+})

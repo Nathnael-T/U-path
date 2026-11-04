@@ -1,0 +1,629 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AppRole {
+  student
+  admin
+  consultant
+
+  @@map("app_role")
+}
+
+enum PracticeSubject {
+  reading_writing @map("reading-writing")
+  math
+
+  @@map("practice_subject")
+}
+
+enum OpportunityPublicationStatus {
+  draft
+  published
+  archived
+
+  @@map("opportunity_publication_status")
+}
+
+enum OpportunityApplicationStatus {
+  new
+  under_review
+  accepted
+  rejected
+
+  @@map("opportunity_application_status")
+}
+
+enum ConsultationRequestStatus {
+  new
+  under_review
+  completed
+
+  @@map("consultation_request_status")
+}
+
+enum OpportunityType {
+  volunteering
+  internship
+
+  @@map("opportunity_type")
+}
+
+enum OpportunityLocationScope {
+  ethiopia
+  international
+  remote
+
+  @@map("opportunity_location_scope")
+}
+
+enum OpportunityWorkArrangement {
+  remote
+  in_person
+  hybrid
+
+  @@map("opportunity_work_arrangement")
+}
+
+enum OpportunityCompensationType {
+  paid
+  voluntary_unpaid
+  expenses_stipend
+
+  @@map("opportunity_compensation_type")
+}
+
+enum OpportunityFieldOfInterest {
+  technology
+  education
+  environment_community
+  business_entrepreneurship
+  health_science
+  other
+
+  @@map("opportunity_field_of_interest")
+}
+
+enum EditorialContentStatus {
+  draft
+  published
+  archived
+
+  @@map("editorial_content_status")
+}
+
+enum ConsultantApplicationStatus {
+  pending
+  approved
+  rejected
+
+  @@map("consultant_application_status")
+}
+
+enum ConsultantInvitationStatus {
+  preparing
+  sent
+  accepted
+  expired
+  failed
+
+  @@map("consultant_invitation_status")
+}
+
+enum ConsultationSessionStatus {
+  scheduled
+  completed
+  cancelled
+  rescheduled
+  awaiting_consultant
+  awaiting_student
+  declined
+
+  @@map("consultation_session_status")
+}
+
+model Profiles {
+  id           String   @id(map: "profiles_pkey") @db.Uuid
+  display_name String?  @db.Text
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+  user         AppUsers @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("profiles")
+}
+
+model UserRoles {
+  user_id String   @id(map: "user_roles_pkey") @db.Uuid
+  role    AppRole  @default(student)
+  user    AppUsers @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("user_roles")
+}
+
+model AppUsers {
+  id                              String                             @id(map: "app_users_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                           String                             @db.Text
+  normalized_email                String                             @unique(map: "app_users_normalized_email_key") @db.Text
+  password_hash                   String                             @db.Text
+  created_at                      DateTime                           @default(now()) @db.Timestamptz(6)
+  updated_at                      DateTime                           @default(now()) @updatedAt @db.Timestamptz(6)
+  email_verified_at               DateTime?                          @db.Timestamptz(6)
+  disabled_at                     DateTime?                          @db.Timestamptz(6)
+  profile                         Profiles?
+  roles                           UserRoles[]
+  sessions                        AuthSessions[]
+  practiceAttempts                PracticeAttempts[]
+  opportunityApplications         OpportunityApplications[]
+  opportunityBookmarks            OpportunityBookmarks[]
+  createdEssayExamples            EssayExamples[]                    @relation("EssayCreatedBy")
+  updatedEssayExamples            EssayExamples[]                    @relation("EssayUpdatedBy")
+  createdPracticeQuestions        PracticeQuestionContent[]          @relation("PracticeQuestionCreatedBy")
+  updatedPracticeQuestions        PracticeQuestionContent[]          @relation("PracticeQuestionUpdatedBy")
+  submittedConsultantApplications ConsultantApplications[]           @relation("ConsultantApplicant")
+  reviewedConsultantApplications  ConsultantApplications[]           @relation("ConsultantReviewer")
+  createdConsultantInvitations    ConsultantInvitations[]            @relation("ConsultantInvitationCreator")
+  consultantProfile               ConsultantProfiles?
+  consultationRequests            ConsultationRequests[]             @relation("ConsultationRequestOwner")
+  consultationEvents              ConsultationSessionEvents[]        @relation("ConsultationEventActor")
+  consultationMessages            ConsultationMessages[]
+  requestedCancellations          ConsultationCancellationRequests[] @relation("CancellationRequester")
+  decidedCancellations            ConsultationCancellationRequests[] @relation("CancellationDecider")
+  receivedNotifications           InAppNotifications[]               @relation("NotificationRecipient")
+  reviewedScheduleChanges         ConsultantScheduleChangeRequests[] @relation("ScheduleChangeReviewer")
+  scheduleHistoryEvents           ConsultantScheduleHistory[]        @relation("ScheduleHistoryActor")
+
+  @@map("app_users")
+}
+
+model AuthSessions {
+  id               String    @id(map: "auth_sessions_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id          String    @db.Uuid
+  token_hash       String    @unique(map: "auth_sessions_token_hash_key") @db.Text
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at       DateTime  @db.Timestamptz(6)
+  last_activity_at DateTime  @default(now()) @db.Timestamptz(6)
+  revoked_at       DateTime? @db.Timestamptz(6)
+  user             AppUsers  @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id, expires_at], map: "auth_sessions_user_expiry_idx")
+  @@index([expires_at], map: "auth_sessions_expiry_idx")
+  @@map("auth_sessions")
+}
+
+model PracticeQuestionKeys {
+  question_id           String                   @id(map: "practice_question_keys_pkey") @db.Text
+  subject               PracticeSubject
+  correct_option        String                   @db.Text
+  explanation_by_locale Json                     @default(dbgenerated("'{}'::jsonb")) @db.JsonB
+  content               PracticeQuestionContent?
+
+  @@map("practice_question_keys")
+}
+
+model PracticeAttempts {
+  id             String          @id(map: "practice_attempts_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id        String          @db.Uuid
+  subject        PracticeSubject
+  question_count Int             @default(10)
+  answered_count Int
+  correct_count  Int
+  completed_at   DateTime        @default(now()) @db.Timestamptz(6)
+  user           AppUsers        @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("practice_attempts")
+}
+
+model Opportunities {
+  id                    String                       @id(map: "opportunities_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title                 String                       @db.Text
+  organization          String                       @db.Text
+  summary               String                       @db.Text
+  eligibility           String                       @db.Text
+  deadline              DateTime?                    @db.Date
+  official_url          String                       @db.Text
+  publication_status    OpportunityPublicationStatus @default(draft)
+  application_questions Json                         @default(dbgenerated("'[]'::jsonb")) @db.JsonB
+  created_at            DateTime                     @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime                     @default(now()) @db.Timestamptz(6)
+  opportunity_type      OpportunityType?
+  location_scope        OpportunityLocationScope?
+  location_details      String?                      @db.Text
+  work_arrangement      OpportunityWorkArrangement?
+  compensation_type     OpportunityCompensationType?
+  field_of_interest     OpportunityFieldOfInterest?
+  applications          OpportunityApplications[]
+  bookmarks             OpportunityBookmarks[]
+
+  @@map("opportunities")
+}
+
+model OpportunityApplications {
+  id                  String                       @id(map: "opportunity_applications_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  opportunity_id      String                       @db.Uuid
+  user_id             String                       @db.Uuid
+  grade_level         String                       @db.Text
+  motivation          String                       @db.Text
+  relevant_experience String?                      @db.Text
+  skills              String?                      @db.Text
+  achievements        String?                      @db.Text
+  availability        String                       @db.Text
+  responses           Json                         @default(dbgenerated("'{}'::jsonb")) @db.JsonB
+  status              OpportunityApplicationStatus @default(new)
+  created_at          DateTime                     @default(now()) @db.Timestamptz(6)
+  opportunity         Opportunities                @relation(fields: [opportunity_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  user                AppUsers                     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([opportunity_id, user_id], map: "opportunity_applications_opportunity_id_user_id_key")
+  @@map("opportunity_applications")
+}
+
+model ConsultationRequests {
+  id                       String                        @id(map: "consultation_requests_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id                  String                        @db.Uuid
+  account_name             String                        @db.Text
+  account_email            String                        @db.Text
+  topic                    String                        @db.Text
+  grade_level              String                        @db.Text
+  intended_term            String                        @db.Text
+  target_countries         String                        @db.Text
+  background               String                        @db.Text
+  questions                String                        @db.Text
+  preferred_contact_method String                        @db.Text
+  status                   ConsultationRequestStatus     @default(new)
+  created_at               DateTime                      @default(now()) @db.Timestamptz(6)
+  workflow_status          String                        @default("legacy") @db.Text
+  contact_detail           String?                       @db.Text
+  sessions                 ConsultationSessions[]
+  notifications            InAppNotifications[]
+  subjects                 ConsultationRequestSubjects[]
+  user                     AppUsers                      @relation("ConsultationRequestOwner", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("consultation_requests")
+}
+
+model OpportunityBookmarks {
+  user_id        String        @db.Uuid
+  opportunity_id String        @db.Uuid
+  created_at     DateTime      @default(now()) @db.Timestamptz(6)
+  opportunity    Opportunities @relation(fields: [opportunity_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user           AppUsers      @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, opportunity_id], map: "opportunity_bookmarks_pkey")
+  @@index([user_id, created_at(sort: Desc)], map: "opportunity_bookmarks_user_created_at_idx")
+  @@index([opportunity_id], map: "opportunity_bookmarks_opportunity_id_idx")
+  @@map("opportunity_bookmarks")
+}
+
+model EssayExamples {
+  id                String                 @id(map: "essay_examples_pkey") @db.Text
+  sort_order        Int                    @default(0)
+  content_by_locale Json                   @db.JsonB
+  status            EditorialContentStatus @default(draft)
+  created_at        DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime               @default(now()) @db.Timestamptz(6)
+  created_by        String?                @db.Uuid
+  updated_by        String?                @db.Uuid
+  creator           AppUsers?              @relation("EssayCreatedBy", fields: [created_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  updater           AppUsers?              @relation("EssayUpdatedBy", fields: [updated_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@map("essay_examples")
+}
+
+model PracticeQuestionContent {
+  question_id        String                 @id(map: "practice_question_content_pkey") @db.Text
+  subject            PracticeSubject
+  category_by_locale Json                   @db.JsonB
+  question_by_locale Json                   @db.JsonB
+  choices_by_locale  Json                   @db.JsonB
+  status             EditorialContentStatus @default(draft)
+  created_at         DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime               @default(now()) @db.Timestamptz(6)
+  created_by         String?                @db.Uuid
+  updated_by         String?                @db.Uuid
+  creator            AppUsers?              @relation("PracticeQuestionCreatedBy", fields: [created_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  updater            AppUsers?              @relation("PracticeQuestionUpdatedBy", fields: [updated_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  question_key       PracticeQuestionKeys   @relation(fields: [question_id], references: [question_id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@map("practice_question_content")
+}
+
+model ConsultantApplications {
+  id                      String                          @id(map: "consultant_applications_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicant_user_id       String?                         @db.Uuid
+  full_name               String                          @db.Text
+  email                   String                          @db.Text
+  normalized_email        String                          @db.Text
+  phone_number            String                          @db.Text
+  grade                   String                          @db.Text
+  personal_essay          String                          @db.Text
+  status                  ConsultantApplicationStatus     @default(pending)
+  public_rejection_reason String?                         @db.Text
+  admin_notes             String?                         @db.Text
+  submitted_at            DateTime                        @default(now()) @db.Timestamptz(6)
+  reviewed_at             DateTime?                       @db.Timestamptz(6)
+  reviewed_by             String?                         @db.Uuid
+  created_at              DateTime                        @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                        @default(now()) @db.Timestamptz(6)
+  age                     Int?                            @db.SmallInt
+  preferred_schedule      Json?                           @db.JsonB
+  invitations             ConsultantInvitations[]
+  profile                 ConsultantProfiles?
+  subjects                ConsultantApplicationSubjects[]
+  applicant               AppUsers?                       @relation("ConsultantApplicant", fields: [applicant_user_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  reviewer                AppUsers?                       @relation("ConsultantReviewer", fields: [reviewed_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([status, submitted_at(sort: Desc)], map: "consultant_applications_status_submitted_idx")
+  @@map("consultant_applications")
+}
+
+model ConsultantApplicationRateLimits {
+  fingerprint       String   @id(map: "consultant_application_rate_limits_pkey") @db.Text
+  window_started_at DateTime @db.Timestamptz(6)
+  request_count     Int
+
+  @@map("consultant_application_rate_limits")
+}
+
+model ConsultantInvitations {
+  id               String                     @id(map: "consultant_invitations_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  application_id   String                     @db.Uuid
+  normalized_email String                     @db.Text
+  status           ConsultantInvitationStatus @default(preparing)
+  invited_user_id  String?                    @db.Uuid
+  invited_by       String?                    @db.Uuid
+  created_at       DateTime                   @default(now()) @db.Timestamptz(6)
+  sent_at          DateTime?                  @db.Timestamptz(6)
+  expires_at       DateTime                   @default(dbgenerated("(now() + interval '1 hour')")) @db.Timestamptz(6)
+  accepted_at      DateTime?                  @db.Timestamptz(6)
+  token_hash       String                     @unique(map: "consultant_invitations_token_hash_key") @db.Text
+  application      ConsultantApplications     @relation(fields: [application_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creator          AppUsers?                  @relation("ConsultantInvitationCreator", fields: [invited_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([application_id, created_at(sort: Desc)], map: "consultant_invitations_application_created_idx")
+  @@map("consultant_invitations")
+}
+
+model ConsultationSessions {
+  id                      String                             @id(map: "consultation_sessions_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  consultation_request_id String                             @db.Uuid
+  assigned_consultant_id  String                             @db.Uuid
+  rescheduled_from        String?                            @unique(map: "consultation_sessions_rescheduled_from_key") @db.Uuid
+  starts_at               DateTime                           @db.Timestamptz(6)
+  ends_at                 DateTime                           @db.Timestamptz(6)
+  time_zone               String                             @db.Text
+  meeting_url             String?                            @db.Text
+  location                String?                            @db.Text
+  status                  ConsultationSessionStatus          @default(scheduled)
+  created_at              DateTime                           @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                           @default(now()) @db.Timestamptz(6)
+  assigned_at             DateTime?                          @default(now()) @db.Timestamptz(6)
+  consultant_responded_at DateTime?                          @db.Timestamptz(6)
+  request                 ConsultationRequests               @relation(fields: [consultation_request_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  assigned_consultant     ConsultantProfiles                 @relation("AssignedConsultantSessions", fields: [assigned_consultant_id], references: [user_id], onDelete: Restrict, onUpdate: NoAction)
+  prior_session           ConsultationSessions?              @relation("SessionReschedule", fields: [rescheduled_from], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  rescheduled_sessions    ConsultationSessions[]             @relation("SessionReschedule")
+  events                  ConsultationSessionEvents[]
+  related_events          ConsultationSessionEvents[]        @relation("RelatedSession")
+  notifications           InAppNotifications[]
+  conflicts               ConsultationScheduleConflicts[]
+  cancellation_requests   ConsultationCancellationRequests[]
+  messages                ConsultationMessages[]
+
+  @@index([consultation_request_id, starts_at], map: "consultation_sessions_request_idx")
+  @@index([assigned_consultant_id, status, created_at], map: "consultation_sessions_workflow_idx")
+  @@map("consultation_sessions")
+}
+
+model ConsultationSessionEvents {
+  id                 String                     @id(map: "consultation_session_events_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id         String                     @db.Uuid
+  actor_user_id      String?                    @db.Uuid
+  event_type         String                     @db.Text
+  previous_status    ConsultationSessionStatus?
+  new_status         ConsultationSessionStatus
+  related_session_id String?                    @db.Uuid
+  occurred_at        DateTime                   @default(now()) @db.Timestamptz(6)
+  session            ConsultationSessions       @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  actor              AppUsers?                  @relation("ConsultationEventActor", fields: [actor_user_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  related_session    ConsultationSessions?      @relation("RelatedSession", fields: [related_session_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([session_id, occurred_at], map: "consultation_session_events_session_idx")
+  @@map("consultation_session_events")
+}
+
+model ConsultationMessages {
+  id             String               @id(map: "consultation_messages_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id     String               @db.Uuid
+  sender_user_id String               @db.Uuid
+  content        String               @db.Text
+  created_at     DateTime             @default(now()) @db.Timestamptz(6)
+  session        ConsultationSessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sender         AppUsers             @relation(fields: [sender_user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([session_id, created_at, id], map: "consultation_messages_session_created_idx")
+  @@map("consultation_messages")
+}
+
+model ConsultationSubjects {
+  id                String                          @id(map: "consultation_subjects_pkey") @db.Text
+  name              String                          @db.Text
+  active            Boolean                         @default(true)
+  sort_order        Int                             @default(0)
+  created_at        DateTime                        @default(now()) @db.Timestamptz(6)
+  consultant_links  ConsultantSubjects[]
+  request_links     ConsultationRequestSubjects[]
+  application_links ConsultantApplicationSubjects[]
+
+  @@map("consultation_subjects")
+}
+
+model ConsultantProfiles {
+  user_id           String                             @id(map: "consultant_profiles_pkey") @db.Uuid
+  application_id    String                             @unique(map: "consultant_profiles_application_id_key") @db.Uuid
+  full_name         String                             @db.Text
+  email             String                             @db.Text
+  phone_number      String                             @db.Text
+  age               Int?                               @db.SmallInt
+  schedule_revision BigInt                             @default(0)
+  active            Boolean                            @default(true)
+  created_at        DateTime                           @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime                           @default(now()) @db.Timestamptz(6)
+  application       ConsultantApplications             @relation(fields: [application_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  user              AppUsers                           @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  assigned_sessions ConsultationSessions[]             @relation("AssignedConsultantSessions")
+  subjects          ConsultantSubjects[]
+  working_hours     ConsultantWorkingHours[]
+  schedule_requests ConsultantScheduleChangeRequests[]
+  schedule_history  ConsultantScheduleHistory[]
+  conflicts         ConsultationScheduleConflicts[]
+
+  @@map("consultant_profiles")
+}
+
+model ConsultantSubjects {
+  consultant_id String               @db.Uuid
+  subject_id    String               @db.Text
+  assigned_by   String?              @db.Uuid
+  assigned_at   DateTime             @default(now()) @db.Timestamptz(6)
+  consultant    ConsultantProfiles   @relation(fields: [consultant_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  subject       ConsultationSubjects @relation(fields: [subject_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([consultant_id, subject_id], map: "consultant_subjects_pkey")
+  @@map("consultant_subjects")
+}
+
+model ConsultantWorkingHours {
+  id            String             @id(map: "consultant_working_hours_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  consultant_id String             @db.Uuid
+  iso_weekday   Int                @db.SmallInt
+  starts_local  DateTime           @db.Time(6)
+  ends_local    DateTime           @db.Time(6)
+  time_zone     String             @db.Text
+  consultant    ConsultantProfiles @relation(fields: [consultant_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([consultant_id, iso_weekday, starts_local, ends_local], map: "consultant_working_hours_consultant_id_iso_weekday_starts_local")
+  @@index([consultant_id, iso_weekday, starts_local], map: "consultant_working_hours_owner_idx")
+  @@map("consultant_working_hours")
+}
+
+model ConsultantScheduleChangeRequests {
+  id                     String                          @id(map: "consultant_schedule_change_requests_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  consultant_id          String                          @db.Uuid
+  proposed_schedule      Json                            @db.JsonB
+  base_schedule_revision BigInt
+  status                 String                          @default("pending") @db.Text
+  rejection_reason       String?                         @db.Text
+  requested_at           DateTime                        @default(now()) @db.Timestamptz(6)
+  reviewed_by            String?                         @db.Uuid
+  reviewed_at            DateTime?                       @db.Timestamptz(6)
+  consultant             ConsultantProfiles              @relation(fields: [consultant_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  reviewer               AppUsers?                       @relation("ScheduleChangeReviewer", fields: [reviewed_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  history                ConsultantScheduleHistory[]
+  conflicts              ConsultationScheduleConflicts[]
+
+  @@index([status, requested_at], map: "consultant_schedule_requests_review_idx")
+  @@map("consultant_schedule_change_requests")
+}
+
+model ConsultantScheduleHistory {
+  id                String                            @id(map: "consultant_schedule_history_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  consultant_id     String                            @db.Uuid
+  request_id        String?                           @db.Uuid
+  actor_user_id     String?                           @db.Uuid
+  action            String                            @db.Text
+  previous_schedule Json                              @db.JsonB
+  next_schedule     Json                              @db.JsonB
+  reason            String?                           @db.Text
+  occurred_at       DateTime                          @default(now()) @db.Timestamptz(6)
+  consultant        ConsultantProfiles                @relation(fields: [consultant_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  request           ConsultantScheduleChangeRequests? @relation(fields: [request_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  actor             AppUsers?                         @relation("ScheduleHistoryActor", fields: [actor_user_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@map("consultant_schedule_history")
+}
+
+model ConsultationBookingSettings {
+  singleton           Boolean                 @id(map: "consultation_booking_settings_pkey") @default(true)
+  booking_window_days Int                     @default(30)
+  minimum_notice      Unsupported("interval") @default(dbgenerated("interval '12 hours'"))
+  break_minutes       Int                     @default(15)
+  updated_at          DateTime                @default(now()) @db.Timestamptz(6)
+
+  @@map("consultation_booking_settings")
+}
+
+model ConsultationRequestSubjects {
+  request_id String               @db.Uuid
+  subject_id String               @db.Text
+  request    ConsultationRequests @relation(fields: [request_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subject    ConsultationSubjects @relation(fields: [subject_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([request_id, subject_id], map: "consultation_request_subjects_pkey")
+  @@map("consultation_request_subjects")
+}
+
+model ConsultationScheduleConflicts {
+  id                         String                           @id(map: "consultation_schedule_conflicts_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  consultant_id              String                           @db.Uuid
+  session_id                 String                           @db.Uuid
+  schedule_change_request_id String                           @db.Uuid
+  status                     String                           @default("needs_replacement") @db.Text
+  created_at                 DateTime                         @default(now()) @db.Timestamptz(6)
+  resolved_at                DateTime?                        @db.Timestamptz(6)
+  consultant                 ConsultantProfiles               @relation(fields: [consultant_id], references: [user_id], onDelete: Restrict, onUpdate: NoAction)
+  session                    ConsultationSessions             @relation(fields: [session_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  schedule_change_request    ConsultantScheduleChangeRequests @relation(fields: [schedule_change_request_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([session_id, schedule_change_request_id], map: "consultation_schedule_conflicts_session_id_schedule_change_requ")
+  @@index([consultant_id, status, created_at], map: "consultation_schedule_conflicts_queue_idx")
+  @@map("consultation_schedule_conflicts")
+}
+
+model InAppNotifications {
+  id                String                @id(map: "in_app_notifications_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipient_user_id String                @db.Uuid
+  event_key         String                @unique(map: "in_app_notifications_event_key_key") @db.Text
+  event_type        String                @db.Text
+  request_id        String?               @db.Uuid
+  session_id        String?               @db.Uuid
+  payload           Json                  @default(dbgenerated("'{}'::jsonb")) @db.JsonB
+  created_at        DateTime              @default(now()) @db.Timestamptz(6)
+  read_at           DateTime?             @db.Timestamptz(6)
+  recipient         AppUsers              @relation("NotificationRecipient", fields: [recipient_user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  request           ConsultationRequests? @relation(fields: [request_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  session           ConsultationSessions? @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([request_id, created_at(sort: Desc)], map: "in_app_notifications_request_idx")
+  @@map("in_app_notifications")
+}
+
+model ConsultationCancellationRequests {
+  id           String               @id(map: "consultation_cancellation_requests_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id   String               @db.Uuid
+  requested_by String               @db.Uuid
+  reason       String?              @db.Text
+  status       String               @default("pending") @db.Text
+  requested_at DateTime             @default(now()) @db.Timestamptz(6)
+  decided_by   String?              @db.Uuid
+  decided_at   DateTime?            @db.Timestamptz(6)
+  session      ConsultationSessions @relation(fields: [session_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  requester    AppUsers             @relation("CancellationRequester", fields: [requested_by], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  decider      AppUsers?            @relation("CancellationDecider", fields: [decided_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@map("consultation_cancellation_requests")
+}
+
+model ConsultantApplicationSubjects {
+  application_id String                 @db.Uuid
+  subject_id     String                 @db.Text
+  application    ConsultantApplications @relation(fields: [application_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subject        ConsultationSubjects   @relation(fields: [subject_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([application_id, subject_id], map: "consultant_application_subjects_pkey")
+  @@map("consultant_application_subjects")
+}
