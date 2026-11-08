@@ -32,9 +32,9 @@ export default class ConsultationsService {
     return schedule
   }
 
-  async submitScheduleChange(user, schedule) {
+  async submitScheduleChange(user, weekStart, schedule) {
     assertRole(user, 'consultant', 'Consultant access is required.')
-    const request = await this.repository.submitScheduleChange(user.id, schedule)
+    const request = await this.repository.submitScheduleChange(user.id, weekStart, schedule)
     if (!request) throw consultationError(403, 'Active consultant access is required.')
     return request
   }
@@ -155,6 +155,7 @@ export default class ConsultationsService {
     const result = await this.repository.respondToReschedule(user.id, sessionId, data)
     if (result.missing) return null
     if (result.conflict) throw consultationError(409, 'This proposal is no longer awaiting your response.')
+    if (result.expired) throw consultationError(409, 'This replacement offer has expired. The original booking remains unchanged.')
     if (result.unavailable) throw consultationError(409, 'The selected replacement time is no longer available.')
     return result.session
   }
@@ -207,8 +208,24 @@ export default class ConsultationsService {
     const result = await this.repository.resolveScheduleConflict(user.id, conflictId, data)
     if (result.missing) return null
     if (result.conflict) throw consultationError(409, 'This schedule conflict is no longer active.')
+    if (result.notWilling) throw consultationError(409, 'The student has not opted in to a replacement.')
+    if (result.priorityConflict) throw consultationError(409, 'A higher-priority eligible student must be offered this slot first.')
+    if (result.outsideAvailability) throw consultationError(409, "The proposed replacement is outside the student's stated availability.")
     if (result.unavailable) throw consultationError(409, 'The proposed replacement time is unavailable.')
     return result.session
+  }
+
+  async setScheduleConflictPreference(user, conflictId, data) {
+    assertRole(user, 'student', 'Student access is required.')
+    const result = await this.repository.setScheduleConflictPreference(user.id, conflictId, data)
+    if (result.missing) return null
+    if (result.conflict) throw consultationError(409, 'This schedule conflict is no longer active.')
+    return result.preference
+  }
+
+  async listStudentScheduleConflicts(user, query) {
+    assertRole(user, 'student', 'Student access is required.')
+    return this.repository.listStudentScheduleConflicts(user.id, query)
   }
 
   async adminAssignSubjects(admin, consultantId, subjectIds) {

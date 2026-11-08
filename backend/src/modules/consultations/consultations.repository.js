@@ -59,7 +59,8 @@ async function getSessionRow(transaction, sessionId) {
       s.created_at,
       s.updated_at,
       s.assigned_at,
-      s.consultant_responded_at
+      s.consultant_responded_at,
+      s.reschedule_offer_expires_at
     FROM public.consultation_sessions AS s
     WHERE s.id = ${sessionId}::uuid
   `
@@ -159,17 +160,44 @@ async function validateSlot(transaction, {
             AND eligibility.subject_id = requested.value
           WHERE catalog.id IS NULL OR eligibility.subject_id IS NULL
         )
-        AND EXISTS (
-          SELECT 1 FROM public.consultant_working_hours AS hours
-          WHERE hours.consultant_id = ${consultantId}::uuid
-            AND hours.time_zone = ${timeZone}::text
-            AND extract(isodow FROM ${startsAt}::timestamptz AT TIME ZONE hours.time_zone) = hours.iso_weekday
-            AND ${startsAt}::timestamptz AT TIME ZONE hours.time_zone
-              >= (${startsAt}::timestamptz AT TIME ZONE hours.time_zone)::date + hours.starts_local
-            AND ${endsAt}::timestamptz AT TIME ZONE hours.time_zone
-              <= (${startsAt}::timestamptz AT TIME ZONE hours.time_zone)::date + hours.ends_local
-            AND ${endsAt}::timestamptz AT TIME ZONE hours.time_zone
-              >= ${startsAt}::timestamptz AT TIME ZONE hours.time_zone
+        AND (
+            EXISTS (
+              SELECT 1
+              FROM public.consultant_schedule_periods AS period
+              CROSS JOIN LATERAL jsonb_array_elements(period.schedule) AS entry(value)
+              WHERE period.consultant_id = ${consultantId}::uuid
+                AND period.time_zone = ${timeZone}::text
+                AND ((${startsAt}::timestamptz AT TIME ZONE period.time_zone)::date) = period.week_start
+                  + (extract(isodow FROM ${startsAt}::timestamptz AT TIME ZONE period.time_zone)::integer - 1)
+                AND (entry.value->>'iso_weekday')::integer
+                  = extract(isodow FROM ${startsAt}::timestamptz AT TIME ZONE period.time_zone)::integer
+                AND ${startsAt}::timestamptz AT TIME ZONE period.time_zone
+                  >= ((${startsAt}::timestamptz AT TIME ZONE period.time_zone)::date + (entry.value->>'starts_local')::time)
+                AND ${endsAt}::timestamptz AT TIME ZONE period.time_zone
+                  <= ((${startsAt}::timestamptz AT TIME ZONE period.time_zone)::date + (entry.value->>'ends_local')::time)
+                AND ${endsAt}::timestamptz AT TIME ZONE period.time_zone
+                  >= ${startsAt}::timestamptz AT TIME ZONE period.time_zone
+            )
+            OR (
+              NOT EXISTS (
+                SELECT 1 FROM public.consultant_schedule_periods AS period
+                WHERE period.consultant_id = ${consultantId}::uuid
+                  AND ((${startsAt}::timestamptz AT TIME ZONE period.time_zone)::date) = period.week_start
+                    + (extract(isodow FROM ${startsAt}::timestamptz AT TIME ZONE period.time_zone)::integer - 1)
+              )
+              AND EXISTS (
+                SELECT 1 FROM public.consultant_working_hours AS hours
+                WHERE hours.consultant_id = ${consultantId}::uuid
+                  AND hours.time_zone = ${timeZone}::text
+                  AND extract(isodow FROM ${startsAt}::timestamptz AT TIME ZONE hours.time_zone) = hours.iso_weekday
+                  AND ${startsAt}::timestamptz AT TIME ZONE hours.time_zone
+                    >= (${startsAt}::timestamptz AT TIME ZONE hours.time_zone)::date + hours.starts_local
+                  AND ${endsAt}::timestamptz AT TIME ZONE hours.time_zone
+                    <= (${startsAt}::timestamptz AT TIME ZONE hours.time_zone)::date + hours.ends_local
+                  AND ${endsAt}::timestamptz AT TIME ZONE hours.time_zone
+                    >= ${startsAt}::timestamptz AT TIME ZONE hours.time_zone
+              )
+          )
         )
         AND NOT EXISTS (
           SELECT 1 FROM public.consultation_sessions AS existing
@@ -320,7 +348,10 @@ export default class ConsultationsRepository {
       select: { user_id: true, full_name: true, active: true, schedule_revision: true },
     })
     if (!profile) return null
-    const [workingHours, subjects] = await this.prisma.$transaction([
+    const earliestPeriod = new Date()
+    earliestPeriod.setUTCDate(earliestPeriod.getUTCDate() - 7)
+    earliestPeriod.setUTCHours(0, 0, 0, 0)
+    const [workingHours, subjects, schedulePeriods] = await this.prisma.$transaction([
       this.prisma.consultantWorkingHours.findMany({
         where: { consultant_id: consultantId },
         orderBy: [{ iso_weekday: 'asc' }, { starts_local: 'asc' }],
@@ -331,6 +362,14 @@ export default class ConsultationsRepository {
         orderBy: { subject_id: 'asc' },
         select: { subject_id: true, subject: { select: { name: true } } },
       }),
+      this.prisma.consultantSchedulePeriods.findMany({
+        where: {
+          consultant_id: consultantId,
+          week_start: { gte: earliestPeriod },
+        },
+        orderBy: { week_start: 'asc' },
+        select: { week_start: true, time_zone: true, schedule: true, revision: true },
+      }),
     ])
     return {
       ...profile,
@@ -340,25 +379,74 @@ export default class ConsultationsRepository {
         starts_local: entry.starts_local.toISOString().slice(11, 23),
         ends_local: entry.ends_local.toISOString().slice(11, 23),
       })),
+      schedule_periods: schedulePeriods.map((period) => ({
+        ...period,
+        week_start: period.week_start.toISOString().slice(0, 10),
+        revision: period.revision.toString(),
+      })),
       subjects,
     }
   }
 
-  async submitScheduleChange(consultantId, schedule) {
+  async submitScheduleChange(consultantId, weekStart, schedule) {
     return this.prisma.$transaction(async (transaction) => {
       await lockConsultants(transaction, [consultantId])
       const profile = await transaction.consultantProfiles.findUnique({
         where: { user_id: consultantId },
-        select: { active: true, schedule_revision: true },
+        select: { active: true },
       })
       if (!profile?.active) return null
+      const currentSchedule = await transaction.$queryRaw`
+        SELECT COALESCE(
+          jsonb_agg(
+            jsonb_build_object(
+              'iso_weekday', iso_weekday,
+              'starts_local', to_char(starts_local, 'HH24:MI:SS.US'),
+              'ends_local', to_char(ends_local, 'HH24:MI:SS.US'),
+              'time_zone', time_zone
+            ) ORDER BY iso_weekday, starts_local
+          ),
+          '[]'::jsonb
+        ) AS schedule,
+        (SELECT time_zone FROM public.consultant_working_hours
+         WHERE consultant_id = ${consultantId}::uuid ORDER BY iso_weekday, starts_local LIMIT 1) AS time_zone
+        FROM public.consultant_working_hours
+        WHERE consultant_id = ${consultantId}::uuid
+      `
+      const period = await transaction.consultantSchedulePeriods.upsert({
+        where: {
+          consultant_id_week_start: {
+            consultant_id: consultantId,
+            week_start: new Date(`${weekStart}T00:00:00.000Z`),
+          },
+        },
+        create: {
+          consultant_id: consultantId,
+          week_start: new Date(`${weekStart}T00:00:00.000Z`),
+          time_zone: currentSchedule[0]?.time_zone ?? schedule[0]?.time_zone ?? 'UTC',
+          schedule: currentSchedule[0].schedule,
+        },
+        update: {},
+        select: { id: true, revision: true },
+      })
       const request = await transaction.consultantScheduleChangeRequests.create({
         data: {
           consultant_id: consultantId,
+          schedule_period_id: period.id,
           proposed_schedule: schedule,
-          base_schedule_revision: profile.schedule_revision,
+          base_schedule_revision: period.revision,
         },
-        select: { id: true, status: true, proposed_schedule: true, base_schedule_revision: true, requested_at: true },
+        select: {
+          id: true,
+          status: true,
+          schedule_period_id: true,
+          proposed_schedule: true,
+          base_schedule_revision: true,
+          requested_at: true,
+          schedule_period: {
+            select: { week_start: true, time_zone: true, revision: true },
+          },
+        },
       })
       const admins = await transaction.userRoles.findMany({
         where: { role: 'admin' },
@@ -372,7 +460,15 @@ export default class ConsultationsRepository {
           payload: { schedule_change_request_id: request.id },
         })
       }
-      return request
+      return {
+        ...request,
+        base_schedule_revision: request.base_schedule_revision.toString(),
+        schedule_period: {
+          ...request.schedule_period,
+          week_start: request.schedule_period.week_start.toISOString().slice(0, 10),
+          revision: request.schedule_period.revision.toString(),
+        },
+      }
     })
   }
 
@@ -385,11 +481,28 @@ export default class ConsultationsRepository {
         orderBy: [{ requested_at: 'desc' }, { id: 'desc' }],
         include: {
           consultant: { select: { user_id: true, full_name: true, active: true } },
+          schedule_period: {
+            select: { week_start: true, time_zone: true, revision: true },
+          },
         },
       }),
       this.prisma.consultantScheduleChangeRequests.count({ where }),
     ])
-    return paginatedResponse(data, total, query)
+    const result = paginatedResponse(data, total, query)
+    return {
+      ...result,
+      data: result.data.map((request) => ({
+        ...request,
+        base_schedule_revision: request.base_schedule_revision.toString(),
+        schedule_period: request.schedule_period
+          ? {
+            ...request.schedule_period,
+            week_start: request.schedule_period.week_start.toISOString().slice(0, 10),
+            revision: request.schedule_period.revision.toString(),
+          }
+          : null,
+      })),
+    }
   }
 
   async decideScheduleChange(adminId, requestId, approve, rejectionReason = null) {
@@ -409,7 +522,14 @@ export default class ConsultationsRepository {
         select: { schedule_revision: true },
       })
       if (!profile) return { conflict: true }
-      const previousSchedule = await transaction.$queryRaw`
+      const period = change.schedule_period_id
+        ? await transaction.consultantSchedulePeriods.findUnique({
+          where: { id: change.schedule_period_id },
+          select: { id: true, week_start: true, time_zone: true, schedule: true, revision: true },
+        })
+        : null
+      if (change.schedule_period_id && !period) return { conflict: true }
+      const previousSchedule = period ? null : await transaction.$queryRaw`
         SELECT COALESCE(
           jsonb_agg(
             jsonb_build_object(
@@ -424,8 +544,10 @@ export default class ConsultationsRepository {
         FROM public.consultant_working_hours
         WHERE consultant_id = ${change.consultant_id}::uuid
       `
-      const oldSchedule = previousSchedule[0].schedule
-      if (profile.schedule_revision !== change.base_schedule_revision) {
+      const oldSchedule = period?.schedule ?? previousSchedule[0].schedule
+      const periodTimeZone = change.proposed_schedule[0]?.time_zone ?? period?.time_zone ?? 'UTC'
+      const currentRevision = period?.revision ?? profile.schedule_revision
+      if (currentRevision !== change.base_schedule_revision) {
         await transaction.consultantScheduleChangeRequests.update({
           where: { id: requestId },
           data: { status: 'stale', reviewed_by: adminId, reviewed_at: new Date() },
@@ -450,32 +572,75 @@ export default class ConsultationsRepository {
       }
 
       if (approve) {
-        await transaction.consultantWorkingHours.deleteMany({
-          where: { consultant_id: change.consultant_id },
-        })
-        if (change.proposed_schedule.length) {
-          await transaction.consultantWorkingHours.createMany({
-            data: change.proposed_schedule.map((entry) => ({
-              consultant_id: change.consultant_id,
-              iso_weekday: entry.iso_weekday,
-              starts_local: new Date(`1970-01-01T${entry.starts_local}Z`),
-              ends_local: new Date(`1970-01-01T${entry.ends_local}Z`),
-              time_zone: entry.time_zone,
-            })),
+        if (period) {
+          await transaction.consultantSchedulePeriods.update({
+            where: { id: period.id },
+            data: {
+              time_zone: change.proposed_schedule[0]?.time_zone ?? period.time_zone,
+              schedule: change.proposed_schedule,
+              revision: { increment: 1 },
+              updated_at: new Date(),
+            },
           })
+        } else {
+          await transaction.consultantWorkingHours.deleteMany({
+            where: { consultant_id: change.consultant_id },
+          })
+          if (change.proposed_schedule.length) {
+            await transaction.consultantWorkingHours.createMany({
+              data: change.proposed_schedule.map((entry) => ({
+                consultant_id: change.consultant_id,
+                iso_weekday: entry.iso_weekday,
+                starts_local: new Date(`1970-01-01T${entry.starts_local}Z`),
+                ends_local: new Date(`1970-01-01T${entry.ends_local}Z`),
+                time_zone: entry.time_zone,
+              })),
+            })
+          }
         }
         await transaction.consultantProfiles.update({
           where: { user_id: change.consultant_id },
           data: { schedule_revision: { increment: 1 }, updated_at: new Date() },
         })
-        await transaction.consultationScheduleConflicts.updateMany({
-          where: {
-            consultant_id: change.consultant_id,
-            status: 'needs_replacement',
-            session: { starts_at: { gt: new Date() }, status: { in: activeStatuses } },
-          },
-          data: { status: 'resolved', resolved_at: new Date() },
-        })
+        if (period) {
+          await transaction.$executeRaw`
+            UPDATE public.consultation_schedule_conflicts AS conflict
+            SET status = 'resolved', resolved_at = now()
+            FROM public.consultation_sessions AS session
+            WHERE conflict.session_id = session.id
+              AND conflict.consultant_id = ${change.consultant_id}::uuid
+              AND conflict.status = 'needs_replacement'
+              AND session.starts_at > now()
+              AND session.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
+              AND (session.starts_at AT TIME ZONE ${periodTimeZone}::text)::date >= ${period.week_start}::date
+              AND (session.starts_at AT TIME ZONE ${periodTimeZone}::text)::date < ${period.week_start}::date + 7
+              AND NOT EXISTS (
+                WITH RECURSIVE descendants(id) AS (
+                  SELECT child.id
+                  FROM public.consultation_sessions AS child
+                  WHERE child.rescheduled_from = session.id
+                  UNION
+                  SELECT child.id
+                  FROM public.consultation_sessions AS child
+                  JOIN descendants AS parent ON child.rescheduled_from = parent.id
+                )
+                SELECT 1
+                FROM public.consultation_sessions AS proposal
+                JOIN descendants ON descendants.id = proposal.id
+                WHERE proposal.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
+              )
+              AND EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements(${JSON.stringify(change.proposed_schedule)}::jsonb) AS entry(value)
+                WHERE extract(isodow FROM session.starts_at AT TIME ZONE (entry.value->>'time_zone'))::integer
+                  = (entry.value->>'iso_weekday')::integer
+                  AND session.starts_at AT TIME ZONE (entry.value->>'time_zone')
+                    >= (session.starts_at AT TIME ZONE (entry.value->>'time_zone'))::date + (entry.value->>'starts_local')::time
+                  AND session.ends_at AT TIME ZONE (entry.value->>'time_zone')
+                    <= (session.starts_at AT TIME ZONE (entry.value->>'time_zone'))::date + (entry.value->>'ends_local')::time
+              )
+          `
+        }
         const insertedConflicts = await transaction.$queryRaw`
           INSERT INTO public.consultation_schedule_conflicts
             (consultant_id, session_id, schedule_change_request_id)
@@ -484,6 +649,13 @@ export default class ConsultationsRepository {
           WHERE session.assigned_consultant_id = ${change.consultant_id}::uuid
             AND session.starts_at > now()
             AND session.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
+            AND (
+              ${period?.week_start ?? null}::date IS NULL
+              OR (
+                (session.starts_at AT TIME ZONE ${periodTimeZone}::text)::date >= ${period?.week_start ?? null}::date
+                AND (session.starts_at AT TIME ZONE ${periodTimeZone}::text)::date < ${period?.week_start ?? null}::date + 7
+              )
+            )
             AND NOT EXISTS (
               SELECT 1 FROM jsonb_array_elements(${JSON.stringify(change.proposed_schedule)}::jsonb) AS entry(value)
               WHERE extract(isodow FROM session.starts_at AT TIME ZONE (entry.value->>'time_zone'))::integer
@@ -522,6 +694,13 @@ export default class ConsultationsRepository {
           WHERE assigned_consultant_id = ${change.consultant_id}::uuid
             AND starts_at > now()
             AND status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
+            AND (
+              ${period?.week_start ?? null}::date IS NULL
+              OR (
+                (starts_at AT TIME ZONE ${periodTimeZone}::text)::date >= ${period?.week_start ?? null}::date
+                AND (starts_at AT TIME ZONE ${periodTimeZone}::text)::date < ${period?.week_start ?? null}::date + 7
+              )
+            )
         `
         for (const affected of affectedRequests) {
           await refreshRequestWorkflow(transaction, affected.consultation_request_id)
@@ -614,7 +793,26 @@ export default class ConsultationsRepository {
         hours.time_zone
       FROM candidates
       JOIN public.consultant_profiles AS profile ON profile.active
-      JOIN public.consultant_working_hours AS hours ON hours.consultant_id = profile.user_id
+      JOIN LATERAL (
+        SELECT period.time_zone,
+          (entry.value->>'iso_weekday')::integer AS iso_weekday,
+          (entry.value->>'starts_local')::time AS starts_local,
+          (entry.value->>'ends_local')::time AS ends_local
+        FROM public.consultant_schedule_periods AS period
+        CROSS JOIN LATERAL jsonb_array_elements(period.schedule) AS entry(value)
+        WHERE period.consultant_id = profile.user_id
+          AND period.week_start = date_trunc('week', candidates.starts_at AT TIME ZONE period.time_zone)::date
+        UNION ALL
+        SELECT legacy.time_zone, legacy.iso_weekday, legacy.starts_local, legacy.ends_local
+        FROM public.consultant_working_hours AS legacy
+        WHERE legacy.consultant_id = profile.user_id
+          AND NOT EXISTS (
+            SELECT 1
+            FROM public.consultant_schedule_periods AS period
+            WHERE period.consultant_id = profile.user_id
+              AND period.week_start = date_trunc('week', candidates.starts_at AT TIME ZONE period.time_zone)::date
+          )
+      ) AS hours ON true
       WHERE extract(isodow FROM candidates.starts_at AT TIME ZONE hours.time_zone) = hours.iso_weekday
         AND candidates.starts_at AT TIME ZONE hours.time_zone
           >= (candidates.starts_at AT TIME ZONE hours.time_zone)::date + hours.starts_local
@@ -1095,7 +1293,7 @@ export default class ConsultationsRepository {
       this.prisma.consultationScheduleConflicts.findMany({
         where,
         ...paginationWindow(query),
-        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+        orderBy: [{ session: { created_at: 'asc' } }, { id: 'asc' }],
         select: {
           id: true,
           consultant_id: true,
@@ -1109,15 +1307,128 @@ export default class ConsultationsRepository {
               starts_at: true,
               ends_at: true,
               time_zone: true,
+              created_at: true,
               status: true,
               request: { select: { id: true, account_name: true, topic: true, user_id: true } },
             },
+          },
+          placement_preference: {
+            select: { willing: true, availability: true, updated_at: true },
           },
         },
       }),
       this.prisma.consultationScheduleConflicts.count({ where }),
     ])
     return paginatedResponse(data, total, query)
+  }
+
+  async listStudentScheduleConflicts(studentId, query) {
+    const where = {
+      status: 'needs_replacement',
+      session: {
+        request: { user_id: studentId },
+        starts_at: { gt: new Date() },
+        status: { in: activeStatuses },
+      },
+    }
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.consultationScheduleConflicts.findMany({
+        where,
+        ...paginationWindow(query),
+        orderBy: [{ session: { created_at: 'asc' } }, { id: 'asc' }],
+        select: {
+          id: true,
+          consultant_id: true,
+          status: true,
+          created_at: true,
+          session: {
+            select: {
+              id: true,
+              starts_at: true,
+              ends_at: true,
+              time_zone: true,
+              status: true,
+              request: { select: { id: true, topic: true } },
+            },
+          },
+          placement_preference: {
+            select: { willing: true, availability: true, updated_at: true },
+          },
+        },
+      }),
+      this.prisma.consultationScheduleConflicts.count({ where }),
+    ])
+    return paginatedResponse(data, total, query)
+  }
+
+  async setScheduleConflictPreference(studentId, conflictId, data) {
+    return this.prisma.$transaction(async (transaction) => {
+      const snapshot = await transaction.consultationScheduleConflicts.findFirst({
+        where: {
+          id: conflictId,
+          status: 'needs_replacement',
+          session: {
+            request: { user_id: studentId },
+            starts_at: { gt: new Date() },
+            status: { in: activeStatuses },
+          },
+        },
+        select: { consultant_id: true },
+      })
+      if (!snapshot) return { missing: true }
+      await lockConsultants(transaction, [snapshot.consultant_id])
+      const conflict = await transaction.consultationScheduleConflicts.findFirst({
+        where: {
+          id: conflictId,
+          status: 'needs_replacement',
+          session: {
+            request: { user_id: studentId },
+            starts_at: { gt: new Date() },
+            status: { in: activeStatuses },
+          },
+        },
+        select: {
+          id: true,
+          consultant_id: true,
+          session_id: true,
+          session: { select: { consultation_request_id: true } },
+        },
+      })
+      if (!conflict) return { conflict: true }
+      const preference = await transaction.consultationScheduleConflictPreferences.upsert({
+        where: { conflict_id: conflictId },
+        create: {
+          conflict_id: conflictId,
+          willing: data.willing,
+          availability: data.willing
+            ? data.availability.map((window) => ({
+              starts_at: window.starts_at.toISOString(),
+              ends_at: window.ends_at.toISOString(),
+            }))
+            : [],
+        },
+        update: {
+          willing: data.willing,
+          availability: data.willing
+            ? data.availability.map((window) => ({
+              starts_at: window.starts_at.toISOString(),
+              ends_at: window.ends_at.toISOString(),
+            }))
+            : [],
+          updated_at: new Date(),
+        },
+        select: { conflict_id: true, willing: true, availability: true, updated_at: true },
+      })
+      await addNotification(transaction, {
+        recipient_user_id: conflict.consultant_id,
+        event_key: `schedule-conflict-preference:${conflictId}:${preference.updated_at.toISOString()}`,
+        event_type: 'schedule_conflict',
+        request_id: conflict.session.consultation_request_id,
+        session_id: conflict.session_id,
+        payload: { conflict_id: conflictId, willing: preference.willing },
+      })
+      return { preference }
+    })
   }
 
   async consultantDecision(consultantId, sessionId, decision) {
@@ -1256,7 +1567,17 @@ export default class ConsultationsRepository {
       await lockConsultants(transaction, [snapshot.assigned_consultant_id])
       const session = await transaction.consultationSessions.findUnique({
         where: { id: sessionId },
-        select: { id: true, consultation_request_id: true, assigned_consultant_id: true, starts_at: true, ends_at: true, time_zone: true, status: true, rescheduled_from: true },
+        select: {
+          id: true,
+          consultation_request_id: true,
+          assigned_consultant_id: true,
+          starts_at: true,
+          ends_at: true,
+          time_zone: true,
+          status: true,
+          rescheduled_from: true,
+          reschedule_offer_expires_at: true,
+        },
       })
       if (!session || session.status !== 'awaiting_student') return { conflict: true }
       const request = await transaction.consultationRequests.findFirst({
@@ -1264,6 +1585,25 @@ export default class ConsultationsRepository {
         select: { id: true },
       })
       if (!request) return { missing: true }
+      if (session.reschedule_offer_expires_at && session.reschedule_offer_expires_at <= new Date()) {
+        const expired = await transaction.consultationSessions.updateMany({
+          where: {
+            id: session.id,
+            status: 'awaiting_student',
+            reschedule_offer_expires_at: { lte: new Date() },
+          },
+          data: { status: 'declined' },
+        })
+        if (!expired.count) return { conflict: true }
+        await syncSessionState(transaction, session.id, 'awaiting_student', 'declined')
+        await addSessionEvent(transaction, {
+          sessionId: session.id,
+          eventType: 'student_response',
+          previousStatus: 'awaiting_student',
+          newStatus: 'declined',
+        })
+        return { expired: true }
+      }
       if (!response.accept) {
         const subjects = await transaction.consultationRequestSubjects.findMany({
           where: { request_id: session.consultation_request_id },
@@ -1579,10 +1919,94 @@ export default class ConsultationsRepository {
       if (!conflict || conflict.status !== 'needs_replacement') return { conflict: true }
       const source = await transaction.consultationSessions.findUnique({
         where: { id: conflict.session_id },
-        select: { id: true, consultation_request_id: true, status: true, starts_at: true },
+        select: {
+          id: true,
+          consultation_request_id: true,
+          status: true,
+          starts_at: true,
+          created_at: true,
+        },
       })
       const [nowRow] = await transaction.$queryRaw`SELECT now() AS now`
       if (!source || !activeStatuses.includes(source.status) || source.starts_at <= nowRow.now) return { conflict: true }
+      const descendants = await transaction.$queryRaw`
+        WITH RECURSIVE chain(id, created_at, status, reschedule_offer_expires_at) AS (
+          SELECT id, created_at, status, reschedule_offer_expires_at
+          FROM public.consultation_sessions
+          WHERE id = ${source.id}::uuid
+          UNION ALL
+          SELECT child.id, child.created_at, child.status, child.reschedule_offer_expires_at
+          FROM public.consultation_sessions AS child
+          JOIN chain AS parent ON child.rescheduled_from = parent.id
+        )
+        SELECT id, created_at, status, reschedule_offer_expires_at
+        FROM chain
+        WHERE id <> ${source.id}::uuid
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+      `
+      let offerParentId = source.id
+      const latestOffer = descendants[0]
+      if (latestOffer) {
+        if (latestOffer.status === 'awaiting_student') {
+          if (!latestOffer.reschedule_offer_expires_at
+            || latestOffer.reschedule_offer_expires_at > nowRow.now) {
+            return { conflict: true }
+          }
+          const expired = await transaction.consultationSessions.updateMany({
+            where: {
+              id: latestOffer.id,
+              status: 'awaiting_student',
+              reschedule_offer_expires_at: { lte: nowRow.now },
+            },
+            data: { status: 'declined' },
+          })
+          if (!expired.count) return { conflict: true }
+          await addSessionEvent(transaction, {
+            sessionId: latestOffer.id,
+            eventType: 'student_response',
+            previousStatus: 'awaiting_student',
+            newStatus: 'declined',
+          })
+          await syncSessionState(transaction, latestOffer.id, 'awaiting_student', 'declined')
+        } else if (latestOffer.status !== 'declined') {
+          return { conflict: true }
+        }
+        offerParentId = latestOffer.id
+      }
+      const preference = await transaction.consultationScheduleConflictPreferences.findUnique({
+        where: { conflict_id: conflictId },
+        select: { willing: true, availability: true },
+      })
+      if (!preference?.willing) return { notWilling: true }
+      const studentAvailable = preference.availability.some((window) =>
+        new Date(window.starts_at) <= data.starts_at && new Date(window.ends_at) >= data.ends_at)
+      if (!studentAvailable) return { outsideAvailability: true }
+      const earlierConflicts = await transaction.consultationScheduleConflicts.findMany({
+        where: {
+          consultant_id: consultantId,
+          status: 'needs_replacement',
+          placement_preference: { is: { willing: true } },
+          session: {
+            starts_at: { gt: nowRow.now },
+            status: { in: activeStatuses },
+          },
+        },
+        select: {
+          id: true,
+          session: { select: { created_at: true } },
+          placement_preference: { select: { availability: true } },
+        },
+        orderBy: [{ session: { created_at: 'asc' } }, { id: 'asc' }],
+      })
+      const hasHigherPriorityEligibleStudent = earlierConflicts.some((candidate) => {
+        const earlier = candidate.session.created_at < source.created_at
+          || (candidate.session.created_at.getTime() === source.created_at.getTime() && candidate.id < conflictId)
+        if (!earlier) return false
+        return candidate.placement_preference.availability.some((window) =>
+          new Date(window.starts_at) <= data.starts_at && new Date(window.ends_at) >= data.ends_at)
+      })
+      if (hasHigherPriorityEligibleStudent) return { priorityConflict: true }
       const subjects = await transaction.consultationRequestSubjects.findMany({
         where: { request_id: source.consultation_request_id },
         select: { subject_id: true },
@@ -1601,11 +2025,12 @@ export default class ConsultationsRepository {
         data: {
           consultation_request_id: source.consultation_request_id,
           assigned_consultant_id: consultantId,
-          rescheduled_from: source.id,
+          rescheduled_from: offerParentId,
           starts_at: data.starts_at,
           ends_at: endsAt,
           time_zone: data.time_zone,
           status: 'awaiting_student',
+          reschedule_offer_expires_at: new Date(nowRow.now.getTime() + 48 * 60 * 60 * 1000),
         },
         select: { id: true },
       })

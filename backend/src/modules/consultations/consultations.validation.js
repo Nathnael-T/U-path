@@ -15,7 +15,7 @@ const preferredScheduleEntrySchema = z.object({
   iso_weekday: z.number().int().min(1).max(7),
   starts_local: localTime,
   ends_local: localTime,
-  time_zone: z.string().min(1).max(100),
+  time_zone: z.string().min(1).max(100).refine(validTimeZone, 'Choose a valid IANA time zone.'),
 }).strict()
 
 export const scheduleSchema = z.array(preferredScheduleEntrySchema).max(21)
@@ -120,13 +120,51 @@ export const availabilityQuerySchema = z.object({
 })
 
 export const scheduleChangeSchema = z.object({
+  week_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`)
+    return !Number.isNaN(date.getTime())
+      && date.toISOString().slice(0, 10) === value
+      && date.getUTCDay() === 1
+  }, 'Choose a Monday as the start of the schedule week.'),
   schedule: scheduleSchema,
 }).strict()
 
+const availabilityWindowSchema = z.object({
+  starts_at: timestamp,
+  ends_at: timestamp,
+}).strict().refine((value) => value.ends_at > value.starts_at, {
+  path: ['ends_at'],
+  message: 'Availability must end after it starts.',
+})
+
+export const scheduleConflictPreferenceSchema = z.object({
+  willing: z.boolean(),
+  availability: z.array(availabilityWindowSchema).max(32),
+}).strict().superRefine((value, context) => {
+  if (value.willing && value.availability.length === 0) {
+    context.addIssue({
+      code: 'custom',
+      path: ['availability'],
+      message: 'Provide at least one availability window when willing to reschedule.',
+    })
+  }
+  const windows = [...value.availability].sort((a, b) => a.starts_at - b.starts_at)
+  for (let index = 1; index < windows.length; index += 1) {
+    if (windows[index].starts_at < windows[index - 1].ends_at) {
+      context.addIssue({
+        code: 'custom',
+        path: ['availability'],
+        message: 'Availability windows cannot overlap.',
+      })
+      break
+    }
+  }
+})
+
 export const bookingSettingsSchema = z.object({
   booking_window_days: z.number().int().min(1).max(90),
-  minimum_notice_minutes: z.number().int().min(0).max(10_080),
-  break_minutes: z.number().int().min(0).max(120),
+  minimum_notice_minutes: z.number().int().min(720).max(10_080),
+  break_minutes: z.number().int().min(15).max(120),
 }).strict()
 
 export const scheduleDecisionSchema = z.object({

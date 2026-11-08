@@ -22,6 +22,7 @@ import {
   replacementSlotSchema,
   scheduleChangeListSchema,
   scheduleChangeSchema,
+  scheduleConflictPreferenceSchema,
   scheduleDecisionSchema,
   sessionListSchema,
   studentRescheduleSchema,
@@ -39,6 +40,22 @@ export default function createConsultationsRouter(service, authService, config) 
 
   router.get('/subjects', requireAuthentication, controller.listSubjects)
   router.get('/booking-settings', requireAuthentication, requireAdmin, controller.getBookingSettings)
+
+  router.get(
+    '/schedule-conflicts/mine',
+    requireAuthentication,
+    requireStudent,
+    validate(conflictListSchema, 'query'),
+    controller.listMyScheduleConflicts,
+  )
+  router.put(
+    '/schedule-conflicts/:id/preferences',
+    requireAuthentication,
+    requireStudent,
+    validate(uuidParamsSchema, 'params'),
+    validate(scheduleConflictPreferenceSchema),
+    controller.setScheduleConflictPreference,
+  )
 
   router.get('/consultant/schedule', requireAuthentication, requireConsultantRole, controller.getMySchedule)
   router.post(

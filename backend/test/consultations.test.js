@@ -10,7 +10,10 @@ import {
 } from '../test-support/phase4.helpers.js'
 import {
   bookingSchema,
+  bookingSettingsSchema,
   consultantDecisionSchema,
+  scheduleChangeSchema,
+  scheduleConflictPreferenceSchema,
   studentRescheduleSchema,
 } from '../src/modules/consultations/consultations.validation.js'
 
@@ -44,6 +47,55 @@ test('initial booking validates the source duration allowlist and 15-minute star
   assert.equal(bookingSchema.safeParse(validBooking({ duration_minutes: 75 })).success, false)
   assert.equal(
     bookingSchema.safeParse(validBooking({ starts_at: '2027-01-01T10:05:00.000Z' })).success,
+    false,
+  )
+})
+
+test('booking settings cannot be reduced below the confirmed notice and break minimums', () => {
+  const valid = {
+    booking_window_days: 30,
+    minimum_notice_minutes: 720,
+    break_minutes: 15,
+  }
+  assert.equal(bookingSettingsSchema.safeParse(valid).success, true)
+  assert.equal(bookingSettingsSchema.safeParse({ ...valid, minimum_notice_minutes: 719 }).success, false)
+  assert.equal(bookingSettingsSchema.safeParse({ ...valid, break_minutes: 14 }).success, false)
+  assert.equal(bookingSettingsSchema.safeParse({ ...valid, minimum_notice_minutes: 1440, break_minutes: 30 }).success, true)
+})
+
+test('schedule changes require a Monday start for one calendar week', () => {
+  const schedule = [{
+    iso_weekday: 1,
+    starts_local: '09:00',
+    ends_local: '12:00',
+    time_zone: 'Africa/Addis_Ababa',
+  }]
+  assert.equal(scheduleChangeSchema.safeParse({ week_start: '2026-11-09', schedule }).success, true)
+  assert.equal(scheduleChangeSchema.safeParse({ week_start: '2026-11-08', schedule }).success, false)
+  assert.equal(scheduleChangeSchema.safeParse({ week_start: '2026-02-30', schedule }).success, false)
+})
+
+test('schedule-conflict placement requires explicit willingness and non-overlapping availability', () => {
+  const willing = {
+    willing: true,
+    availability: [{
+      starts_at: '2027-01-01T10:00:00.000Z',
+      ends_at: '2027-01-01T12:00:00.000Z',
+    }],
+  }
+  assert.equal(scheduleConflictPreferenceSchema.safeParse(willing).success, true)
+  assert.equal(
+    scheduleConflictPreferenceSchema.safeParse({ willing: true, availability: [] }).success,
+    false,
+  )
+  assert.equal(
+    scheduleConflictPreferenceSchema.safeParse({
+      willing: true,
+      availability: [
+        { starts_at: '2027-01-01T10:00:00.000Z', ends_at: '2027-01-01T11:00:00.000Z' },
+        { starts_at: '2027-01-01T10:30:00.000Z', ends_at: '2027-01-01T11:30:00.000Z' },
+      ],
+    }).success,
     false,
   )
 })
@@ -230,6 +282,180 @@ test('accepting a schedule-conflict replacement retires its active ancestor atom
   assert.ok(calls.indexOf('lock') < calls.indexOf(`session:${sourceSession.id}:rescheduled`))
 })
 
+test('schedule-conflict offer cannot be created without explicit student opt-in', async () => {
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000)
+  let created = false
+  const conflict = {
+    id: '00000000-0000-4000-8000-000000000007',
+    session_id: sessionId,
+    consultant_id: consultantId,
+    status: 'needs_replacement',
+  }
+  const transaction = {
+    async $queryRaw(strings) {
+      const sql = strings.join('')
+      if (sql.includes('SELECT now() AS now')) return [{ now: new Date() }]
+      if (sql.includes('WITH RECURSIVE chain')) return []
+      return []
+    },
+    consultationScheduleConflicts: {
+      async findUnique() { return conflict },
+    },
+    consultationSessions: {
+      async findUnique() {
+        return {
+          id: sessionId,
+          consultation_request_id: requestId,
+          status: 'scheduled',
+          starts_at: future,
+          created_at: new Date(),
+        }
+      },
+      async create() {
+        created = true
+        return { id: '00000000-0000-4000-8000-000000000008' }
+      },
+    },
+    consultationScheduleConflictPreferences: {
+      async findUnique() { return { willing: false, availability: [] } },
+    },
+  }
+  const repository = new ConsultationsRepository({
+    async $transaction(callback) { return callback(transaction) },
+  })
+
+  const result = await repository.resolveScheduleConflict(consultantId, conflict.id, {
+    starts_at: new Date(Date.now() + 48 * 60 * 60 * 1000),
+    ends_at: new Date(Date.now() + 49 * 60 * 60 * 1000),
+    time_zone: 'UTC',
+  })
+
+  assert.deepEqual(result, { notWilling: true })
+  assert.equal(created, false)
+})
+
+test('schedule-conflict offer respects FIFO among students available for the same slot', async () => {
+  const startsAt = new Date(Date.now() + 48 * 60 * 60 * 1000)
+  const endsAt = new Date(startsAt.getTime() + 60 * 60 * 1000)
+  const sourceCreatedAt = new Date(Date.now() - 60 * 60 * 1000)
+  let created = false
+  const conflict = {
+    id: '00000000-0000-4000-8000-000000000007',
+    session_id: sessionId,
+    consultant_id: consultantId,
+    status: 'needs_replacement',
+  }
+  const preference = {
+    willing: true,
+    availability: [{
+      starts_at: new Date(startsAt.getTime() - 15 * 60 * 1000).toISOString(),
+      ends_at: new Date(endsAt.getTime() + 15 * 60 * 1000).toISOString(),
+    }],
+  }
+  const transaction = {
+    async $queryRaw(strings) {
+      const sql = strings.join('')
+      if (sql.includes('SELECT now() AS now')) return [{ now: new Date() }]
+      if (sql.includes('WITH RECURSIVE chain')) return []
+      return []
+    },
+    consultationScheduleConflicts: {
+      async findUnique() { return conflict },
+      async findMany() {
+        return [{
+          id: '00000000-0000-4000-8000-000000000006',
+          session: { created_at: new Date(sourceCreatedAt.getTime() - 1000) },
+          placement_preference: preference,
+        }]
+      },
+    },
+    consultationSessions: {
+      async findUnique() {
+        return {
+          id: sessionId,
+          consultation_request_id: requestId,
+          status: 'scheduled',
+          starts_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          created_at: sourceCreatedAt,
+        }
+      },
+      async create() {
+        created = true
+        return { id: '00000000-0000-4000-8000-000000000008' }
+      },
+    },
+    consultationScheduleConflictPreferences: {
+      async findUnique() { return preference },
+    },
+  }
+  const repository = new ConsultationsRepository({
+    async $transaction(callback) { return callback(transaction) },
+  })
+
+  const result = await repository.resolveScheduleConflict(consultantId, conflict.id, {
+    starts_at: startsAt,
+    ends_at: endsAt,
+    time_zone: 'UTC',
+  })
+
+  assert.deepEqual(result, { priorityConflict: true })
+  assert.equal(created, false)
+})
+
+test('expired replacement offers decline without changing the original booking', async () => {
+  const calls = []
+  let updatedWhere
+  const offerId = '00000000-0000-4000-8000-000000000009'
+  const offer = {
+    id: offerId,
+    consultation_request_id: requestId,
+    assigned_consultant_id: consultantId,
+    starts_at: new Date(Date.now() + 48 * 60 * 60 * 1000),
+    ends_at: new Date(Date.now() + 49 * 60 * 60 * 1000),
+    time_zone: 'UTC',
+    status: 'awaiting_student',
+    reschedule_offer_expires_at: new Date(Date.now() - 1000),
+  }
+  const transaction = {
+    async $queryRaw(strings) {
+      const sql = strings.join('')
+      if (sql.includes('SELECT consultation_request_id')) {
+        return [{ consultation_request_id: requestId }]
+      }
+      return []
+    },
+    async $executeRaw() { calls.push('refresh-workflow') },
+    consultationSessions: {
+      async findUnique({ select }) {
+        if (Object.keys(select).length === 1) return { assigned_consultant_id: consultantId }
+        return offer
+      },
+      async updateMany({ where, data }) {
+        updatedWhere = where
+        calls.push(`offer:${data.status}`)
+        return { count: 1 }
+      },
+    },
+    consultationRequests: {
+      async findFirst() { return { id: requestId } },
+    },
+    consultationSessionEvents: {
+      async create({ data }) { calls.push(`event:${data.new_status}`) },
+    },
+  }
+  const repository = new ConsultationsRepository({
+    async $transaction(callback) { return callback(transaction) },
+  })
+
+  const result = await repository.respondToReschedule(studentId, offerId, { accept: true })
+
+  assert.deepEqual(result, { expired: true })
+  assert.ok(calls.includes('offer:declined'))
+  assert.ok(calls.includes('refresh-workflow'))
+  assert.equal(updatedWhere.id, offerId)
+  assert.equal(updatedWhere.status, 'awaiting_student')
+})
+
 test('consultation service enforces student identity for booking', async () => {
   const service = new ConsultationsService({
     async createBooking() {
@@ -263,6 +489,12 @@ test('consultation routes expose the subject catalog and protect private and stu
     },
     async listAvailability() {
       return []
+    },
+    async listStudentScheduleConflicts() {
+      return []
+    },
+    async setScheduleConflictPreference(_user, id, preference) {
+      return { conflict_id: id, ...preference }
     },
   }
   const app = createApp({
@@ -300,6 +532,41 @@ test('consultation routes expose the subject catalog and protect private and stu
       { headers: authenticatedHeaders('student') },
     )
     assert.equal(studentAvailability.status, 200)
+
+    const consultantConflictList = await fetch(`${baseUrl}/api/consultations/schedule-conflicts/mine`, {
+      headers: authenticatedHeaders('consultant'),
+    })
+    assert.equal(consultantConflictList.status, 403)
+    const studentConflictList = await fetch(`${baseUrl}/api/consultations/schedule-conflicts/mine`, {
+      headers: authenticatedHeaders('student'),
+    })
+    assert.equal(studentConflictList.status, 200)
+
+    const preferenceBody = {
+      willing: true,
+      availability: [{
+        starts_at: '2027-01-01T10:00:00.000Z',
+        ends_at: '2027-01-01T12:00:00.000Z',
+      }],
+    }
+    const consultantPreference = await fetch(
+      `${baseUrl}/api/consultations/schedule-conflicts/${sessionId}/preferences`,
+      {
+        method: 'PUT',
+        headers: authenticatedHeaders('consultant', true),
+        body: JSON.stringify(preferenceBody),
+      },
+    )
+    assert.equal(consultantPreference.status, 403)
+    const studentPreference = await fetch(
+      `${baseUrl}/api/consultations/schedule-conflicts/${sessionId}/preferences`,
+      {
+        method: 'PUT',
+        headers: authenticatedHeaders('student', true),
+        body: JSON.stringify(preferenceBody),
+      },
+    )
+    assert.equal(studentPreference.status, 200)
   })
 })
 

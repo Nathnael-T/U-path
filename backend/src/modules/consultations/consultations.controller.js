@@ -25,6 +25,7 @@ export function createConsultationsController(service) {
     submitScheduleChange: async (request, response) => {
       const scheduleRequest = await service.submitScheduleChange(
         request.auth.user,
+        request.validatedBody.week_start,
         request.validatedBody.schedule,
       )
       response.status(201).json({ schedule_request: scheduleRequest })
@@ -251,6 +252,23 @@ export function createConsultationsController(service) {
         return
       }
       response.status(201).json({ session })
+    },
+
+    listMyScheduleConflicts: async (request, response) => {
+      response.json({ conflicts: await service.listStudentScheduleConflicts(request.auth.user, request.validatedQuery) })
+    },
+
+    setScheduleConflictPreference: async (request, response) => {
+      const preference = await service.setScheduleConflictPreference(
+        request.auth.user,
+        request.validatedParams.id,
+        request.validatedBody,
+      )
+      if (!preference) {
+        response.status(404).json({ error: 'Schedule conflict not found.' })
+        return
+      }
+      response.json({ preference })
     },
 
     assignSubjects: async (request, response) => {
