@@ -113,7 +113,9 @@ export const availabilityQuerySchema = z.object({
   ),
   from: timestamp,
   through: timestamp,
-  duration_minutes: z.coerce.number().int().min(15).max(180).multipleOf(15).default(60),
+  duration_minutes: z.coerce.number().int().refine((value) => bookingDurations.includes(value), {
+    message: 'Choose a supported consultation duration.',
+  }).default(60),
 }).strict().refine((query) => query.through > query.from, {
   path: ['through'],
   message: 'The end of the range must be after its start.',

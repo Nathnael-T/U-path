@@ -12,13 +12,48 @@ npm install
 
 ## Configuration
 
-Copy `.env.example` to `.env` and configure all required values. `DATABASE_URL`, `FRONTEND_ORIGIN`, and a `SESSION_SECRET` of at least 32 characters are required at startup. Generate the secret with a cryptographically secure random generator; do not commit it. The session cookie is HTTP-only, scoped to `/api`, and secure in production. Unsafe requests require the configured Origin and `X-CSRF-Protection: 1`.
+Configure the required `DATABASE_URL` (PostgreSQL connection URL), `FRONTEND_ORIGIN` (origin without a path), and `SESSION_SECRET` (at least 32 characters) through your deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator; do not commit it. Keep credentials private and never expose them in logs, chat, source control, or client configuration. The session cookie is HTTP-only, scoped to `/api`, and secure in production. Unsafe requests require the configured Origin and `X-CSRF-Protection: 1`.
 
 ## Database initialization
 
 The checked-in Prisma migration history is the starting schema: first `prisma/migrations/20261108124751_init`, then `prisma/migrations/20261108142300_consultation_database_features`, then `prisma/migrations/20261108180000_weekly_schedule_placement`. The supplemental consultation DDL is already integrated in the second migration. Do not manually apply `sql/consultations-target-schema.sql` in addition to this migration history.
 
-Before any database command, verify that `DATABASE_URL` points to the intended database and that you have reviewed the migration effects. Run migrations using the repository's approved deployment procedure. The seed is separate and explicit: Prisma's `migrations.seed` configuration runs `node prisma/seed.js` when an operator explicitly invokes `npx prisma db seed`. The initial administrator is also separate and must be created interactively with `npm run admin:create`; it is not created by migrations or seeding. Never run these commands against an unintended database or an existing Supabase database before an approved cutover.
+### Fresh, empty PostgreSQL target
+
+The following sequence is only for a new, empty PostgreSQL database. It is not a Supabase cutover procedure. Do not point these target migrations at the existing Supabase database. Supabase identity, user data, educational content, and other source records require a separately approved data-preserving cutover plan.
+
+1. **Configure the backend environment.** In `backend/`, provide `DATABASE_URL` (PostgreSQL connection URL), `FRONTEND_ORIGIN` (origin without a path), and a `SESSION_SECRET` of at least 32 characters through the deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator. Keep credentials private; do not paste them into logs, chat, source control, or client configuration.
+2. **Verify the target.** Through the PostgreSQL provider console or approved DBA tooling, confirm that the connection target is the intended new, empty database and that its PostgreSQL server version is 13 or later (`gen_random_uuid()` is used by the migrations). Confirm that the role used for migrations can apply the required DDL, and provision a runtime backend role with only the privileges it needs. Do not print or share connection credentials.
+3. **Apply the checked-in migrations.** From `backend/`, run the Prisma 7 deployment command:
+
+   ```sh
+   npx prisma migrate deploy
+   ```
+
+   Prisma reads `prisma.config.ts` for `prisma/schema.prisma`, `prisma/migrations`, and the `DATABASE_URL`. This applies the three checked-in migrations in timestamp order. Do not run `prisma db push` and do not manually apply `sql/consultations-target-schema.sql`; its supplemental DDL is already included in migration 2. Migration execution does not run the seed.
+4. **Seed reference data explicitly.** From `backend/`, run:
+
+   ```sh
+   npx prisma db seed
+   ```
+
+   `prisma.config.ts` maps this command to `node prisma/seed.js`. The seed inserts the eight consultation subjects and singleton booking settings, preserving existing rows on reruns; it does not create an administrator or import educational content.
+5. **Verify the seed (required operator check).** In pgAdmin or approved read-only PostgreSQL tooling, verify all eight expected subject IDs (`college-planning`, `college-research`, `common-app`, `essays`, `financial-aid`, `sat-reading-writing`, `sat-math`, `opportunities`) and the singleton settings row. For example, run these read-only checks in the intended target:
+
+   ```sql
+   SELECT id, active, sort_order
+   FROM public.consultation_subjects
+   ORDER BY sort_order, id;
+
+   SELECT singleton, booking_window_days, minimum_notice, break_minutes
+   FROM public.consultation_booking_settings;
+   ```
+
+   Confirm the singleton values are `true`, 30 days, 12 hours, and 15 minutes. Do not use this verification as a reason to run SQL that changes data.
+6. **Create the initial administrator.** From `backend/`, run `npm run admin:create` in an interactive terminal after verifying that the configured target is the initialized database. The CLI prompts for the administrator details and hides password input.
+7. **Start and check the API.** Start the backend with `npm start` (or `npm run dev` for local development), then request `GET http://localhost:3001/api/health` using the configured port. The expected health response is shown below. This verifies application startup and HTTP health handling; it does not replace a PostgreSQL migration/integration test.
+
+The ordered migrations, seed, read-only seed verification, administrator bootstrap, and API health check are required for this fresh-target initialization workflow. Checking migration state and reviewing provider logs in the provider's approved console are recommended additional verification. None of these operations is claimed to have been run as part of this documentation update.
 
 Registration creates a student role only. Login issues an opaque random cookie token; PostgreSQL stores only its HMAC-SHA256 digest. Sessions have a fixed maximum lifetime and an inactivity timeout. Activity timestamps are updated no more often than the configured touch interval, without extending the absolute expiry.
 
@@ -105,6 +140,7 @@ The consultation endpoints are mounted under `/api/consultations`. Private reads
 | `GET /api/consultations/subjects` | Authenticated; active subject catalog in configured order. |
 | `GET /api/consultations/booking-settings` | Admin-only read of the singleton booking window, minimum notice, and break settings. |
 | `GET /api/consultations/availability` | Student; requires `subject_ids`, `from`, and `through`; optional `duration_minutes` defaults to 60. The range is limited to 31 days and returned slots reflect active consultant status, subject eligibility, working hours, booking limits, and session/break conflicts. |
+| `GET /api/consultations/availability/dates` | Student; same query parameters, supported durations, and 31-day maximum as slot availability. Returns distinct available local dates as `{ "dates": ["YYYY-MM-DD"] }`; see the timezone limitation below. |
 | `POST /api/consultations/bookings` | Student; creates a request and `awaiting_consultant` session atomically. Initial booking durations are 15, 30, 45, 60, 90, or 120 minutes, with starts on a 15-minute boundary. |
 | `GET /api/consultations/requests`, `GET /api/consultations/requests/:id` | Authenticated owner/assigned active consultant/admin; paginated list and authorized request detail. |
 | `PATCH /api/consultations/requests/:id/subjects` | Admin; replaces a request's subject classification. |
@@ -126,7 +162,25 @@ The consultation endpoints are mounted under `/api/consultations`. Private reads
 
 Schedule periods use ISO calendar weeks, Monday inclusive through the following Monday exclusive. A dated period overrides the recurring working-hours template only for that week; weeks without a period retain the legacy template behavior. This fallback preserves existing scheduling until consultants submit dated schedules. The 30-day booking horizon remains independent of the seven-day schedule period, and students continue to request availability by date range rather than choosing a week.
 
-Student placement uses FIFO by the original affected session's `created_at`, with conflict ID as the deterministic tie-breaker. A replacement offer must fit the student's recorded availability; an earlier willing student whose availability also covers that slot has priority. Offers expire after 48 hours. The existing session remains active until its student accepts the offered session. The schedule-conflict preferences, period model, offer expiry, and 12-hour/15-minute hard minimums require the new `20261108180000_weekly_schedule_placement` migration; no migration has been run against a database.
+The date-summary endpoint accepts `subject_ids` as a comma-separated list of unique, non-empty IDs, offset-bearing ISO timestamps in `from` and `through` (with `through` later than `from`), and optional `duration_minutes` of 15, 30, 45, 60, 90, or 120 (default 60). The requested range may not exceed 31 days. Subject IDs are not validated against the catalog in query validation; unknown IDs can return an empty result. The response is `{ "dates": [...] }` with sorted, distinct `YYYY-MM-DD` strings and no consultant identities. Use `GET /api/consultations/availability` for the chosen date's actual slots and consultant details.
+
+**Timezone limitation:** the date-summary implementation groups each slot using that consultant's own timezone and unions the resulting date strings. There is no configured shared application/calendar timezone, so consultants in different timezones can place the same instant on different local dates. The endpoint does not establish a finalized shared-calendar date or timezone contract; choose and approve one before frontend calendar integration.
+
+### Scheduling policy status — approval pending
+
+The following behaviors exist in the implementation, but implementation is not product approval. Treat each as pending product decision until explicitly approved:
+
+- **FIFO replacement-placement priority:** currently ordered by the original affected session's `created_at`, with conflict ID as tie-breaker; earlier willing students are prioritized only when their stated availability covers the offered slot.
+- **48-hour replacement-offer expiry:** currently set when an offer is created and enforced when a student responds or another offer is attempted; no background expiry worker is documented.
+- **Shared calendar timezone:** unresolved; date-summary currently unions consultant-local dates as described above.
+- **Concurrent pending schedule changes:** the database permits one pending legacy request per consultant and one pending request per consultant/week, so different weeks may have pending requests simultaneously.
+- **Schedule publication with unresolved conflicts:** approval currently publishes the schedule and creates conflicts for affected future sessions; it does not require those conflicts to be resolved first.
+
+Do not treat these implemented rules as approved policy. The schedule-period, placement-preference, offer-expiry, and minimum-notice/break-floor DDL is in `20261108180000_weekly_schedule_placement`; no migration is claimed to have been run against a database.
+
+### Test and integration status
+
+The latest full backend test run (`npm test`, Phase 9.23) passed **111 tests, 0 failed**. The suite is application-level and uses mocks for repository/database behavior where applicable. It does not verify PostgreSQL migration execution, trigger/constraint behavior, advisory-lock semantics, or real concurrent transactions against a PostgreSQL server. Frontend integration with these backend routes and any Supabase user/content data cutover remain separate future work.
 
 ### Administrator consultation oversight and interaction history
 

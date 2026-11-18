@@ -419,11 +419,13 @@ export const ModelName = {
   ConsultantProfiles: 'ConsultantProfiles',
   ConsultantSubjects: 'ConsultantSubjects',
   ConsultantWorkingHours: 'ConsultantWorkingHours',
+  ConsultantSchedulePeriods: 'ConsultantSchedulePeriods',
   ConsultantScheduleChangeRequests: 'ConsultantScheduleChangeRequests',
   ConsultantScheduleHistory: 'ConsultantScheduleHistory',
   ConsultationBookingSettings: 'ConsultationBookingSettings',
   ConsultationRequestSubjects: 'ConsultationRequestSubjects',
   ConsultationScheduleConflicts: 'ConsultationScheduleConflicts',
+  ConsultationScheduleConflictPreferences: 'ConsultationScheduleConflictPreferences',
   InAppNotifications: 'InAppNotifications',
   ConsultationCancellationRequests: 'ConsultationCancellationRequests',
   ConsultantApplicationSubjects: 'ConsultantApplicationSubjects'
@@ -442,7 +444,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "profiles" | "userRoles" | "appUsers" | "authSessions" | "practiceQuestionKeys" | "practiceAttempts" | "opportunities" | "opportunityApplications" | "consultationRequests" | "opportunityBookmarks" | "essayExamples" | "practiceQuestionContent" | "consultantApplications" | "consultantApplicationRateLimits" | "consultantInvitations" | "consultationSessions" | "consultationSessionEvents" | "consultationMessages" | "consultationSubjects" | "consultantProfiles" | "consultantSubjects" | "consultantWorkingHours" | "consultantScheduleChangeRequests" | "consultantScheduleHistory" | "consultationBookingSettings" | "consultationRequestSubjects" | "consultationScheduleConflicts" | "inAppNotifications" | "consultationCancellationRequests" | "consultantApplicationSubjects"
+    modelProps: "profiles" | "userRoles" | "appUsers" | "authSessions" | "practiceQuestionKeys" | "practiceAttempts" | "opportunities" | "opportunityApplications" | "consultationRequests" | "opportunityBookmarks" | "essayExamples" | "practiceQuestionContent" | "consultantApplications" | "consultantApplicationRateLimits" | "consultantInvitations" | "consultationSessions" | "consultationSessionEvents" | "consultationMessages" | "consultationSubjects" | "consultantProfiles" | "consultantSubjects" | "consultantWorkingHours" | "consultantSchedulePeriods" | "consultantScheduleChangeRequests" | "consultantScheduleHistory" | "consultationBookingSettings" | "consultationRequestSubjects" | "consultationScheduleConflicts" | "consultationScheduleConflictPreferences" | "inAppNotifications" | "consultationCancellationRequests" | "consultantApplicationSubjects"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2074,6 +2076,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    ConsultantSchedulePeriods: {
+      payload: Prisma.$ConsultantSchedulePeriodsPayload<ExtArgs>
+      fields: Prisma.ConsultantSchedulePeriodsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ConsultantSchedulePeriodsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultantSchedulePeriodsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ConsultantSchedulePeriodsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultantSchedulePeriodsPayload>
+        }
+        findFirst: {
+          args: Prisma.ConsultantSchedulePeriodsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultantSchedulePeriodsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ConsultantSchedulePeriodsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultantSchedulePeriodsPayload>
+        }
+        findMany: {
+          args: Prisma.ConsultantSchedulePeriodsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultantSchedulePeriodsPayload>[]
+        }
+        create: {
+          args: Prisma.ConsultantSchedulePeriodsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultantSchedulePeriodsPayload>
+        }
+        createMany: {
+          args: Prisma.ConsultantSchedulePeriodsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ConsultantSchedulePeriodsCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultantSchedulePeriodsPayload>[]
+        }
+        delete: {
+          args: Prisma.ConsultantSchedulePeriodsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultantSchedulePeriodsPayload>
+        }
+        update: {
+          args: Prisma.ConsultantSchedulePeriodsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultantSchedulePeriodsPayload>
+        }
+        deleteMany: {
+          args: Prisma.ConsultantSchedulePeriodsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ConsultantSchedulePeriodsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ConsultantSchedulePeriodsUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultantSchedulePeriodsPayload>[]
+        }
+        upsert: {
+          args: Prisma.ConsultantSchedulePeriodsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultantSchedulePeriodsPayload>
+        }
+        aggregate: {
+          args: Prisma.ConsultantSchedulePeriodsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateConsultantSchedulePeriods>
+        }
+        groupBy: {
+          args: Prisma.ConsultantSchedulePeriodsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ConsultantSchedulePeriodsGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ConsultantSchedulePeriodsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ConsultantSchedulePeriodsCountAggregateOutputType> | number
+        }
+      }
+    }
     ConsultantScheduleChangeRequests: {
       payload: Prisma.$ConsultantScheduleChangeRequestsPayload<ExtArgs>
       fields: Prisma.ConsultantScheduleChangeRequestsFieldRefs
@@ -2441,6 +2517,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.ConsultationScheduleConflictsCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.ConsultationScheduleConflictsCountAggregateOutputType> | number
+        }
+      }
+    }
+    ConsultationScheduleConflictPreferences: {
+      payload: Prisma.$ConsultationScheduleConflictPreferencesPayload<ExtArgs>
+      fields: Prisma.ConsultationScheduleConflictPreferencesFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ConsultationScheduleConflictPreferencesFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultationScheduleConflictPreferencesPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ConsultationScheduleConflictPreferencesFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultationScheduleConflictPreferencesPayload>
+        }
+        findFirst: {
+          args: Prisma.ConsultationScheduleConflictPreferencesFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultationScheduleConflictPreferencesPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ConsultationScheduleConflictPreferencesFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultationScheduleConflictPreferencesPayload>
+        }
+        findMany: {
+          args: Prisma.ConsultationScheduleConflictPreferencesFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultationScheduleConflictPreferencesPayload>[]
+        }
+        create: {
+          args: Prisma.ConsultationScheduleConflictPreferencesCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultationScheduleConflictPreferencesPayload>
+        }
+        createMany: {
+          args: Prisma.ConsultationScheduleConflictPreferencesCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ConsultationScheduleConflictPreferencesCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultationScheduleConflictPreferencesPayload>[]
+        }
+        delete: {
+          args: Prisma.ConsultationScheduleConflictPreferencesDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultationScheduleConflictPreferencesPayload>
+        }
+        update: {
+          args: Prisma.ConsultationScheduleConflictPreferencesUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultationScheduleConflictPreferencesPayload>
+        }
+        deleteMany: {
+          args: Prisma.ConsultationScheduleConflictPreferencesDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ConsultationScheduleConflictPreferencesUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ConsultationScheduleConflictPreferencesUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultationScheduleConflictPreferencesPayload>[]
+        }
+        upsert: {
+          args: Prisma.ConsultationScheduleConflictPreferencesUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConsultationScheduleConflictPreferencesPayload>
+        }
+        aggregate: {
+          args: Prisma.ConsultationScheduleConflictPreferencesAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateConsultationScheduleConflictPreferences>
+        }
+        groupBy: {
+          args: Prisma.ConsultationScheduleConflictPreferencesGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ConsultationScheduleConflictPreferencesGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ConsultationScheduleConflictPreferencesCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ConsultationScheduleConflictPreferencesCountAggregateOutputType> | number
         }
       }
     }
@@ -2938,7 +3088,8 @@ export const ConsultationSessionsScalarFieldEnum = {
   created_at: 'created_at',
   updated_at: 'updated_at',
   assigned_at: 'assigned_at',
-  consultant_responded_at: 'consultant_responded_at'
+  consultant_responded_at: 'consultant_responded_at',
+  reschedule_offer_expires_at: 'reschedule_offer_expires_at'
 } as const
 
 export type ConsultationSessionsScalarFieldEnum = (typeof ConsultationSessionsScalarFieldEnum)[keyof typeof ConsultationSessionsScalarFieldEnum]
@@ -3018,9 +3169,24 @@ export const ConsultantWorkingHoursScalarFieldEnum = {
 export type ConsultantWorkingHoursScalarFieldEnum = (typeof ConsultantWorkingHoursScalarFieldEnum)[keyof typeof ConsultantWorkingHoursScalarFieldEnum]
 
 
+export const ConsultantSchedulePeriodsScalarFieldEnum = {
+  id: 'id',
+  consultant_id: 'consultant_id',
+  week_start: 'week_start',
+  time_zone: 'time_zone',
+  schedule: 'schedule',
+  revision: 'revision',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type ConsultantSchedulePeriodsScalarFieldEnum = (typeof ConsultantSchedulePeriodsScalarFieldEnum)[keyof typeof ConsultantSchedulePeriodsScalarFieldEnum]
+
+
 export const ConsultantScheduleChangeRequestsScalarFieldEnum = {
   id: 'id',
   consultant_id: 'consultant_id',
+  schedule_period_id: 'schedule_period_id',
   proposed_schedule: 'proposed_schedule',
   base_schedule_revision: 'base_schedule_revision',
   status: 'status',
@@ -3077,6 +3243,16 @@ export const ConsultationScheduleConflictsScalarFieldEnum = {
 } as const
 
 export type ConsultationScheduleConflictsScalarFieldEnum = (typeof ConsultationScheduleConflictsScalarFieldEnum)[keyof typeof ConsultationScheduleConflictsScalarFieldEnum]
+
+
+export const ConsultationScheduleConflictPreferencesScalarFieldEnum = {
+  conflict_id: 'conflict_id',
+  willing: 'willing',
+  availability: 'availability',
+  updated_at: 'updated_at'
+} as const
+
+export type ConsultationScheduleConflictPreferencesScalarFieldEnum = (typeof ConsultationScheduleConflictPreferencesScalarFieldEnum)[keyof typeof ConsultationScheduleConflictPreferencesScalarFieldEnum]
 
 
 export const InAppNotificationsScalarFieldEnum = {
@@ -3629,11 +3805,13 @@ export type GlobalOmitConfig = {
   consultantProfiles?: Prisma.ConsultantProfilesOmit
   consultantSubjects?: Prisma.ConsultantSubjectsOmit
   consultantWorkingHours?: Prisma.ConsultantWorkingHoursOmit
+  consultantSchedulePeriods?: Prisma.ConsultantSchedulePeriodsOmit
   consultantScheduleChangeRequests?: Prisma.ConsultantScheduleChangeRequestsOmit
   consultantScheduleHistory?: Prisma.ConsultantScheduleHistoryOmit
   consultationBookingSettings?: Prisma.ConsultationBookingSettingsOmit
   consultationRequestSubjects?: Prisma.ConsultationRequestSubjectsOmit
   consultationScheduleConflicts?: Prisma.ConsultationScheduleConflictsOmit
+  consultationScheduleConflictPreferences?: Prisma.ConsultationScheduleConflictPreferencesOmit
   inAppNotifications?: Prisma.InAppNotificationsOmit
   consultationCancellationRequests?: Prisma.ConsultationCancellationRequestsOmit
   consultantApplicationSubjects?: Prisma.ConsultantApplicationSubjectsOmit

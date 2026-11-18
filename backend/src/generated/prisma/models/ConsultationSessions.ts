@@ -39,6 +39,7 @@ export type ConsultationSessionsMinAggregateOutputType = {
   updated_at: Date | null
   assigned_at: Date | null
   consultant_responded_at: Date | null
+  reschedule_offer_expires_at: Date | null
 }
 
 export type ConsultationSessionsMaxAggregateOutputType = {
@@ -56,6 +57,7 @@ export type ConsultationSessionsMaxAggregateOutputType = {
   updated_at: Date | null
   assigned_at: Date | null
   consultant_responded_at: Date | null
+  reschedule_offer_expires_at: Date | null
 }
 
 export type ConsultationSessionsCountAggregateOutputType = {
@@ -73,6 +75,7 @@ export type ConsultationSessionsCountAggregateOutputType = {
   updated_at: number
   assigned_at: number
   consultant_responded_at: number
+  reschedule_offer_expires_at: number
   _all: number
 }
 
@@ -92,6 +95,7 @@ export type ConsultationSessionsMinAggregateInputType = {
   updated_at?: true
   assigned_at?: true
   consultant_responded_at?: true
+  reschedule_offer_expires_at?: true
 }
 
 export type ConsultationSessionsMaxAggregateInputType = {
@@ -109,6 +113,7 @@ export type ConsultationSessionsMaxAggregateInputType = {
   updated_at?: true
   assigned_at?: true
   consultant_responded_at?: true
+  reschedule_offer_expires_at?: true
 }
 
 export type ConsultationSessionsCountAggregateInputType = {
@@ -126,6 +131,7 @@ export type ConsultationSessionsCountAggregateInputType = {
   updated_at?: true
   assigned_at?: true
   consultant_responded_at?: true
+  reschedule_offer_expires_at?: true
   _all?: true
 }
 
@@ -216,6 +222,7 @@ export type ConsultationSessionsGroupByOutputType = {
   updated_at: Date
   assigned_at: Date | null
   consultant_responded_at: Date | null
+  reschedule_offer_expires_at: Date | null
   _count: ConsultationSessionsCountAggregateOutputType | null
   _min: ConsultationSessionsMinAggregateOutputType | null
   _max: ConsultationSessionsMaxAggregateOutputType | null
@@ -254,6 +261,7 @@ export type ConsultationSessionsWhereInput = {
   updated_at?: Prisma.DateTimeFilter<"ConsultationSessions"> | Date | string
   assigned_at?: Prisma.DateTimeNullableFilter<"ConsultationSessions"> | Date | string | null
   consultant_responded_at?: Prisma.DateTimeNullableFilter<"ConsultationSessions"> | Date | string | null
+  reschedule_offer_expires_at?: Prisma.DateTimeNullableFilter<"ConsultationSessions"> | Date | string | null
   request?: Prisma.XOR<Prisma.ConsultationRequestsScalarRelationFilter, Prisma.ConsultationRequestsWhereInput>
   assigned_consultant?: Prisma.XOR<Prisma.ConsultantProfilesScalarRelationFilter, Prisma.ConsultantProfilesWhereInput>
   prior_session?: Prisma.XOR<Prisma.ConsultationSessionsNullableScalarRelationFilter, Prisma.ConsultationSessionsWhereInput> | null
@@ -281,6 +289,7 @@ export type ConsultationSessionsOrderByWithRelationInput = {
   updated_at?: Prisma.SortOrder
   assigned_at?: Prisma.SortOrderInput | Prisma.SortOrder
   consultant_responded_at?: Prisma.SortOrderInput | Prisma.SortOrder
+  reschedule_offer_expires_at?: Prisma.SortOrderInput | Prisma.SortOrder
   request?: Prisma.ConsultationRequestsOrderByWithRelationInput
   assigned_consultant?: Prisma.ConsultantProfilesOrderByWithRelationInput
   prior_session?: Prisma.ConsultationSessionsOrderByWithRelationInput
@@ -311,6 +320,7 @@ export type ConsultationSessionsWhereUniqueInput = Prisma.AtLeast<{
   updated_at?: Prisma.DateTimeFilter<"ConsultationSessions"> | Date | string
   assigned_at?: Prisma.DateTimeNullableFilter<"ConsultationSessions"> | Date | string | null
   consultant_responded_at?: Prisma.DateTimeNullableFilter<"ConsultationSessions"> | Date | string | null
+  reschedule_offer_expires_at?: Prisma.DateTimeNullableFilter<"ConsultationSessions"> | Date | string | null
   request?: Prisma.XOR<Prisma.ConsultationRequestsScalarRelationFilter, Prisma.ConsultationRequestsWhereInput>
   assigned_consultant?: Prisma.XOR<Prisma.ConsultantProfilesScalarRelationFilter, Prisma.ConsultantProfilesWhereInput>
   prior_session?: Prisma.XOR<Prisma.ConsultationSessionsNullableScalarRelationFilter, Prisma.ConsultationSessionsWhereInput> | null
@@ -338,6 +348,7 @@ export type ConsultationSessionsOrderByWithAggregationInput = {
   updated_at?: Prisma.SortOrder
   assigned_at?: Prisma.SortOrderInput | Prisma.SortOrder
   consultant_responded_at?: Prisma.SortOrderInput | Prisma.SortOrder
+  reschedule_offer_expires_at?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.ConsultationSessionsCountOrderByAggregateInput
   _max?: Prisma.ConsultationSessionsMaxOrderByAggregateInput
   _min?: Prisma.ConsultationSessionsMinOrderByAggregateInput
@@ -361,6 +372,7 @@ export type ConsultationSessionsScalarWhereWithAggregatesInput = {
   updated_at?: Prisma.DateTimeWithAggregatesFilter<"ConsultationSessions"> | Date | string
   assigned_at?: Prisma.DateTimeNullableWithAggregatesFilter<"ConsultationSessions"> | Date | string | null
   consultant_responded_at?: Prisma.DateTimeNullableWithAggregatesFilter<"ConsultationSessions"> | Date | string | null
+  reschedule_offer_expires_at?: Prisma.DateTimeNullableWithAggregatesFilter<"ConsultationSessions"> | Date | string | null
 }
 
 export type ConsultationSessionsCreateInput = {
@@ -375,6 +387,7 @@ export type ConsultationSessionsCreateInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   request: Prisma.ConsultationRequestsCreateNestedOneWithoutSessionsInput
   assigned_consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutAssigned_sessionsInput
   prior_session?: Prisma.ConsultationSessionsCreateNestedOneWithoutRescheduled_sessionsInput
@@ -402,6 +415,7 @@ export type ConsultationSessionsUncheckedCreateInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutPrior_sessionInput
   events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutSessionInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutRelated_sessionInput
@@ -423,6 +437,7 @@ export type ConsultationSessionsUpdateInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   request?: Prisma.ConsultationRequestsUpdateOneRequiredWithoutSessionsNestedInput
   assigned_consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutAssigned_sessionsNestedInput
   prior_session?: Prisma.ConsultationSessionsUpdateOneWithoutRescheduled_sessionsNestedInput
@@ -450,6 +465,7 @@ export type ConsultationSessionsUncheckedUpdateInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutPrior_sessionNestedInput
   events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutSessionNestedInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutRelated_sessionNestedInput
@@ -474,6 +490,7 @@ export type ConsultationSessionsCreateManyInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
 }
 
 export type ConsultationSessionsUpdateManyMutationInput = {
@@ -488,6 +505,7 @@ export type ConsultationSessionsUpdateManyMutationInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type ConsultationSessionsUncheckedUpdateManyInput = {
@@ -505,6 +523,7 @@ export type ConsultationSessionsUncheckedUpdateManyInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type ConsultationSessionsListRelationFilter = {
@@ -537,6 +556,7 @@ export type ConsultationSessionsCountOrderByAggregateInput = {
   updated_at?: Prisma.SortOrder
   assigned_at?: Prisma.SortOrder
   consultant_responded_at?: Prisma.SortOrder
+  reschedule_offer_expires_at?: Prisma.SortOrder
 }
 
 export type ConsultationSessionsMaxOrderByAggregateInput = {
@@ -554,6 +574,7 @@ export type ConsultationSessionsMaxOrderByAggregateInput = {
   updated_at?: Prisma.SortOrder
   assigned_at?: Prisma.SortOrder
   consultant_responded_at?: Prisma.SortOrder
+  reschedule_offer_expires_at?: Prisma.SortOrder
 }
 
 export type ConsultationSessionsMinOrderByAggregateInput = {
@@ -571,6 +592,7 @@ export type ConsultationSessionsMinOrderByAggregateInput = {
   updated_at?: Prisma.SortOrder
   assigned_at?: Prisma.SortOrder
   consultant_responded_at?: Prisma.SortOrder
+  reschedule_offer_expires_at?: Prisma.SortOrder
 }
 
 export type ConsultationSessionsScalarRelationFilter = {
@@ -824,6 +846,7 @@ export type ConsultationSessionsCreateWithoutRequestInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   assigned_consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutAssigned_sessionsInput
   prior_session?: Prisma.ConsultationSessionsCreateNestedOneWithoutRescheduled_sessionsInput
   rescheduled_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutPrior_sessionInput
@@ -849,6 +872,7 @@ export type ConsultationSessionsUncheckedCreateWithoutRequestInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutPrior_sessionInput
   events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutSessionInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutRelated_sessionInput
@@ -902,6 +926,7 @@ export type ConsultationSessionsScalarWhereInput = {
   updated_at?: Prisma.DateTimeFilter<"ConsultationSessions"> | Date | string
   assigned_at?: Prisma.DateTimeNullableFilter<"ConsultationSessions"> | Date | string | null
   consultant_responded_at?: Prisma.DateTimeNullableFilter<"ConsultationSessions"> | Date | string | null
+  reschedule_offer_expires_at?: Prisma.DateTimeNullableFilter<"ConsultationSessions"> | Date | string | null
 }
 
 export type ConsultationSessionsCreateWithoutRescheduled_sessionsInput = {
@@ -916,6 +941,7 @@ export type ConsultationSessionsCreateWithoutRescheduled_sessionsInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   request: Prisma.ConsultationRequestsCreateNestedOneWithoutSessionsInput
   assigned_consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutAssigned_sessionsInput
   prior_session?: Prisma.ConsultationSessionsCreateNestedOneWithoutRescheduled_sessionsInput
@@ -942,6 +968,7 @@ export type ConsultationSessionsUncheckedCreateWithoutRescheduled_sessionsInput 
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutSessionInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutRelated_sessionInput
   notifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutSessionInput
@@ -967,6 +994,7 @@ export type ConsultationSessionsCreateWithoutPrior_sessionInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   request: Prisma.ConsultationRequestsCreateNestedOneWithoutSessionsInput
   assigned_consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutAssigned_sessionsInput
   rescheduled_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutPrior_sessionInput
@@ -992,6 +1020,7 @@ export type ConsultationSessionsUncheckedCreateWithoutPrior_sessionInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutPrior_sessionInput
   events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutSessionInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutRelated_sessionInput
@@ -1034,6 +1063,7 @@ export type ConsultationSessionsUpdateWithoutRescheduled_sessionsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   request?: Prisma.ConsultationRequestsUpdateOneRequiredWithoutSessionsNestedInput
   assigned_consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutAssigned_sessionsNestedInput
   prior_session?: Prisma.ConsultationSessionsUpdateOneWithoutRescheduled_sessionsNestedInput
@@ -1060,6 +1090,7 @@ export type ConsultationSessionsUncheckedUpdateWithoutRescheduled_sessionsInput 
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutSessionNestedInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutRelated_sessionNestedInput
   notifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutSessionNestedInput
@@ -1096,6 +1127,7 @@ export type ConsultationSessionsCreateWithoutEventsInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   request: Prisma.ConsultationRequestsCreateNestedOneWithoutSessionsInput
   assigned_consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutAssigned_sessionsInput
   prior_session?: Prisma.ConsultationSessionsCreateNestedOneWithoutRescheduled_sessionsInput
@@ -1122,6 +1154,7 @@ export type ConsultationSessionsUncheckedCreateWithoutEventsInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutPrior_sessionInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutRelated_sessionInput
   notifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutSessionInput
@@ -1147,6 +1180,7 @@ export type ConsultationSessionsCreateWithoutRelated_eventsInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   request: Prisma.ConsultationRequestsCreateNestedOneWithoutSessionsInput
   assigned_consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutAssigned_sessionsInput
   prior_session?: Prisma.ConsultationSessionsCreateNestedOneWithoutRescheduled_sessionsInput
@@ -1173,6 +1207,7 @@ export type ConsultationSessionsUncheckedCreateWithoutRelated_eventsInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutPrior_sessionInput
   events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutSessionInput
   notifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutSessionInput
@@ -1209,6 +1244,7 @@ export type ConsultationSessionsUpdateWithoutEventsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   request?: Prisma.ConsultationRequestsUpdateOneRequiredWithoutSessionsNestedInput
   assigned_consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutAssigned_sessionsNestedInput
   prior_session?: Prisma.ConsultationSessionsUpdateOneWithoutRescheduled_sessionsNestedInput
@@ -1235,6 +1271,7 @@ export type ConsultationSessionsUncheckedUpdateWithoutEventsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutPrior_sessionNestedInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutRelated_sessionNestedInput
   notifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutSessionNestedInput
@@ -1266,6 +1303,7 @@ export type ConsultationSessionsUpdateWithoutRelated_eventsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   request?: Prisma.ConsultationRequestsUpdateOneRequiredWithoutSessionsNestedInput
   assigned_consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutAssigned_sessionsNestedInput
   prior_session?: Prisma.ConsultationSessionsUpdateOneWithoutRescheduled_sessionsNestedInput
@@ -1292,6 +1330,7 @@ export type ConsultationSessionsUncheckedUpdateWithoutRelated_eventsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutPrior_sessionNestedInput
   events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutSessionNestedInput
   notifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutSessionNestedInput
@@ -1312,6 +1351,7 @@ export type ConsultationSessionsCreateWithoutMessagesInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   request: Prisma.ConsultationRequestsCreateNestedOneWithoutSessionsInput
   assigned_consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutAssigned_sessionsInput
   prior_session?: Prisma.ConsultationSessionsCreateNestedOneWithoutRescheduled_sessionsInput
@@ -1338,6 +1378,7 @@ export type ConsultationSessionsUncheckedCreateWithoutMessagesInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutPrior_sessionInput
   events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutSessionInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutRelated_sessionInput
@@ -1374,6 +1415,7 @@ export type ConsultationSessionsUpdateWithoutMessagesInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   request?: Prisma.ConsultationRequestsUpdateOneRequiredWithoutSessionsNestedInput
   assigned_consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutAssigned_sessionsNestedInput
   prior_session?: Prisma.ConsultationSessionsUpdateOneWithoutRescheduled_sessionsNestedInput
@@ -1400,6 +1442,7 @@ export type ConsultationSessionsUncheckedUpdateWithoutMessagesInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutPrior_sessionNestedInput
   events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutSessionNestedInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutRelated_sessionNestedInput
@@ -1420,6 +1463,7 @@ export type ConsultationSessionsCreateWithoutAssigned_consultantInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   request: Prisma.ConsultationRequestsCreateNestedOneWithoutSessionsInput
   prior_session?: Prisma.ConsultationSessionsCreateNestedOneWithoutRescheduled_sessionsInput
   rescheduled_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutPrior_sessionInput
@@ -1445,6 +1489,7 @@ export type ConsultationSessionsUncheckedCreateWithoutAssigned_consultantInput =
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutPrior_sessionInput
   events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutSessionInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutRelated_sessionInput
@@ -1492,6 +1537,7 @@ export type ConsultationSessionsCreateWithoutConflictsInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   request: Prisma.ConsultationRequestsCreateNestedOneWithoutSessionsInput
   assigned_consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutAssigned_sessionsInput
   prior_session?: Prisma.ConsultationSessionsCreateNestedOneWithoutRescheduled_sessionsInput
@@ -1518,6 +1564,7 @@ export type ConsultationSessionsUncheckedCreateWithoutConflictsInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutPrior_sessionInput
   events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutSessionInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutRelated_sessionInput
@@ -1554,6 +1601,7 @@ export type ConsultationSessionsUpdateWithoutConflictsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   request?: Prisma.ConsultationRequestsUpdateOneRequiredWithoutSessionsNestedInput
   assigned_consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutAssigned_sessionsNestedInput
   prior_session?: Prisma.ConsultationSessionsUpdateOneWithoutRescheduled_sessionsNestedInput
@@ -1580,6 +1628,7 @@ export type ConsultationSessionsUncheckedUpdateWithoutConflictsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutPrior_sessionNestedInput
   events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutSessionNestedInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutRelated_sessionNestedInput
@@ -1600,6 +1649,7 @@ export type ConsultationSessionsCreateWithoutNotificationsInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   request: Prisma.ConsultationRequestsCreateNestedOneWithoutSessionsInput
   assigned_consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutAssigned_sessionsInput
   prior_session?: Prisma.ConsultationSessionsCreateNestedOneWithoutRescheduled_sessionsInput
@@ -1626,6 +1676,7 @@ export type ConsultationSessionsUncheckedCreateWithoutNotificationsInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutPrior_sessionInput
   events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutSessionInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutRelated_sessionInput
@@ -1662,6 +1713,7 @@ export type ConsultationSessionsUpdateWithoutNotificationsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   request?: Prisma.ConsultationRequestsUpdateOneRequiredWithoutSessionsNestedInput
   assigned_consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutAssigned_sessionsNestedInput
   prior_session?: Prisma.ConsultationSessionsUpdateOneWithoutRescheduled_sessionsNestedInput
@@ -1688,6 +1740,7 @@ export type ConsultationSessionsUncheckedUpdateWithoutNotificationsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutPrior_sessionNestedInput
   events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutSessionNestedInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutRelated_sessionNestedInput
@@ -1708,6 +1761,7 @@ export type ConsultationSessionsCreateWithoutCancellation_requestsInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   request: Prisma.ConsultationRequestsCreateNestedOneWithoutSessionsInput
   assigned_consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutAssigned_sessionsInput
   prior_session?: Prisma.ConsultationSessionsCreateNestedOneWithoutRescheduled_sessionsInput
@@ -1734,6 +1788,7 @@ export type ConsultationSessionsUncheckedCreateWithoutCancellation_requestsInput
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutPrior_sessionInput
   events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutSessionInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutRelated_sessionInput
@@ -1770,6 +1825,7 @@ export type ConsultationSessionsUpdateWithoutCancellation_requestsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   request?: Prisma.ConsultationRequestsUpdateOneRequiredWithoutSessionsNestedInput
   assigned_consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutAssigned_sessionsNestedInput
   prior_session?: Prisma.ConsultationSessionsUpdateOneWithoutRescheduled_sessionsNestedInput
@@ -1796,6 +1852,7 @@ export type ConsultationSessionsUncheckedUpdateWithoutCancellation_requestsInput
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutPrior_sessionNestedInput
   events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutSessionNestedInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutRelated_sessionNestedInput
@@ -1818,6 +1875,7 @@ export type ConsultationSessionsCreateManyRequestInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
 }
 
 export type ConsultationSessionsUpdateWithoutRequestInput = {
@@ -1832,6 +1890,7 @@ export type ConsultationSessionsUpdateWithoutRequestInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   assigned_consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutAssigned_sessionsNestedInput
   prior_session?: Prisma.ConsultationSessionsUpdateOneWithoutRescheduled_sessionsNestedInput
   rescheduled_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutPrior_sessionNestedInput
@@ -1857,6 +1916,7 @@ export type ConsultationSessionsUncheckedUpdateWithoutRequestInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutPrior_sessionNestedInput
   events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutSessionNestedInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutRelated_sessionNestedInput
@@ -1880,6 +1940,7 @@ export type ConsultationSessionsUncheckedUpdateManyWithoutRequestInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type ConsultationSessionsCreateManyPrior_sessionInput = {
@@ -1896,6 +1957,7 @@ export type ConsultationSessionsCreateManyPrior_sessionInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
 }
 
 export type ConsultationSessionsUpdateWithoutPrior_sessionInput = {
@@ -1910,6 +1972,7 @@ export type ConsultationSessionsUpdateWithoutPrior_sessionInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   request?: Prisma.ConsultationRequestsUpdateOneRequiredWithoutSessionsNestedInput
   assigned_consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutAssigned_sessionsNestedInput
   rescheduled_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutPrior_sessionNestedInput
@@ -1935,6 +1998,7 @@ export type ConsultationSessionsUncheckedUpdateWithoutPrior_sessionInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutPrior_sessionNestedInput
   events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutSessionNestedInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutRelated_sessionNestedInput
@@ -1958,6 +2022,7 @@ export type ConsultationSessionsUncheckedUpdateManyWithoutPrior_sessionInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type ConsultationSessionsCreateManyAssigned_consultantInput = {
@@ -1974,6 +2039,7 @@ export type ConsultationSessionsCreateManyAssigned_consultantInput = {
   updated_at?: Date | string
   assigned_at?: Date | string | null
   consultant_responded_at?: Date | string | null
+  reschedule_offer_expires_at?: Date | string | null
 }
 
 export type ConsultationSessionsUpdateWithoutAssigned_consultantInput = {
@@ -1988,6 +2054,7 @@ export type ConsultationSessionsUpdateWithoutAssigned_consultantInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   request?: Prisma.ConsultationRequestsUpdateOneRequiredWithoutSessionsNestedInput
   prior_session?: Prisma.ConsultationSessionsUpdateOneWithoutRescheduled_sessionsNestedInput
   rescheduled_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutPrior_sessionNestedInput
@@ -2013,6 +2080,7 @@ export type ConsultationSessionsUncheckedUpdateWithoutAssigned_consultantInput =
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   rescheduled_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutPrior_sessionNestedInput
   events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutSessionNestedInput
   related_events?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutRelated_sessionNestedInput
@@ -2036,6 +2104,7 @@ export type ConsultationSessionsUncheckedUpdateManyWithoutAssigned_consultantInp
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant_responded_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reschedule_offer_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 
@@ -2138,6 +2207,7 @@ export type ConsultationSessionsSelect<ExtArgs extends runtime.Types.Extensions.
   updated_at?: boolean
   assigned_at?: boolean
   consultant_responded_at?: boolean
+  reschedule_offer_expires_at?: boolean
   request?: boolean | Prisma.ConsultationRequestsDefaultArgs<ExtArgs>
   assigned_consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   prior_session?: boolean | Prisma.ConsultationSessions$prior_sessionArgs<ExtArgs>
@@ -2166,6 +2236,7 @@ export type ConsultationSessionsSelectCreateManyAndReturn<ExtArgs extends runtim
   updated_at?: boolean
   assigned_at?: boolean
   consultant_responded_at?: boolean
+  reschedule_offer_expires_at?: boolean
   request?: boolean | Prisma.ConsultationRequestsDefaultArgs<ExtArgs>
   assigned_consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   prior_session?: boolean | Prisma.ConsultationSessions$prior_sessionArgs<ExtArgs>
@@ -2186,6 +2257,7 @@ export type ConsultationSessionsSelectUpdateManyAndReturn<ExtArgs extends runtim
   updated_at?: boolean
   assigned_at?: boolean
   consultant_responded_at?: boolean
+  reschedule_offer_expires_at?: boolean
   request?: boolean | Prisma.ConsultationRequestsDefaultArgs<ExtArgs>
   assigned_consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   prior_session?: boolean | Prisma.ConsultationSessions$prior_sessionArgs<ExtArgs>
@@ -2206,9 +2278,10 @@ export type ConsultationSessionsSelectScalar = {
   updated_at?: boolean
   assigned_at?: boolean
   consultant_responded_at?: boolean
+  reschedule_offer_expires_at?: boolean
 }
 
-export type ConsultationSessionsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "consultation_request_id" | "assigned_consultant_id" | "rescheduled_from" | "starts_at" | "ends_at" | "time_zone" | "meeting_url" | "location" | "status" | "created_at" | "updated_at" | "assigned_at" | "consultant_responded_at", ExtArgs["result"]["consultationSessions"]>
+export type ConsultationSessionsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "consultation_request_id" | "assigned_consultant_id" | "rescheduled_from" | "starts_at" | "ends_at" | "time_zone" | "meeting_url" | "location" | "status" | "created_at" | "updated_at" | "assigned_at" | "consultant_responded_at" | "reschedule_offer_expires_at", ExtArgs["result"]["consultationSessions"]>
 export type ConsultationSessionsInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   request?: boolean | Prisma.ConsultationRequestsDefaultArgs<ExtArgs>
   assigned_consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
@@ -2262,6 +2335,7 @@ export type $ConsultationSessionsPayload<ExtArgs extends runtime.Types.Extension
     updated_at: Date
     assigned_at: Date | null
     consultant_responded_at: Date | null
+    reschedule_offer_expires_at: Date | null
   }, ExtArgs["result"]["consultationSessions"]>
   composites: {}
 }
@@ -2709,6 +2783,7 @@ export interface ConsultationSessionsFieldRefs {
   readonly updated_at: Prisma.FieldRef<"ConsultationSessions", 'DateTime'>
   readonly assigned_at: Prisma.FieldRef<"ConsultationSessions", 'DateTime'>
   readonly consultant_responded_at: Prisma.FieldRef<"ConsultationSessions", 'DateTime'>
+  readonly reschedule_offer_expires_at: Prisma.FieldRef<"ConsultationSessions", 'DateTime'>
 }
     
 

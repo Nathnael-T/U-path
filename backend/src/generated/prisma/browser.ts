@@ -128,6 +128,11 @@ export type ConsultantSubjects = Prisma.ConsultantSubjectsModel
  */
 export type ConsultantWorkingHours = Prisma.ConsultantWorkingHoursModel
 /**
+ * Model ConsultantSchedulePeriods
+ *
+ */
+export type ConsultantSchedulePeriods = Prisma.ConsultantSchedulePeriodsModel
+/**
  * Model ConsultantScheduleChangeRequests
  * 
  */
@@ -152,6 +157,11 @@ export type ConsultationRequestSubjects = Prisma.ConsultationRequestSubjectsMode
  * 
  */
 export type ConsultationScheduleConflicts = Prisma.ConsultationScheduleConflictsModel
+/**
+ * Model ConsultationScheduleConflictPreferences
+ *
+ */
+export type ConsultationScheduleConflictPreferences = Prisma.ConsultationScheduleConflictPreferencesModel
 /**
  * Model InAppNotifications
  * 

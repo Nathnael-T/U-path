@@ -2,6 +2,33 @@ import { paginatedResponse, paginationWindow } from '../../utils/pagination.js'
 
 const activeStatuses = ['scheduled', 'awaiting_consultant', 'awaiting_student']
 
+async function loadBookingSettings(client) {
+  const rows = await client.$queryRaw`
+    SELECT singleton, booking_window_days, minimum_notice::text AS minimum_notice, break_minutes
+    FROM public.consultation_booking_settings
+    WHERE singleton
+  `
+  const settings = rows[0]
+  if (!settings) {
+    const error = new Error('Consultation booking settings are not initialized.')
+    error.code = 'CONSULTATION_BOOKING_SETTINGS_MISSING'
+    throw error
+  }
+  return settings
+}
+
+function zonedDate(timestamp, timeZone) {
+  if (!timeZone) throw new TypeError('Availability slot is missing its time zone')
+  const parts = new Intl.DateTimeFormat('en-CA-u-ca-gregory-nu-latn', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(timestamp))
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+  return `${values.year}-${values.month}-${values.day}`
+}
+
 function orderedUnique(values) {
   return [...new Set(values)].sort()
 }
@@ -119,6 +146,7 @@ async function validateSlot(transaction, {
   additionalExcludedSessionIds = [],
   allowedDurations = false,
 }) {
+  const settings = await loadBookingSettings(transaction)
   const [zone] = await transaction.$queryRaw`
     SELECT EXISTS (
       SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = ${timeZone}::text
@@ -127,6 +155,12 @@ async function validateSlot(transaction, {
   if (!zone?.valid) return false
 
   const [result] = await transaction.$queryRaw`
+    WITH settings AS (
+      SELECT
+        ${settings.booking_window_days}::integer AS booking_window_days,
+        ${settings.minimum_notice}::interval AS minimum_notice,
+        ${settings.break_minutes}::integer AS break_minutes
+    )
     SELECT
       (
         ${startsAt}::timestamptz IS NOT NULL
@@ -209,8 +243,7 @@ async function validateSlot(transaction, {
             AND existing.ends_at + make_interval(mins => settings.break_minutes) > ${startsAt}::timestamptz
         )
       ) AS valid
-    FROM public.consultation_booking_settings AS settings
-    WHERE settings.singleton
+    FROM settings
   `
   return Boolean(result?.valid)
 }
@@ -327,6 +360,49 @@ async function findPendingConflictSource(transaction, sessionId) {
     LIMIT 1
   `
   return rows[0]?.session_id ?? null
+}
+
+async function findScheduleConflictSources(transaction, sessionId) {
+  const rows = await transaction.$queryRaw`
+    WITH RECURSIVE lineage(session_id, rescheduled_from) AS (
+      SELECT session.id, session.rescheduled_from
+      FROM public.consultation_sessions AS session
+      WHERE session.id = ${sessionId}::uuid
+      UNION
+      SELECT parent.id, parent.rescheduled_from
+      FROM public.consultation_sessions AS parent
+      JOIN lineage AS child ON parent.id = child.rescheduled_from
+    )
+    SELECT conflict.session_id, conflict.status, source.status AS session_status
+    FROM public.consultation_schedule_conflicts AS conflict
+    JOIN lineage ON lineage.session_id = conflict.session_id
+    JOIN public.consultation_sessions AS source ON source.id = conflict.session_id
+    WHERE conflict.status = 'needs_replacement'
+    ORDER BY conflict.created_at DESC, conflict.id
+    FOR UPDATE OF conflict, source
+  `
+  return rows
+}
+
+async function findActiveRescheduleAncestors(transaction, sessionId) {
+  const rows = await transaction.$queryRaw`
+    WITH RECURSIVE lineage(session_id, rescheduled_from) AS (
+      SELECT session.id, session.rescheduled_from
+      FROM public.consultation_sessions AS session
+      WHERE session.id = ${sessionId}::uuid
+      UNION
+      SELECT parent.id, parent.rescheduled_from
+      FROM public.consultation_sessions AS parent
+      JOIN lineage AS child ON parent.id = child.rescheduled_from
+    )
+    SELECT ancestor.id AS session_id, ancestor.status
+    FROM lineage
+    JOIN public.consultation_sessions AS ancestor ON ancestor.id = lineage.session_id
+    WHERE ancestor.id <> ${sessionId}::uuid
+      AND ancestor.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
+    FOR UPDATE OF ancestor
+  `
+  return rows
 }
 
 export default class ConsultationsRepository {
@@ -763,11 +839,14 @@ export default class ConsultationsRepository {
     return rows[0] ?? null
   }
 
-  async listAvailability({ subjectIds, from, through, durationMinutes }) {
+  async queryAvailabilitySlots({ subjectIds, from, through, durationMinutes }) {
+    const settings = await loadBookingSettings(this.prisma)
     const rows = await this.prisma.$queryRaw`
       WITH settings AS (
-        SELECT booking_window_days, minimum_notice, break_minutes
-        FROM public.consultation_booking_settings WHERE singleton
+        SELECT
+          ${settings.booking_window_days}::integer AS booking_window_days,
+          ${settings.minimum_notice}::interval AS minimum_notice,
+          ${settings.break_minutes}::integer AS break_minutes
       ),
       bounds AS (
         SELECT
@@ -837,6 +916,17 @@ export default class ConsultationsRepository {
       ORDER BY candidates.starts_at, profile.full_name, hours.time_zone
     `
     return rows
+  }
+
+  async listAvailability({ subjectIds, from, through, durationMinutes }) {
+    return this.queryAvailabilitySlots({ subjectIds, from, through, durationMinutes })
+  }
+
+  async listAvailabilityDates({ subjectIds, from, through, durationMinutes }) {
+    const slots = await this.queryAvailabilitySlots({ subjectIds, from, through, durationMinutes })
+    return [...new Set(slots.map(({ starts_at, time_zone }) => (
+      zonedDate(starts_at, time_zone)
+    )))].sort()
   }
 
   async createBooking(studentId, data) {
@@ -1432,6 +1522,7 @@ export default class ConsultationsRepository {
   }
 
   async consultantDecision(consultantId, sessionId, decision) {
+    const staleCounterproposalAcceptance = Symbol('stale-counterproposal-acceptance')
     return this.prisma.$transaction(async (transaction) => {
       const snapshot = await transaction.consultationSessions.findUnique({
         where: { id: sessionId },
@@ -1520,15 +1611,96 @@ export default class ConsultationsRepository {
           where: { request_id: session.consultation_request_id },
           select: { subject_id: true },
         })
+        const activeAncestors = session.rescheduled_from
+          ? await findActiveRescheduleAncestors(transaction, session.id)
+          : []
+        const conflicts = session.rescheduled_from
+          ? await findScheduleConflictSources(transaction, session.id)
+          : []
+        let conflictSource = null
+        if (conflicts.length) {
+          const conflictSourceIds = [...new Set(conflicts.map(({ session_id }) => session_id))]
+          const activeConflictSourceIds = [...new Set(conflicts
+            .filter(({ session_status }) => activeStatuses.includes(session_status))
+            .map(({ session_id }) => session_id))]
+          const activeAncestorIds = [...new Set(activeAncestors.map(({ session_id }) => session_id))]
+          if (conflictSourceIds.length !== 1
+            || activeConflictSourceIds.length !== 1
+            || activeAncestorIds.length !== 1
+            || conflictSourceIds[0] !== activeConflictSourceIds[0]
+            || conflictSourceIds[0] !== activeAncestorIds[0]) {
+            return { conflict: true }
+          }
+          conflictSource = await getSessionRow(transaction, conflictSourceIds[0])
+          if (!conflictSource
+            || !activeStatuses.includes(conflictSource.status)
+            || conflictSource.assigned_consultant_id !== consultantId
+            || conflictSource.consultation_request_id !== session.consultation_request_id) {
+            return { conflict: true }
+          }
+        } else if (activeAncestors.length) {
+          return { conflict: true }
+        }
         const valid = await validateSlot(transaction, {
           consultantId,
           startsAt: session.starts_at,
           endsAt: session.ends_at,
           subjectIds: subjects.map(({ subject_id }) => subject_id),
           excludeSessionId: session.id,
+          additionalExcludedSessionIds: conflictSource ? [conflictSource.id] : [],
           timeZone: (await getSessionRow(transaction, session.id)).time_zone,
         })
         if (!valid) return { unavailable: true }
+        if (conflictSource) {
+          const retired = await transaction.consultationSessions.updateMany({
+            where: { id: conflictSource.id, status: { in: activeStatuses } },
+            data: { status: 'rescheduled' },
+          })
+          if (!retired.count) return { conflict: true }
+
+          const accepted = await transaction.consultationSessions.updateMany({
+            where: { id: session.id, status: 'awaiting_consultant' },
+            data: { status: 'scheduled', consultant_responded_at: new Date() },
+          })
+          if (!accepted.count) throw staleCounterproposalAcceptance
+
+          await addSessionEvent(transaction, {
+            sessionId: conflictSource.id,
+            actorId: consultantId,
+            eventType: 'rescheduled',
+            previousStatus: conflictSource.status,
+            newStatus: 'rescheduled',
+            relatedSessionId: session.id,
+          })
+          await syncSessionState(
+            transaction,
+            conflictSource.id,
+            conflictSource.status,
+            'rescheduled',
+          )
+          await addSessionEvent(transaction, {
+            sessionId: session.id,
+            actorId: consultantId,
+            eventType: 'consultant_decision',
+            previousStatus: 'awaiting_consultant',
+            newStatus: 'scheduled',
+          })
+          await addNotification(transaction, {
+            recipient_user_id: request.user_id,
+            event_key: `consultant-decision:${session.id}`,
+            event_type: 'consultant_decision',
+            request_id: session.consultation_request_id,
+            session_id: session.id,
+            payload: { decision: decision.decision },
+          })
+          return {
+            session: await getSessionForUser(
+              transaction,
+              session.id,
+              { id: consultantId, roles: ['consultant'] },
+            ),
+          }
+        }
       }
 
       const nextStatus = decision.decision === 'accept' ? 'scheduled' : 'declined'
@@ -1554,6 +1726,9 @@ export default class ConsultationsRepository {
         payload: { decision: decision.decision },
       })
       return { session: await getSessionForUser(transaction, session.id, { id: consultantId, roles: ['consultant'] }) }
+    }).catch((error) => {
+      if (error === staleCounterproposalAcceptance) return { conflict: true }
+      throw error
     })
   }
 

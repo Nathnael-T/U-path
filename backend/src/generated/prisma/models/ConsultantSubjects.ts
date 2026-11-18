@@ -176,6 +176,7 @@ export type ConsultantSubjectsWhereInput = {
   assigned_at?: Prisma.DateTimeFilter<"ConsultantSubjects"> | Date | string
   consultant?: Prisma.XOR<Prisma.ConsultantProfilesScalarRelationFilter, Prisma.ConsultantProfilesWhereInput>
   subject?: Prisma.XOR<Prisma.ConsultationSubjectsScalarRelationFilter, Prisma.ConsultationSubjectsWhereInput>
+  assignedByUser?: Prisma.XOR<Prisma.AppUsersNullableScalarRelationFilter, Prisma.AppUsersWhereInput> | null
 }
 
 export type ConsultantSubjectsOrderByWithRelationInput = {
@@ -185,6 +186,7 @@ export type ConsultantSubjectsOrderByWithRelationInput = {
   assigned_at?: Prisma.SortOrder
   consultant?: Prisma.ConsultantProfilesOrderByWithRelationInput
   subject?: Prisma.ConsultationSubjectsOrderByWithRelationInput
+  assignedByUser?: Prisma.AppUsersOrderByWithRelationInput
 }
 
 export type ConsultantSubjectsWhereUniqueInput = Prisma.AtLeast<{
@@ -198,6 +200,7 @@ export type ConsultantSubjectsWhereUniqueInput = Prisma.AtLeast<{
   assigned_at?: Prisma.DateTimeFilter<"ConsultantSubjects"> | Date | string
   consultant?: Prisma.XOR<Prisma.ConsultantProfilesScalarRelationFilter, Prisma.ConsultantProfilesWhereInput>
   subject?: Prisma.XOR<Prisma.ConsultationSubjectsScalarRelationFilter, Prisma.ConsultationSubjectsWhereInput>
+  assignedByUser?: Prisma.XOR<Prisma.AppUsersNullableScalarRelationFilter, Prisma.AppUsersWhereInput> | null
 }, "consultant_id_subject_id">
 
 export type ConsultantSubjectsOrderByWithAggregationInput = {
@@ -221,10 +224,10 @@ export type ConsultantSubjectsScalarWhereWithAggregatesInput = {
 }
 
 export type ConsultantSubjectsCreateInput = {
-  assigned_by?: string | null
   assigned_at?: Date | string
   consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutSubjectsInput
   subject: Prisma.ConsultationSubjectsCreateNestedOneWithoutConsultant_linksInput
+  assignedByUser?: Prisma.AppUsersCreateNestedOneWithoutAssignedConsultantSubjectsInput
 }
 
 export type ConsultantSubjectsUncheckedCreateInput = {
@@ -235,10 +238,10 @@ export type ConsultantSubjectsUncheckedCreateInput = {
 }
 
 export type ConsultantSubjectsUpdateInput = {
-  assigned_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assigned_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutSubjectsNestedInput
   subject?: Prisma.ConsultationSubjectsUpdateOneRequiredWithoutConsultant_linksNestedInput
+  assignedByUser?: Prisma.AppUsersUpdateOneWithoutAssignedConsultantSubjectsNestedInput
 }
 
 export type ConsultantSubjectsUncheckedUpdateInput = {
@@ -256,7 +259,6 @@ export type ConsultantSubjectsCreateManyInput = {
 }
 
 export type ConsultantSubjectsUpdateManyMutationInput = {
-  assigned_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assigned_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -301,6 +303,48 @@ export type ConsultantSubjectsMinOrderByAggregateInput = {
   subject_id?: Prisma.SortOrder
   assigned_by?: Prisma.SortOrder
   assigned_at?: Prisma.SortOrder
+}
+
+export type ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput = {
+  create?: Prisma.XOR<Prisma.ConsultantSubjectsCreateWithoutAssignedByUserInput, Prisma.ConsultantSubjectsUncheckedCreateWithoutAssignedByUserInput> | Prisma.ConsultantSubjectsCreateWithoutAssignedByUserInput[] | Prisma.ConsultantSubjectsUncheckedCreateWithoutAssignedByUserInput[]
+  connectOrCreate?: Prisma.ConsultantSubjectsCreateOrConnectWithoutAssignedByUserInput | Prisma.ConsultantSubjectsCreateOrConnectWithoutAssignedByUserInput[]
+  createMany?: Prisma.ConsultantSubjectsCreateManyAssignedByUserInputEnvelope
+  connect?: Prisma.ConsultantSubjectsWhereUniqueInput | Prisma.ConsultantSubjectsWhereUniqueInput[]
+}
+
+export type ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput = {
+  create?: Prisma.XOR<Prisma.ConsultantSubjectsCreateWithoutAssignedByUserInput, Prisma.ConsultantSubjectsUncheckedCreateWithoutAssignedByUserInput> | Prisma.ConsultantSubjectsCreateWithoutAssignedByUserInput[] | Prisma.ConsultantSubjectsUncheckedCreateWithoutAssignedByUserInput[]
+  connectOrCreate?: Prisma.ConsultantSubjectsCreateOrConnectWithoutAssignedByUserInput | Prisma.ConsultantSubjectsCreateOrConnectWithoutAssignedByUserInput[]
+  createMany?: Prisma.ConsultantSubjectsCreateManyAssignedByUserInputEnvelope
+  connect?: Prisma.ConsultantSubjectsWhereUniqueInput | Prisma.ConsultantSubjectsWhereUniqueInput[]
+}
+
+export type ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput = {
+  create?: Prisma.XOR<Prisma.ConsultantSubjectsCreateWithoutAssignedByUserInput, Prisma.ConsultantSubjectsUncheckedCreateWithoutAssignedByUserInput> | Prisma.ConsultantSubjectsCreateWithoutAssignedByUserInput[] | Prisma.ConsultantSubjectsUncheckedCreateWithoutAssignedByUserInput[]
+  connectOrCreate?: Prisma.ConsultantSubjectsCreateOrConnectWithoutAssignedByUserInput | Prisma.ConsultantSubjectsCreateOrConnectWithoutAssignedByUserInput[]
+  upsert?: Prisma.ConsultantSubjectsUpsertWithWhereUniqueWithoutAssignedByUserInput | Prisma.ConsultantSubjectsUpsertWithWhereUniqueWithoutAssignedByUserInput[]
+  createMany?: Prisma.ConsultantSubjectsCreateManyAssignedByUserInputEnvelope
+  set?: Prisma.ConsultantSubjectsWhereUniqueInput | Prisma.ConsultantSubjectsWhereUniqueInput[]
+  disconnect?: Prisma.ConsultantSubjectsWhereUniqueInput | Prisma.ConsultantSubjectsWhereUniqueInput[]
+  delete?: Prisma.ConsultantSubjectsWhereUniqueInput | Prisma.ConsultantSubjectsWhereUniqueInput[]
+  connect?: Prisma.ConsultantSubjectsWhereUniqueInput | Prisma.ConsultantSubjectsWhereUniqueInput[]
+  update?: Prisma.ConsultantSubjectsUpdateWithWhereUniqueWithoutAssignedByUserInput | Prisma.ConsultantSubjectsUpdateWithWhereUniqueWithoutAssignedByUserInput[]
+  updateMany?: Prisma.ConsultantSubjectsUpdateManyWithWhereWithoutAssignedByUserInput | Prisma.ConsultantSubjectsUpdateManyWithWhereWithoutAssignedByUserInput[]
+  deleteMany?: Prisma.ConsultantSubjectsScalarWhereInput | Prisma.ConsultantSubjectsScalarWhereInput[]
+}
+
+export type ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput = {
+  create?: Prisma.XOR<Prisma.ConsultantSubjectsCreateWithoutAssignedByUserInput, Prisma.ConsultantSubjectsUncheckedCreateWithoutAssignedByUserInput> | Prisma.ConsultantSubjectsCreateWithoutAssignedByUserInput[] | Prisma.ConsultantSubjectsUncheckedCreateWithoutAssignedByUserInput[]
+  connectOrCreate?: Prisma.ConsultantSubjectsCreateOrConnectWithoutAssignedByUserInput | Prisma.ConsultantSubjectsCreateOrConnectWithoutAssignedByUserInput[]
+  upsert?: Prisma.ConsultantSubjectsUpsertWithWhereUniqueWithoutAssignedByUserInput | Prisma.ConsultantSubjectsUpsertWithWhereUniqueWithoutAssignedByUserInput[]
+  createMany?: Prisma.ConsultantSubjectsCreateManyAssignedByUserInputEnvelope
+  set?: Prisma.ConsultantSubjectsWhereUniqueInput | Prisma.ConsultantSubjectsWhereUniqueInput[]
+  disconnect?: Prisma.ConsultantSubjectsWhereUniqueInput | Prisma.ConsultantSubjectsWhereUniqueInput[]
+  delete?: Prisma.ConsultantSubjectsWhereUniqueInput | Prisma.ConsultantSubjectsWhereUniqueInput[]
+  connect?: Prisma.ConsultantSubjectsWhereUniqueInput | Prisma.ConsultantSubjectsWhereUniqueInput[]
+  update?: Prisma.ConsultantSubjectsUpdateWithWhereUniqueWithoutAssignedByUserInput | Prisma.ConsultantSubjectsUpdateWithWhereUniqueWithoutAssignedByUserInput[]
+  updateMany?: Prisma.ConsultantSubjectsUpdateManyWithWhereWithoutAssignedByUserInput | Prisma.ConsultantSubjectsUpdateManyWithWhereWithoutAssignedByUserInput[]
+  deleteMany?: Prisma.ConsultantSubjectsScalarWhereInput | Prisma.ConsultantSubjectsScalarWhereInput[]
 }
 
 export type ConsultantSubjectsCreateNestedManyWithoutSubjectInput = {
@@ -387,10 +431,58 @@ export type ConsultantSubjectsUncheckedUpdateManyWithoutConsultantNestedInput = 
   deleteMany?: Prisma.ConsultantSubjectsScalarWhereInput | Prisma.ConsultantSubjectsScalarWhereInput[]
 }
 
-export type ConsultantSubjectsCreateWithoutSubjectInput = {
-  assigned_by?: string | null
+export type ConsultantSubjectsCreateWithoutAssignedByUserInput = {
   assigned_at?: Date | string
   consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutSubjectsInput
+  subject: Prisma.ConsultationSubjectsCreateNestedOneWithoutConsultant_linksInput
+}
+
+export type ConsultantSubjectsUncheckedCreateWithoutAssignedByUserInput = {
+  consultant_id: string
+  subject_id: string
+  assigned_at?: Date | string
+}
+
+export type ConsultantSubjectsCreateOrConnectWithoutAssignedByUserInput = {
+  where: Prisma.ConsultantSubjectsWhereUniqueInput
+  create: Prisma.XOR<Prisma.ConsultantSubjectsCreateWithoutAssignedByUserInput, Prisma.ConsultantSubjectsUncheckedCreateWithoutAssignedByUserInput>
+}
+
+export type ConsultantSubjectsCreateManyAssignedByUserInputEnvelope = {
+  data: Prisma.ConsultantSubjectsCreateManyAssignedByUserInput | Prisma.ConsultantSubjectsCreateManyAssignedByUserInput[]
+  skipDuplicates?: boolean
+}
+
+export type ConsultantSubjectsUpsertWithWhereUniqueWithoutAssignedByUserInput = {
+  where: Prisma.ConsultantSubjectsWhereUniqueInput
+  update: Prisma.XOR<Prisma.ConsultantSubjectsUpdateWithoutAssignedByUserInput, Prisma.ConsultantSubjectsUncheckedUpdateWithoutAssignedByUserInput>
+  create: Prisma.XOR<Prisma.ConsultantSubjectsCreateWithoutAssignedByUserInput, Prisma.ConsultantSubjectsUncheckedCreateWithoutAssignedByUserInput>
+}
+
+export type ConsultantSubjectsUpdateWithWhereUniqueWithoutAssignedByUserInput = {
+  where: Prisma.ConsultantSubjectsWhereUniqueInput
+  data: Prisma.XOR<Prisma.ConsultantSubjectsUpdateWithoutAssignedByUserInput, Prisma.ConsultantSubjectsUncheckedUpdateWithoutAssignedByUserInput>
+}
+
+export type ConsultantSubjectsUpdateManyWithWhereWithoutAssignedByUserInput = {
+  where: Prisma.ConsultantSubjectsScalarWhereInput
+  data: Prisma.XOR<Prisma.ConsultantSubjectsUpdateManyMutationInput, Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserInput>
+}
+
+export type ConsultantSubjectsScalarWhereInput = {
+  AND?: Prisma.ConsultantSubjectsScalarWhereInput | Prisma.ConsultantSubjectsScalarWhereInput[]
+  OR?: Prisma.ConsultantSubjectsScalarWhereInput[]
+  NOT?: Prisma.ConsultantSubjectsScalarWhereInput | Prisma.ConsultantSubjectsScalarWhereInput[]
+  consultant_id?: Prisma.UuidFilter<"ConsultantSubjects"> | string
+  subject_id?: Prisma.StringFilter<"ConsultantSubjects"> | string
+  assigned_by?: Prisma.UuidNullableFilter<"ConsultantSubjects"> | string | null
+  assigned_at?: Prisma.DateTimeFilter<"ConsultantSubjects"> | Date | string
+}
+
+export type ConsultantSubjectsCreateWithoutSubjectInput = {
+  assigned_at?: Date | string
+  consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutSubjectsInput
+  assignedByUser?: Prisma.AppUsersCreateNestedOneWithoutAssignedConsultantSubjectsInput
 }
 
 export type ConsultantSubjectsUncheckedCreateWithoutSubjectInput = {
@@ -425,20 +517,10 @@ export type ConsultantSubjectsUpdateManyWithWhereWithoutSubjectInput = {
   data: Prisma.XOR<Prisma.ConsultantSubjectsUpdateManyMutationInput, Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutSubjectInput>
 }
 
-export type ConsultantSubjectsScalarWhereInput = {
-  AND?: Prisma.ConsultantSubjectsScalarWhereInput | Prisma.ConsultantSubjectsScalarWhereInput[]
-  OR?: Prisma.ConsultantSubjectsScalarWhereInput[]
-  NOT?: Prisma.ConsultantSubjectsScalarWhereInput | Prisma.ConsultantSubjectsScalarWhereInput[]
-  consultant_id?: Prisma.UuidFilter<"ConsultantSubjects"> | string
-  subject_id?: Prisma.StringFilter<"ConsultantSubjects"> | string
-  assigned_by?: Prisma.UuidNullableFilter<"ConsultantSubjects"> | string | null
-  assigned_at?: Prisma.DateTimeFilter<"ConsultantSubjects"> | Date | string
-}
-
 export type ConsultantSubjectsCreateWithoutConsultantInput = {
-  assigned_by?: string | null
   assigned_at?: Date | string
   subject: Prisma.ConsultationSubjectsCreateNestedOneWithoutConsultant_linksInput
+  assignedByUser?: Prisma.AppUsersCreateNestedOneWithoutAssignedConsultantSubjectsInput
 }
 
 export type ConsultantSubjectsUncheckedCreateWithoutConsultantInput = {
@@ -473,6 +555,30 @@ export type ConsultantSubjectsUpdateManyWithWhereWithoutConsultantInput = {
   data: Prisma.XOR<Prisma.ConsultantSubjectsUpdateManyMutationInput, Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutConsultantInput>
 }
 
+export type ConsultantSubjectsCreateManyAssignedByUserInput = {
+  consultant_id: string
+  subject_id: string
+  assigned_at?: Date | string
+}
+
+export type ConsultantSubjectsUpdateWithoutAssignedByUserInput = {
+  assigned_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutSubjectsNestedInput
+  subject?: Prisma.ConsultationSubjectsUpdateOneRequiredWithoutConsultant_linksNestedInput
+}
+
+export type ConsultantSubjectsUncheckedUpdateWithoutAssignedByUserInput = {
+  consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
+  subject_id?: Prisma.StringFieldUpdateOperationsInput | string
+  assigned_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserInput = {
+  consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
+  subject_id?: Prisma.StringFieldUpdateOperationsInput | string
+  assigned_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 export type ConsultantSubjectsCreateManySubjectInput = {
   consultant_id: string
   assigned_by?: string | null
@@ -480,9 +586,9 @@ export type ConsultantSubjectsCreateManySubjectInput = {
 }
 
 export type ConsultantSubjectsUpdateWithoutSubjectInput = {
-  assigned_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assigned_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutSubjectsNestedInput
+  assignedByUser?: Prisma.AppUsersUpdateOneWithoutAssignedConsultantSubjectsNestedInput
 }
 
 export type ConsultantSubjectsUncheckedUpdateWithoutSubjectInput = {
@@ -504,9 +610,9 @@ export type ConsultantSubjectsCreateManyConsultantInput = {
 }
 
 export type ConsultantSubjectsUpdateWithoutConsultantInput = {
-  assigned_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   assigned_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   subject?: Prisma.ConsultationSubjectsUpdateOneRequiredWithoutConsultant_linksNestedInput
+  assignedByUser?: Prisma.AppUsersUpdateOneWithoutAssignedConsultantSubjectsNestedInput
 }
 
 export type ConsultantSubjectsUncheckedUpdateWithoutConsultantInput = {
@@ -530,6 +636,7 @@ export type ConsultantSubjectsSelect<ExtArgs extends runtime.Types.Extensions.In
   assigned_at?: boolean
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   subject?: boolean | Prisma.ConsultationSubjectsDefaultArgs<ExtArgs>
+  assignedByUser?: boolean | Prisma.ConsultantSubjects$assignedByUserArgs<ExtArgs>
 }, ExtArgs["result"]["consultantSubjects"]>
 
 export type ConsultantSubjectsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -539,6 +646,7 @@ export type ConsultantSubjectsSelectCreateManyAndReturn<ExtArgs extends runtime.
   assigned_at?: boolean
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   subject?: boolean | Prisma.ConsultationSubjectsDefaultArgs<ExtArgs>
+  assignedByUser?: boolean | Prisma.ConsultantSubjects$assignedByUserArgs<ExtArgs>
 }, ExtArgs["result"]["consultantSubjects"]>
 
 export type ConsultantSubjectsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -548,6 +656,7 @@ export type ConsultantSubjectsSelectUpdateManyAndReturn<ExtArgs extends runtime.
   assigned_at?: boolean
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   subject?: boolean | Prisma.ConsultationSubjectsDefaultArgs<ExtArgs>
+  assignedByUser?: boolean | Prisma.ConsultantSubjects$assignedByUserArgs<ExtArgs>
 }, ExtArgs["result"]["consultantSubjects"]>
 
 export type ConsultantSubjectsSelectScalar = {
@@ -561,14 +670,17 @@ export type ConsultantSubjectsOmit<ExtArgs extends runtime.Types.Extensions.Inte
 export type ConsultantSubjectsInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   subject?: boolean | Prisma.ConsultationSubjectsDefaultArgs<ExtArgs>
+  assignedByUser?: boolean | Prisma.ConsultantSubjects$assignedByUserArgs<ExtArgs>
 }
 export type ConsultantSubjectsIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   subject?: boolean | Prisma.ConsultationSubjectsDefaultArgs<ExtArgs>
+  assignedByUser?: boolean | Prisma.ConsultantSubjects$assignedByUserArgs<ExtArgs>
 }
 export type ConsultantSubjectsIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   subject?: boolean | Prisma.ConsultationSubjectsDefaultArgs<ExtArgs>
+  assignedByUser?: boolean | Prisma.ConsultantSubjects$assignedByUserArgs<ExtArgs>
 }
 
 export type $ConsultantSubjectsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -576,6 +688,7 @@ export type $ConsultantSubjectsPayload<ExtArgs extends runtime.Types.Extensions.
   objects: {
     consultant: Prisma.$ConsultantProfilesPayload<ExtArgs>
     subject: Prisma.$ConsultationSubjectsPayload<ExtArgs>
+    assignedByUser: Prisma.$AppUsersPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     consultant_id: string
@@ -978,6 +1091,7 @@ export interface Prisma__ConsultantSubjectsClient<T, Null = never, ExtArgs exten
   readonly [Symbol.toStringTag]: "PrismaPromise"
   consultant<T extends Prisma.ConsultantProfilesDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultantProfilesDefaultArgs<ExtArgs>>): Prisma.Prisma__ConsultantProfilesClient<runtime.Types.Result.GetResult<Prisma.$ConsultantProfilesPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   subject<T extends Prisma.ConsultationSubjectsDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultationSubjectsDefaultArgs<ExtArgs>>): Prisma.Prisma__ConsultationSubjectsClient<runtime.Types.Result.GetResult<Prisma.$ConsultationSubjectsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  assignedByUser<T extends Prisma.ConsultantSubjects$assignedByUserArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultantSubjects$assignedByUserArgs<ExtArgs>>): Prisma.Prisma__AppUsersClient<runtime.Types.Result.GetResult<Prisma.$AppUsersPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1409,6 +1523,25 @@ export type ConsultantSubjectsDeleteManyArgs<ExtArgs extends runtime.Types.Exten
    * Limit how many ConsultantSubjects to delete.
    */
   limit?: number
+}
+
+/**
+ * ConsultantSubjects.assignedByUser
+ */
+export type ConsultantSubjects$assignedByUserArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AppUsers
+   */
+  select?: Prisma.AppUsersSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AppUsers
+   */
+  omit?: Prisma.AppUsersOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AppUsersInclude<ExtArgs> | null
+  where?: Prisma.AppUsersWhereInput
 }
 
 /**

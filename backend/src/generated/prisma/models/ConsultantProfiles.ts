@@ -265,6 +265,7 @@ export type ConsultantProfilesWhereInput = {
   assigned_sessions?: Prisma.ConsultationSessionsListRelationFilter
   subjects?: Prisma.ConsultantSubjectsListRelationFilter
   working_hours?: Prisma.ConsultantWorkingHoursListRelationFilter
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsListRelationFilter
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsListRelationFilter
   schedule_history?: Prisma.ConsultantScheduleHistoryListRelationFilter
   conflicts?: Prisma.ConsultationScheduleConflictsListRelationFilter
@@ -286,6 +287,7 @@ export type ConsultantProfilesOrderByWithRelationInput = {
   assigned_sessions?: Prisma.ConsultationSessionsOrderByRelationAggregateInput
   subjects?: Prisma.ConsultantSubjectsOrderByRelationAggregateInput
   working_hours?: Prisma.ConsultantWorkingHoursOrderByRelationAggregateInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsOrderByRelationAggregateInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsOrderByRelationAggregateInput
   schedule_history?: Prisma.ConsultantScheduleHistoryOrderByRelationAggregateInput
   conflicts?: Prisma.ConsultationScheduleConflictsOrderByRelationAggregateInput
@@ -310,6 +312,7 @@ export type ConsultantProfilesWhereUniqueInput = Prisma.AtLeast<{
   assigned_sessions?: Prisma.ConsultationSessionsListRelationFilter
   subjects?: Prisma.ConsultantSubjectsListRelationFilter
   working_hours?: Prisma.ConsultantWorkingHoursListRelationFilter
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsListRelationFilter
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsListRelationFilter
   schedule_history?: Prisma.ConsultantScheduleHistoryListRelationFilter
   conflicts?: Prisma.ConsultationScheduleConflictsListRelationFilter
@@ -363,6 +366,7 @@ export type ConsultantProfilesCreateInput = {
   assigned_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsCreateNestedManyWithoutConsultantInput
@@ -382,6 +386,7 @@ export type ConsultantProfilesUncheckedCreateInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutConsultantInput
@@ -401,6 +406,7 @@ export type ConsultantProfilesUpdateInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUpdateManyWithoutConsultantNestedInput
@@ -420,6 +426,7 @@ export type ConsultantProfilesUncheckedUpdateInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutConsultantNestedInput
@@ -635,6 +642,20 @@ export type ConsultantProfilesUpdateOneRequiredWithoutWorking_hoursNestedInput =
   update?: Prisma.XOR<Prisma.XOR<Prisma.ConsultantProfilesUpdateToOneWithWhereWithoutWorking_hoursInput, Prisma.ConsultantProfilesUpdateWithoutWorking_hoursInput>, Prisma.ConsultantProfilesUncheckedUpdateWithoutWorking_hoursInput>
 }
 
+export type ConsultantProfilesCreateNestedOneWithoutSchedule_periodsInput = {
+  create?: Prisma.XOR<Prisma.ConsultantProfilesCreateWithoutSchedule_periodsInput, Prisma.ConsultantProfilesUncheckedCreateWithoutSchedule_periodsInput>
+  connectOrCreate?: Prisma.ConsultantProfilesCreateOrConnectWithoutSchedule_periodsInput
+  connect?: Prisma.ConsultantProfilesWhereUniqueInput
+}
+
+export type ConsultantProfilesUpdateOneRequiredWithoutSchedule_periodsNestedInput = {
+  create?: Prisma.XOR<Prisma.ConsultantProfilesCreateWithoutSchedule_periodsInput, Prisma.ConsultantProfilesUncheckedCreateWithoutSchedule_periodsInput>
+  connectOrCreate?: Prisma.ConsultantProfilesCreateOrConnectWithoutSchedule_periodsInput
+  upsert?: Prisma.ConsultantProfilesUpsertWithoutSchedule_periodsInput
+  connect?: Prisma.ConsultantProfilesWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ConsultantProfilesUpdateToOneWithWhereWithoutSchedule_periodsInput, Prisma.ConsultantProfilesUpdateWithoutSchedule_periodsInput>, Prisma.ConsultantProfilesUncheckedUpdateWithoutSchedule_periodsInput>
+}
+
 export type ConsultantProfilesCreateNestedOneWithoutSchedule_requestsInput = {
   create?: Prisma.XOR<Prisma.ConsultantProfilesCreateWithoutSchedule_requestsInput, Prisma.ConsultantProfilesUncheckedCreateWithoutSchedule_requestsInput>
   connectOrCreate?: Prisma.ConsultantProfilesCreateOrConnectWithoutSchedule_requestsInput
@@ -690,6 +711,7 @@ export type ConsultantProfilesCreateWithoutUserInput = {
   assigned_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsCreateNestedManyWithoutConsultantInput
@@ -708,6 +730,7 @@ export type ConsultantProfilesUncheckedCreateWithoutUserInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutConsultantInput
@@ -742,6 +765,7 @@ export type ConsultantProfilesUpdateWithoutUserInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUpdateManyWithoutConsultantNestedInput
@@ -760,6 +784,7 @@ export type ConsultantProfilesUncheckedUpdateWithoutUserInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutConsultantNestedInput
@@ -778,6 +803,7 @@ export type ConsultantProfilesCreateWithoutApplicationInput = {
   assigned_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsCreateNestedManyWithoutConsultantInput
@@ -796,6 +822,7 @@ export type ConsultantProfilesUncheckedCreateWithoutApplicationInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutConsultantInput
@@ -830,6 +857,7 @@ export type ConsultantProfilesUpdateWithoutApplicationInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUpdateManyWithoutConsultantNestedInput
@@ -848,6 +876,7 @@ export type ConsultantProfilesUncheckedUpdateWithoutApplicationInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutConsultantNestedInput
@@ -866,6 +895,7 @@ export type ConsultantProfilesCreateWithoutAssigned_sessionsInput = {
   user: Prisma.AppUsersCreateNestedOneWithoutConsultantProfileInput
   subjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsCreateNestedManyWithoutConsultantInput
@@ -884,6 +914,7 @@ export type ConsultantProfilesUncheckedCreateWithoutAssigned_sessionsInput = {
   updated_at?: Date | string
   subjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutConsultantInput
@@ -918,6 +949,7 @@ export type ConsultantProfilesUpdateWithoutAssigned_sessionsInput = {
   user?: Prisma.AppUsersUpdateOneRequiredWithoutConsultantProfileNestedInput
   subjects?: Prisma.ConsultantSubjectsUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUpdateManyWithoutConsultantNestedInput
@@ -936,6 +968,7 @@ export type ConsultantProfilesUncheckedUpdateWithoutAssigned_sessionsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   subjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutConsultantNestedInput
@@ -954,6 +987,7 @@ export type ConsultantProfilesCreateWithoutSubjectsInput = {
   user: Prisma.AppUsersCreateNestedOneWithoutConsultantProfileInput
   assigned_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutAssigned_consultantInput
   working_hours?: Prisma.ConsultantWorkingHoursCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsCreateNestedManyWithoutConsultantInput
@@ -972,6 +1006,7 @@ export type ConsultantProfilesUncheckedCreateWithoutSubjectsInput = {
   updated_at?: Date | string
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutAssigned_consultantInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutConsultantInput
@@ -1006,6 +1041,7 @@ export type ConsultantProfilesUpdateWithoutSubjectsInput = {
   user?: Prisma.AppUsersUpdateOneRequiredWithoutConsultantProfileNestedInput
   assigned_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutAssigned_consultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUpdateManyWithoutConsultantNestedInput
@@ -1024,6 +1060,7 @@ export type ConsultantProfilesUncheckedUpdateWithoutSubjectsInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutAssigned_consultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutConsultantNestedInput
@@ -1042,6 +1079,7 @@ export type ConsultantProfilesCreateWithoutWorking_hoursInput = {
   user: Prisma.AppUsersCreateNestedOneWithoutConsultantProfileInput
   assigned_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsCreateNestedManyWithoutConsultantInput
@@ -1060,6 +1098,7 @@ export type ConsultantProfilesUncheckedCreateWithoutWorking_hoursInput = {
   updated_at?: Date | string
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutConsultantInput
@@ -1094,6 +1133,7 @@ export type ConsultantProfilesUpdateWithoutWorking_hoursInput = {
   user?: Prisma.AppUsersUpdateOneRequiredWithoutConsultantProfileNestedInput
   assigned_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUpdateManyWithoutConsultantNestedInput
@@ -1112,6 +1152,99 @@ export type ConsultantProfilesUncheckedUpdateWithoutWorking_hoursInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedUpdateManyWithoutConsultantNestedInput
+  schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutConsultantNestedInput
+  schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutConsultantNestedInput
+  conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutConsultantNestedInput
+}
+
+export type ConsultantProfilesCreateWithoutSchedule_periodsInput = {
+  full_name: string
+  email: string
+  phone_number: string
+  age?: number | null
+  schedule_revision?: bigint | number
+  active?: boolean
+  created_at?: Date | string
+  updated_at?: Date | string
+  application: Prisma.ConsultantApplicationsCreateNestedOneWithoutProfileInput
+  user: Prisma.AppUsersCreateNestedOneWithoutConsultantProfileInput
+  assigned_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutAssigned_consultantInput
+  subjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutConsultantInput
+  working_hours?: Prisma.ConsultantWorkingHoursCreateNestedManyWithoutConsultantInput
+  schedule_requests?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutConsultantInput
+  schedule_history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutConsultantInput
+  conflicts?: Prisma.ConsultationScheduleConflictsCreateNestedManyWithoutConsultantInput
+}
+
+export type ConsultantProfilesUncheckedCreateWithoutSchedule_periodsInput = {
+  user_id: string
+  application_id: string
+  full_name: string
+  email: string
+  phone_number: string
+  age?: number | null
+  schedule_revision?: bigint | number
+  active?: boolean
+  created_at?: Date | string
+  updated_at?: Date | string
+  assigned_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutAssigned_consultantInput
+  subjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutConsultantInput
+  working_hours?: Prisma.ConsultantWorkingHoursUncheckedCreateNestedManyWithoutConsultantInput
+  schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutConsultantInput
+  schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutConsultantInput
+  conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutConsultantInput
+}
+
+export type ConsultantProfilesCreateOrConnectWithoutSchedule_periodsInput = {
+  where: Prisma.ConsultantProfilesWhereUniqueInput
+  create: Prisma.XOR<Prisma.ConsultantProfilesCreateWithoutSchedule_periodsInput, Prisma.ConsultantProfilesUncheckedCreateWithoutSchedule_periodsInput>
+}
+
+export type ConsultantProfilesUpsertWithoutSchedule_periodsInput = {
+  update: Prisma.XOR<Prisma.ConsultantProfilesUpdateWithoutSchedule_periodsInput, Prisma.ConsultantProfilesUncheckedUpdateWithoutSchedule_periodsInput>
+  create: Prisma.XOR<Prisma.ConsultantProfilesCreateWithoutSchedule_periodsInput, Prisma.ConsultantProfilesUncheckedCreateWithoutSchedule_periodsInput>
+  where?: Prisma.ConsultantProfilesWhereInput
+}
+
+export type ConsultantProfilesUpdateToOneWithWhereWithoutSchedule_periodsInput = {
+  where?: Prisma.ConsultantProfilesWhereInput
+  data: Prisma.XOR<Prisma.ConsultantProfilesUpdateWithoutSchedule_periodsInput, Prisma.ConsultantProfilesUncheckedUpdateWithoutSchedule_periodsInput>
+}
+
+export type ConsultantProfilesUpdateWithoutSchedule_periodsInput = {
+  full_name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  phone_number?: Prisma.StringFieldUpdateOperationsInput | string
+  age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  application?: Prisma.ConsultantApplicationsUpdateOneRequiredWithoutProfileNestedInput
+  user?: Prisma.AppUsersUpdateOneRequiredWithoutConsultantProfileNestedInput
+  assigned_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutAssigned_consultantNestedInput
+  subjects?: Prisma.ConsultantSubjectsUpdateManyWithoutConsultantNestedInput
+  working_hours?: Prisma.ConsultantWorkingHoursUpdateManyWithoutConsultantNestedInput
+  schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutConsultantNestedInput
+  schedule_history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutConsultantNestedInput
+  conflicts?: Prisma.ConsultationScheduleConflictsUpdateManyWithoutConsultantNestedInput
+}
+
+export type ConsultantProfilesUncheckedUpdateWithoutSchedule_periodsInput = {
+  user_id?: Prisma.StringFieldUpdateOperationsInput | string
+  application_id?: Prisma.StringFieldUpdateOperationsInput | string
+  full_name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  phone_number?: Prisma.StringFieldUpdateOperationsInput | string
+  age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  assigned_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutAssigned_consultantNestedInput
+  subjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutConsultantNestedInput
+  working_hours?: Prisma.ConsultantWorkingHoursUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutConsultantNestedInput
@@ -1131,6 +1264,7 @@ export type ConsultantProfilesCreateWithoutSchedule_requestsInput = {
   assigned_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsCreateNestedManyWithoutConsultantInput
 }
@@ -1149,6 +1283,7 @@ export type ConsultantProfilesUncheckedCreateWithoutSchedule_requestsInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutConsultantInput
 }
@@ -1183,6 +1318,7 @@ export type ConsultantProfilesUpdateWithoutSchedule_requestsInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUpdateManyWithoutConsultantNestedInput
 }
@@ -1201,6 +1337,7 @@ export type ConsultantProfilesUncheckedUpdateWithoutSchedule_requestsInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutConsultantNestedInput
 }
@@ -1219,6 +1356,7 @@ export type ConsultantProfilesCreateWithoutSchedule_historyInput = {
   assigned_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsCreateNestedManyWithoutConsultantInput
 }
@@ -1237,6 +1375,7 @@ export type ConsultantProfilesUncheckedCreateWithoutSchedule_historyInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutConsultantInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutConsultantInput
 }
@@ -1271,6 +1410,7 @@ export type ConsultantProfilesUpdateWithoutSchedule_historyInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUpdateManyWithoutConsultantNestedInput
 }
@@ -1289,6 +1429,7 @@ export type ConsultantProfilesUncheckedUpdateWithoutSchedule_historyInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutConsultantNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutConsultantNestedInput
 }
@@ -1307,6 +1448,7 @@ export type ConsultantProfilesCreateWithoutConflictsInput = {
   assigned_sessions?: Prisma.ConsultationSessionsCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutConsultantInput
 }
@@ -1325,6 +1467,7 @@ export type ConsultantProfilesUncheckedCreateWithoutConflictsInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedCreateNestedManyWithoutAssigned_consultantInput
   subjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutConsultantInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedCreateNestedManyWithoutConsultantInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutConsultantInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutConsultantInput
 }
@@ -1359,6 +1502,7 @@ export type ConsultantProfilesUpdateWithoutConflictsInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutConsultantNestedInput
 }
@@ -1377,6 +1521,7 @@ export type ConsultantProfilesUncheckedUpdateWithoutConflictsInput = {
   assigned_sessions?: Prisma.ConsultationSessionsUncheckedUpdateManyWithoutAssigned_consultantNestedInput
   subjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutConsultantNestedInput
   working_hours?: Prisma.ConsultantWorkingHoursUncheckedUpdateManyWithoutConsultantNestedInput
+  schedule_periods?: Prisma.ConsultantSchedulePeriodsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_requests?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutConsultantNestedInput
   schedule_history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutConsultantNestedInput
 }
@@ -1390,6 +1535,7 @@ export type ConsultantProfilesCountOutputType = {
   assigned_sessions: number
   subjects: number
   working_hours: number
+  schedule_periods: number
   schedule_requests: number
   schedule_history: number
   conflicts: number
@@ -1399,6 +1545,7 @@ export type ConsultantProfilesCountOutputTypeSelect<ExtArgs extends runtime.Type
   assigned_sessions?: boolean | ConsultantProfilesCountOutputTypeCountAssigned_sessionsArgs
   subjects?: boolean | ConsultantProfilesCountOutputTypeCountSubjectsArgs
   working_hours?: boolean | ConsultantProfilesCountOutputTypeCountWorking_hoursArgs
+  schedule_periods?: boolean | ConsultantProfilesCountOutputTypeCountSchedule_periodsArgs
   schedule_requests?: boolean | ConsultantProfilesCountOutputTypeCountSchedule_requestsArgs
   schedule_history?: boolean | ConsultantProfilesCountOutputTypeCountSchedule_historyArgs
   conflicts?: boolean | ConsultantProfilesCountOutputTypeCountConflictsArgs
@@ -1433,6 +1580,13 @@ export type ConsultantProfilesCountOutputTypeCountSubjectsArgs<ExtArgs extends r
  */
 export type ConsultantProfilesCountOutputTypeCountWorking_hoursArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.ConsultantWorkingHoursWhereInput
+}
+
+/**
+ * ConsultantProfilesCountOutputType without action
+ */
+export type ConsultantProfilesCountOutputTypeCountSchedule_periodsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ConsultantSchedulePeriodsWhereInput
 }
 
 /**
@@ -1473,6 +1627,7 @@ export type ConsultantProfilesSelect<ExtArgs extends runtime.Types.Extensions.In
   assigned_sessions?: boolean | Prisma.ConsultantProfiles$assigned_sessionsArgs<ExtArgs>
   subjects?: boolean | Prisma.ConsultantProfiles$subjectsArgs<ExtArgs>
   working_hours?: boolean | Prisma.ConsultantProfiles$working_hoursArgs<ExtArgs>
+  schedule_periods?: boolean | Prisma.ConsultantProfiles$schedule_periodsArgs<ExtArgs>
   schedule_requests?: boolean | Prisma.ConsultantProfiles$schedule_requestsArgs<ExtArgs>
   schedule_history?: boolean | Prisma.ConsultantProfiles$schedule_historyArgs<ExtArgs>
   conflicts?: boolean | Prisma.ConsultantProfiles$conflictsArgs<ExtArgs>
@@ -1529,6 +1684,7 @@ export type ConsultantProfilesInclude<ExtArgs extends runtime.Types.Extensions.I
   assigned_sessions?: boolean | Prisma.ConsultantProfiles$assigned_sessionsArgs<ExtArgs>
   subjects?: boolean | Prisma.ConsultantProfiles$subjectsArgs<ExtArgs>
   working_hours?: boolean | Prisma.ConsultantProfiles$working_hoursArgs<ExtArgs>
+  schedule_periods?: boolean | Prisma.ConsultantProfiles$schedule_periodsArgs<ExtArgs>
   schedule_requests?: boolean | Prisma.ConsultantProfiles$schedule_requestsArgs<ExtArgs>
   schedule_history?: boolean | Prisma.ConsultantProfiles$schedule_historyArgs<ExtArgs>
   conflicts?: boolean | Prisma.ConsultantProfiles$conflictsArgs<ExtArgs>
@@ -1551,6 +1707,7 @@ export type $ConsultantProfilesPayload<ExtArgs extends runtime.Types.Extensions.
     assigned_sessions: Prisma.$ConsultationSessionsPayload<ExtArgs>[]
     subjects: Prisma.$ConsultantSubjectsPayload<ExtArgs>[]
     working_hours: Prisma.$ConsultantWorkingHoursPayload<ExtArgs>[]
+    schedule_periods: Prisma.$ConsultantSchedulePeriodsPayload<ExtArgs>[]
     schedule_requests: Prisma.$ConsultantScheduleChangeRequestsPayload<ExtArgs>[]
     schedule_history: Prisma.$ConsultantScheduleHistoryPayload<ExtArgs>[]
     conflicts: Prisma.$ConsultationScheduleConflictsPayload<ExtArgs>[]
@@ -1965,6 +2122,7 @@ export interface Prisma__ConsultantProfilesClient<T, Null = never, ExtArgs exten
   assigned_sessions<T extends Prisma.ConsultantProfiles$assigned_sessionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultantProfiles$assigned_sessionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConsultationSessionsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   subjects<T extends Prisma.ConsultantProfiles$subjectsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultantProfiles$subjectsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConsultantSubjectsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   working_hours<T extends Prisma.ConsultantProfiles$working_hoursArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultantProfiles$working_hoursArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConsultantWorkingHoursPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  schedule_periods<T extends Prisma.ConsultantProfiles$schedule_periodsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultantProfiles$schedule_periodsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConsultantSchedulePeriodsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   schedule_requests<T extends Prisma.ConsultantProfiles$schedule_requestsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultantProfiles$schedule_requestsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConsultantScheduleChangeRequestsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   schedule_history<T extends Prisma.ConsultantProfiles$schedule_historyArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultantProfiles$schedule_historyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConsultantScheduleHistoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   conflicts<T extends Prisma.ConsultantProfiles$conflictsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultantProfiles$conflictsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConsultationScheduleConflictsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -2477,6 +2635,30 @@ export type ConsultantProfiles$working_hoursArgs<ExtArgs extends runtime.Types.E
   take?: number
   skip?: number
   distinct?: Prisma.ConsultantWorkingHoursScalarFieldEnum | Prisma.ConsultantWorkingHoursScalarFieldEnum[]
+}
+
+/**
+ * ConsultantProfiles.schedule_periods
+ */
+export type ConsultantProfiles$schedule_periodsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ConsultantSchedulePeriods
+   */
+  select?: Prisma.ConsultantSchedulePeriodsSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ConsultantSchedulePeriods
+   */
+  omit?: Prisma.ConsultantSchedulePeriodsOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ConsultantSchedulePeriodsInclude<ExtArgs> | null
+  where?: Prisma.ConsultantSchedulePeriodsWhereInput
+  orderBy?: Prisma.ConsultantSchedulePeriodsOrderByWithRelationInput | Prisma.ConsultantSchedulePeriodsOrderByWithRelationInput[]
+  cursor?: Prisma.ConsultantSchedulePeriodsWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ConsultantSchedulePeriodsScalarFieldEnum | Prisma.ConsultantSchedulePeriodsScalarFieldEnum[]
 }
 
 /**

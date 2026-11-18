@@ -8,6 +8,12 @@ function assertRole(user, role, message) {
   if (!user.roles.includes(role)) throw consultationError(403, message)
 }
 
+function validateAvailabilityRange(query) {
+  if (query.through - query.from > 31 * 24 * 60 * 60 * 1000) {
+    throw consultationError(400, 'Availability ranges cannot exceed 31 days.')
+  }
+}
+
 export default class ConsultationsService {
   constructor(repository) {
     this.repository = repository
@@ -69,10 +75,19 @@ export default class ConsultationsService {
 
   async listAvailability(user, query) {
     assertRole(user, 'student', 'Student access is required.')
-    if (query.through - query.from > 31 * 24 * 60 * 60 * 1000) {
-      throw consultationError(400, 'Availability ranges cannot exceed 31 days.')
-    }
+    validateAvailabilityRange(query)
     return this.repository.listAvailability({
+      subjectIds: query.subject_ids,
+      from: query.from,
+      through: query.through,
+      durationMinutes: query.duration_minutes,
+    })
+  }
+
+  async listAvailabilityDates(user, query) {
+    assertRole(user, 'student', 'Student access is required.')
+    validateAvailabilityRange(query)
+    return this.repository.listAvailabilityDates({
       subjectIds: query.subject_ids,
       from: query.from,
       through: query.through,

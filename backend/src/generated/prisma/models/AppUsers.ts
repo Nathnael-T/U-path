@@ -228,6 +228,7 @@ export type AppUsersWhereInput = {
   receivedNotifications?: Prisma.InAppNotificationsListRelationFilter
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsListRelationFilter
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryListRelationFilter
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsListRelationFilter
 }
 
 export type AppUsersOrderByWithRelationInput = {
@@ -261,6 +262,7 @@ export type AppUsersOrderByWithRelationInput = {
   receivedNotifications?: Prisma.InAppNotificationsOrderByRelationAggregateInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsOrderByRelationAggregateInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryOrderByRelationAggregateInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsOrderByRelationAggregateInput
 }
 
 export type AppUsersWhereUniqueInput = Prisma.AtLeast<{
@@ -297,6 +299,7 @@ export type AppUsersWhereUniqueInput = Prisma.AtLeast<{
   receivedNotifications?: Prisma.InAppNotificationsListRelationFilter
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsListRelationFilter
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryListRelationFilter
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsListRelationFilter
 }, "id" | "normalized_email">
 
 export type AppUsersOrderByWithAggregationInput = {
@@ -358,6 +361,7 @@ export type AppUsersCreateInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateInput = {
@@ -391,6 +395,7 @@ export type AppUsersUncheckedCreateInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUpdateInput = {
@@ -424,6 +429,7 @@ export type AppUsersUpdateInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateInput = {
@@ -457,6 +463,7 @@ export type AppUsersUncheckedUpdateInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateManyInput = {
@@ -793,6 +800,22 @@ export type AppUsersUpdateOneRequiredWithoutConsultantProfileNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.AppUsersUpdateToOneWithWhereWithoutConsultantProfileInput, Prisma.AppUsersUpdateWithoutConsultantProfileInput>, Prisma.AppUsersUncheckedUpdateWithoutConsultantProfileInput>
 }
 
+export type AppUsersCreateNestedOneWithoutAssignedConsultantSubjectsInput = {
+  create?: Prisma.XOR<Prisma.AppUsersCreateWithoutAssignedConsultantSubjectsInput, Prisma.AppUsersUncheckedCreateWithoutAssignedConsultantSubjectsInput>
+  connectOrCreate?: Prisma.AppUsersCreateOrConnectWithoutAssignedConsultantSubjectsInput
+  connect?: Prisma.AppUsersWhereUniqueInput
+}
+
+export type AppUsersUpdateOneWithoutAssignedConsultantSubjectsNestedInput = {
+  create?: Prisma.XOR<Prisma.AppUsersCreateWithoutAssignedConsultantSubjectsInput, Prisma.AppUsersUncheckedCreateWithoutAssignedConsultantSubjectsInput>
+  connectOrCreate?: Prisma.AppUsersCreateOrConnectWithoutAssignedConsultantSubjectsInput
+  upsert?: Prisma.AppUsersUpsertWithoutAssignedConsultantSubjectsInput
+  disconnect?: Prisma.AppUsersWhereInput | boolean
+  delete?: Prisma.AppUsersWhereInput | boolean
+  connect?: Prisma.AppUsersWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AppUsersUpdateToOneWithWhereWithoutAssignedConsultantSubjectsInput, Prisma.AppUsersUpdateWithoutAssignedConsultantSubjectsInput>, Prisma.AppUsersUncheckedUpdateWithoutAssignedConsultantSubjectsInput>
+}
+
 export type AppUsersCreateNestedOneWithoutReviewedScheduleChangesInput = {
   create?: Prisma.XOR<Prisma.AppUsersCreateWithoutReviewedScheduleChangesInput, Prisma.AppUsersUncheckedCreateWithoutReviewedScheduleChangesInput>
   connectOrCreate?: Prisma.AppUsersCreateOrConnectWithoutReviewedScheduleChangesInput
@@ -899,6 +922,7 @@ export type AppUsersCreateWithoutProfileInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutProfileInput = {
@@ -931,6 +955,7 @@ export type AppUsersUncheckedCreateWithoutProfileInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutProfileInput = {
@@ -979,6 +1004,7 @@ export type AppUsersUpdateWithoutProfileInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutProfileInput = {
@@ -1011,6 +1037,7 @@ export type AppUsersUncheckedUpdateWithoutProfileInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutRolesInput = {
@@ -1043,6 +1070,7 @@ export type AppUsersCreateWithoutRolesInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutRolesInput = {
@@ -1075,6 +1103,7 @@ export type AppUsersUncheckedCreateWithoutRolesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutRolesInput = {
@@ -1123,6 +1152,7 @@ export type AppUsersUpdateWithoutRolesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutRolesInput = {
@@ -1155,6 +1185,7 @@ export type AppUsersUncheckedUpdateWithoutRolesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutSessionsInput = {
@@ -1187,6 +1218,7 @@ export type AppUsersCreateWithoutSessionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutSessionsInput = {
@@ -1219,6 +1251,7 @@ export type AppUsersUncheckedCreateWithoutSessionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutSessionsInput = {
@@ -1267,6 +1300,7 @@ export type AppUsersUpdateWithoutSessionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutSessionsInput = {
@@ -1299,6 +1333,7 @@ export type AppUsersUncheckedUpdateWithoutSessionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutPracticeAttemptsInput = {
@@ -1331,6 +1366,7 @@ export type AppUsersCreateWithoutPracticeAttemptsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutPracticeAttemptsInput = {
@@ -1363,6 +1399,7 @@ export type AppUsersUncheckedCreateWithoutPracticeAttemptsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutPracticeAttemptsInput = {
@@ -1411,6 +1448,7 @@ export type AppUsersUpdateWithoutPracticeAttemptsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutPracticeAttemptsInput = {
@@ -1443,6 +1481,7 @@ export type AppUsersUncheckedUpdateWithoutPracticeAttemptsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutOpportunityApplicationsInput = {
@@ -1475,6 +1514,7 @@ export type AppUsersCreateWithoutOpportunityApplicationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutOpportunityApplicationsInput = {
@@ -1507,6 +1547,7 @@ export type AppUsersUncheckedCreateWithoutOpportunityApplicationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutOpportunityApplicationsInput = {
@@ -1555,6 +1596,7 @@ export type AppUsersUpdateWithoutOpportunityApplicationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutOpportunityApplicationsInput = {
@@ -1587,6 +1629,7 @@ export type AppUsersUncheckedUpdateWithoutOpportunityApplicationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutConsultationRequestsInput = {
@@ -1619,6 +1662,7 @@ export type AppUsersCreateWithoutConsultationRequestsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutConsultationRequestsInput = {
@@ -1651,6 +1695,7 @@ export type AppUsersUncheckedCreateWithoutConsultationRequestsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutConsultationRequestsInput = {
@@ -1699,6 +1744,7 @@ export type AppUsersUpdateWithoutConsultationRequestsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutConsultationRequestsInput = {
@@ -1731,6 +1777,7 @@ export type AppUsersUncheckedUpdateWithoutConsultationRequestsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutOpportunityBookmarksInput = {
@@ -1763,6 +1810,7 @@ export type AppUsersCreateWithoutOpportunityBookmarksInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutOpportunityBookmarksInput = {
@@ -1795,6 +1843,7 @@ export type AppUsersUncheckedCreateWithoutOpportunityBookmarksInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutOpportunityBookmarksInput = {
@@ -1843,6 +1892,7 @@ export type AppUsersUpdateWithoutOpportunityBookmarksInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutOpportunityBookmarksInput = {
@@ -1875,6 +1925,7 @@ export type AppUsersUncheckedUpdateWithoutOpportunityBookmarksInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutCreatedEssayExamplesInput = {
@@ -1907,6 +1958,7 @@ export type AppUsersCreateWithoutCreatedEssayExamplesInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutCreatedEssayExamplesInput = {
@@ -1939,6 +1991,7 @@ export type AppUsersUncheckedCreateWithoutCreatedEssayExamplesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutCreatedEssayExamplesInput = {
@@ -1976,6 +2029,7 @@ export type AppUsersCreateWithoutUpdatedEssayExamplesInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutUpdatedEssayExamplesInput = {
@@ -2008,6 +2062,7 @@ export type AppUsersUncheckedCreateWithoutUpdatedEssayExamplesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutUpdatedEssayExamplesInput = {
@@ -2056,6 +2111,7 @@ export type AppUsersUpdateWithoutCreatedEssayExamplesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutCreatedEssayExamplesInput = {
@@ -2088,6 +2144,7 @@ export type AppUsersUncheckedUpdateWithoutCreatedEssayExamplesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUpsertWithoutUpdatedEssayExamplesInput = {
@@ -2131,6 +2188,7 @@ export type AppUsersUpdateWithoutUpdatedEssayExamplesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutUpdatedEssayExamplesInput = {
@@ -2163,6 +2221,7 @@ export type AppUsersUncheckedUpdateWithoutUpdatedEssayExamplesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutCreatedPracticeQuestionsInput = {
@@ -2195,6 +2254,7 @@ export type AppUsersCreateWithoutCreatedPracticeQuestionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutCreatedPracticeQuestionsInput = {
@@ -2227,6 +2287,7 @@ export type AppUsersUncheckedCreateWithoutCreatedPracticeQuestionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutCreatedPracticeQuestionsInput = {
@@ -2264,6 +2325,7 @@ export type AppUsersCreateWithoutUpdatedPracticeQuestionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutUpdatedPracticeQuestionsInput = {
@@ -2296,6 +2358,7 @@ export type AppUsersUncheckedCreateWithoutUpdatedPracticeQuestionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutUpdatedPracticeQuestionsInput = {
@@ -2344,6 +2407,7 @@ export type AppUsersUpdateWithoutCreatedPracticeQuestionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutCreatedPracticeQuestionsInput = {
@@ -2376,6 +2440,7 @@ export type AppUsersUncheckedUpdateWithoutCreatedPracticeQuestionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUpsertWithoutUpdatedPracticeQuestionsInput = {
@@ -2419,6 +2484,7 @@ export type AppUsersUpdateWithoutUpdatedPracticeQuestionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutUpdatedPracticeQuestionsInput = {
@@ -2451,6 +2517,7 @@ export type AppUsersUncheckedUpdateWithoutUpdatedPracticeQuestionsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutSubmittedConsultantApplicationsInput = {
@@ -2483,6 +2550,7 @@ export type AppUsersCreateWithoutSubmittedConsultantApplicationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutSubmittedConsultantApplicationsInput = {
@@ -2515,6 +2583,7 @@ export type AppUsersUncheckedCreateWithoutSubmittedConsultantApplicationsInput =
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutSubmittedConsultantApplicationsInput = {
@@ -2552,6 +2621,7 @@ export type AppUsersCreateWithoutReviewedConsultantApplicationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutReviewedConsultantApplicationsInput = {
@@ -2584,6 +2654,7 @@ export type AppUsersUncheckedCreateWithoutReviewedConsultantApplicationsInput = 
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutReviewedConsultantApplicationsInput = {
@@ -2632,6 +2703,7 @@ export type AppUsersUpdateWithoutSubmittedConsultantApplicationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutSubmittedConsultantApplicationsInput = {
@@ -2664,6 +2736,7 @@ export type AppUsersUncheckedUpdateWithoutSubmittedConsultantApplicationsInput =
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUpsertWithoutReviewedConsultantApplicationsInput = {
@@ -2707,6 +2780,7 @@ export type AppUsersUpdateWithoutReviewedConsultantApplicationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutReviewedConsultantApplicationsInput = {
@@ -2739,6 +2813,7 @@ export type AppUsersUncheckedUpdateWithoutReviewedConsultantApplicationsInput = 
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutCreatedConsultantInvitationsInput = {
@@ -2771,6 +2846,7 @@ export type AppUsersCreateWithoutCreatedConsultantInvitationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutCreatedConsultantInvitationsInput = {
@@ -2803,6 +2879,7 @@ export type AppUsersUncheckedCreateWithoutCreatedConsultantInvitationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutCreatedConsultantInvitationsInput = {
@@ -2851,6 +2928,7 @@ export type AppUsersUpdateWithoutCreatedConsultantInvitationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutCreatedConsultantInvitationsInput = {
@@ -2883,6 +2961,7 @@ export type AppUsersUncheckedUpdateWithoutCreatedConsultantInvitationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutConsultationEventsInput = {
@@ -2915,6 +2994,7 @@ export type AppUsersCreateWithoutConsultationEventsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutConsultationEventsInput = {
@@ -2947,6 +3027,7 @@ export type AppUsersUncheckedCreateWithoutConsultationEventsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutConsultationEventsInput = {
@@ -2995,6 +3076,7 @@ export type AppUsersUpdateWithoutConsultationEventsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutConsultationEventsInput = {
@@ -3027,6 +3109,7 @@ export type AppUsersUncheckedUpdateWithoutConsultationEventsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutConsultationMessagesInput = {
@@ -3059,6 +3142,7 @@ export type AppUsersCreateWithoutConsultationMessagesInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutConsultationMessagesInput = {
@@ -3091,6 +3175,7 @@ export type AppUsersUncheckedCreateWithoutConsultationMessagesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutConsultationMessagesInput = {
@@ -3139,6 +3224,7 @@ export type AppUsersUpdateWithoutConsultationMessagesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutConsultationMessagesInput = {
@@ -3171,6 +3257,7 @@ export type AppUsersUncheckedUpdateWithoutConsultationMessagesInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutConsultantProfileInput = {
@@ -3203,6 +3290,7 @@ export type AppUsersCreateWithoutConsultantProfileInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutConsultantProfileInput = {
@@ -3235,6 +3323,7 @@ export type AppUsersUncheckedCreateWithoutConsultantProfileInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutConsultantProfileInput = {
@@ -3283,6 +3372,7 @@ export type AppUsersUpdateWithoutConsultantProfileInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutConsultantProfileInput = {
@@ -3307,6 +3397,155 @@ export type AppUsersUncheckedUpdateWithoutConsultantProfileInput = {
   submittedConsultantApplications?: Prisma.ConsultantApplicationsUncheckedUpdateManyWithoutApplicantNestedInput
   reviewedConsultantApplications?: Prisma.ConsultantApplicationsUncheckedUpdateManyWithoutReviewerNestedInput
   createdConsultantInvitations?: Prisma.ConsultantInvitationsUncheckedUpdateManyWithoutCreatorNestedInput
+  consultationRequests?: Prisma.ConsultationRequestsUncheckedUpdateManyWithoutUserNestedInput
+  consultationEvents?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutActorNestedInput
+  consultationMessages?: Prisma.ConsultationMessagesUncheckedUpdateManyWithoutSenderNestedInput
+  requestedCancellations?: Prisma.ConsultationCancellationRequestsUncheckedUpdateManyWithoutRequesterNestedInput
+  decidedCancellations?: Prisma.ConsultationCancellationRequestsUncheckedUpdateManyWithoutDeciderNestedInput
+  receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
+  reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
+  scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
+}
+
+export type AppUsersCreateWithoutAssignedConsultantSubjectsInput = {
+  id?: string
+  email: string
+  normalized_email: string
+  password_hash: string
+  created_at?: Date | string
+  updated_at?: Date | string
+  email_verified_at?: Date | string | null
+  disabled_at?: Date | string | null
+  profile?: Prisma.ProfilesCreateNestedOneWithoutUserInput
+  roles?: Prisma.UserRolesCreateNestedManyWithoutUserInput
+  sessions?: Prisma.AuthSessionsCreateNestedManyWithoutUserInput
+  practiceAttempts?: Prisma.PracticeAttemptsCreateNestedManyWithoutUserInput
+  opportunityApplications?: Prisma.OpportunityApplicationsCreateNestedManyWithoutUserInput
+  opportunityBookmarks?: Prisma.OpportunityBookmarksCreateNestedManyWithoutUserInput
+  createdEssayExamples?: Prisma.EssayExamplesCreateNestedManyWithoutCreatorInput
+  updatedEssayExamples?: Prisma.EssayExamplesCreateNestedManyWithoutUpdaterInput
+  createdPracticeQuestions?: Prisma.PracticeQuestionContentCreateNestedManyWithoutCreatorInput
+  updatedPracticeQuestions?: Prisma.PracticeQuestionContentCreateNestedManyWithoutUpdaterInput
+  submittedConsultantApplications?: Prisma.ConsultantApplicationsCreateNestedManyWithoutApplicantInput
+  reviewedConsultantApplications?: Prisma.ConsultantApplicationsCreateNestedManyWithoutReviewerInput
+  createdConsultantInvitations?: Prisma.ConsultantInvitationsCreateNestedManyWithoutCreatorInput
+  consultantProfile?: Prisma.ConsultantProfilesCreateNestedOneWithoutUserInput
+  consultationRequests?: Prisma.ConsultationRequestsCreateNestedManyWithoutUserInput
+  consultationEvents?: Prisma.ConsultationSessionEventsCreateNestedManyWithoutActorInput
+  consultationMessages?: Prisma.ConsultationMessagesCreateNestedManyWithoutSenderInput
+  requestedCancellations?: Prisma.ConsultationCancellationRequestsCreateNestedManyWithoutRequesterInput
+  decidedCancellations?: Prisma.ConsultationCancellationRequestsCreateNestedManyWithoutDeciderInput
+  receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
+  reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
+  scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+}
+
+export type AppUsersUncheckedCreateWithoutAssignedConsultantSubjectsInput = {
+  id?: string
+  email: string
+  normalized_email: string
+  password_hash: string
+  created_at?: Date | string
+  updated_at?: Date | string
+  email_verified_at?: Date | string | null
+  disabled_at?: Date | string | null
+  profile?: Prisma.ProfilesUncheckedCreateNestedOneWithoutUserInput
+  roles?: Prisma.UserRolesUncheckedCreateNestedManyWithoutUserInput
+  sessions?: Prisma.AuthSessionsUncheckedCreateNestedManyWithoutUserInput
+  practiceAttempts?: Prisma.PracticeAttemptsUncheckedCreateNestedManyWithoutUserInput
+  opportunityApplications?: Prisma.OpportunityApplicationsUncheckedCreateNestedManyWithoutUserInput
+  opportunityBookmarks?: Prisma.OpportunityBookmarksUncheckedCreateNestedManyWithoutUserInput
+  createdEssayExamples?: Prisma.EssayExamplesUncheckedCreateNestedManyWithoutCreatorInput
+  updatedEssayExamples?: Prisma.EssayExamplesUncheckedCreateNestedManyWithoutUpdaterInput
+  createdPracticeQuestions?: Prisma.PracticeQuestionContentUncheckedCreateNestedManyWithoutCreatorInput
+  updatedPracticeQuestions?: Prisma.PracticeQuestionContentUncheckedCreateNestedManyWithoutUpdaterInput
+  submittedConsultantApplications?: Prisma.ConsultantApplicationsUncheckedCreateNestedManyWithoutApplicantInput
+  reviewedConsultantApplications?: Prisma.ConsultantApplicationsUncheckedCreateNestedManyWithoutReviewerInput
+  createdConsultantInvitations?: Prisma.ConsultantInvitationsUncheckedCreateNestedManyWithoutCreatorInput
+  consultantProfile?: Prisma.ConsultantProfilesUncheckedCreateNestedOneWithoutUserInput
+  consultationRequests?: Prisma.ConsultationRequestsUncheckedCreateNestedManyWithoutUserInput
+  consultationEvents?: Prisma.ConsultationSessionEventsUncheckedCreateNestedManyWithoutActorInput
+  consultationMessages?: Prisma.ConsultationMessagesUncheckedCreateNestedManyWithoutSenderInput
+  requestedCancellations?: Prisma.ConsultationCancellationRequestsUncheckedCreateNestedManyWithoutRequesterInput
+  decidedCancellations?: Prisma.ConsultationCancellationRequestsUncheckedCreateNestedManyWithoutDeciderInput
+  receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
+  reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
+  scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+}
+
+export type AppUsersCreateOrConnectWithoutAssignedConsultantSubjectsInput = {
+  where: Prisma.AppUsersWhereUniqueInput
+  create: Prisma.XOR<Prisma.AppUsersCreateWithoutAssignedConsultantSubjectsInput, Prisma.AppUsersUncheckedCreateWithoutAssignedConsultantSubjectsInput>
+}
+
+export type AppUsersUpsertWithoutAssignedConsultantSubjectsInput = {
+  update: Prisma.XOR<Prisma.AppUsersUpdateWithoutAssignedConsultantSubjectsInput, Prisma.AppUsersUncheckedUpdateWithoutAssignedConsultantSubjectsInput>
+  create: Prisma.XOR<Prisma.AppUsersCreateWithoutAssignedConsultantSubjectsInput, Prisma.AppUsersUncheckedCreateWithoutAssignedConsultantSubjectsInput>
+  where?: Prisma.AppUsersWhereInput
+}
+
+export type AppUsersUpdateToOneWithWhereWithoutAssignedConsultantSubjectsInput = {
+  where?: Prisma.AppUsersWhereInput
+  data: Prisma.XOR<Prisma.AppUsersUpdateWithoutAssignedConsultantSubjectsInput, Prisma.AppUsersUncheckedUpdateWithoutAssignedConsultantSubjectsInput>
+}
+
+export type AppUsersUpdateWithoutAssignedConsultantSubjectsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  normalized_email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.StringFieldUpdateOperationsInput | string
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  email_verified_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  disabled_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  profile?: Prisma.ProfilesUpdateOneWithoutUserNestedInput
+  roles?: Prisma.UserRolesUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.AuthSessionsUpdateManyWithoutUserNestedInput
+  practiceAttempts?: Prisma.PracticeAttemptsUpdateManyWithoutUserNestedInput
+  opportunityApplications?: Prisma.OpportunityApplicationsUpdateManyWithoutUserNestedInput
+  opportunityBookmarks?: Prisma.OpportunityBookmarksUpdateManyWithoutUserNestedInput
+  createdEssayExamples?: Prisma.EssayExamplesUpdateManyWithoutCreatorNestedInput
+  updatedEssayExamples?: Prisma.EssayExamplesUpdateManyWithoutUpdaterNestedInput
+  createdPracticeQuestions?: Prisma.PracticeQuestionContentUpdateManyWithoutCreatorNestedInput
+  updatedPracticeQuestions?: Prisma.PracticeQuestionContentUpdateManyWithoutUpdaterNestedInput
+  submittedConsultantApplications?: Prisma.ConsultantApplicationsUpdateManyWithoutApplicantNestedInput
+  reviewedConsultantApplications?: Prisma.ConsultantApplicationsUpdateManyWithoutReviewerNestedInput
+  createdConsultantInvitations?: Prisma.ConsultantInvitationsUpdateManyWithoutCreatorNestedInput
+  consultantProfile?: Prisma.ConsultantProfilesUpdateOneWithoutUserNestedInput
+  consultationRequests?: Prisma.ConsultationRequestsUpdateManyWithoutUserNestedInput
+  consultationEvents?: Prisma.ConsultationSessionEventsUpdateManyWithoutActorNestedInput
+  consultationMessages?: Prisma.ConsultationMessagesUpdateManyWithoutSenderNestedInput
+  requestedCancellations?: Prisma.ConsultationCancellationRequestsUpdateManyWithoutRequesterNestedInput
+  decidedCancellations?: Prisma.ConsultationCancellationRequestsUpdateManyWithoutDeciderNestedInput
+  receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
+  reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
+  scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+}
+
+export type AppUsersUncheckedUpdateWithoutAssignedConsultantSubjectsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  normalized_email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.StringFieldUpdateOperationsInput | string
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  email_verified_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  disabled_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  profile?: Prisma.ProfilesUncheckedUpdateOneWithoutUserNestedInput
+  roles?: Prisma.UserRolesUncheckedUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.AuthSessionsUncheckedUpdateManyWithoutUserNestedInput
+  practiceAttempts?: Prisma.PracticeAttemptsUncheckedUpdateManyWithoutUserNestedInput
+  opportunityApplications?: Prisma.OpportunityApplicationsUncheckedUpdateManyWithoutUserNestedInput
+  opportunityBookmarks?: Prisma.OpportunityBookmarksUncheckedUpdateManyWithoutUserNestedInput
+  createdEssayExamples?: Prisma.EssayExamplesUncheckedUpdateManyWithoutCreatorNestedInput
+  updatedEssayExamples?: Prisma.EssayExamplesUncheckedUpdateManyWithoutUpdaterNestedInput
+  createdPracticeQuestions?: Prisma.PracticeQuestionContentUncheckedUpdateManyWithoutCreatorNestedInput
+  updatedPracticeQuestions?: Prisma.PracticeQuestionContentUncheckedUpdateManyWithoutUpdaterNestedInput
+  submittedConsultantApplications?: Prisma.ConsultantApplicationsUncheckedUpdateManyWithoutApplicantNestedInput
+  reviewedConsultantApplications?: Prisma.ConsultantApplicationsUncheckedUpdateManyWithoutReviewerNestedInput
+  createdConsultantInvitations?: Prisma.ConsultantInvitationsUncheckedUpdateManyWithoutCreatorNestedInput
+  consultantProfile?: Prisma.ConsultantProfilesUncheckedUpdateOneWithoutUserNestedInput
   consultationRequests?: Prisma.ConsultationRequestsUncheckedUpdateManyWithoutUserNestedInput
   consultationEvents?: Prisma.ConsultationSessionEventsUncheckedUpdateManyWithoutActorNestedInput
   consultationMessages?: Prisma.ConsultationMessagesUncheckedUpdateManyWithoutSenderNestedInput
@@ -3347,6 +3586,7 @@ export type AppUsersCreateWithoutReviewedScheduleChangesInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsCreateNestedManyWithoutDeciderInput
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutReviewedScheduleChangesInput = {
@@ -3379,6 +3619,7 @@ export type AppUsersUncheckedCreateWithoutReviewedScheduleChangesInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsUncheckedCreateNestedManyWithoutDeciderInput
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutReviewedScheduleChangesInput = {
@@ -3427,6 +3668,7 @@ export type AppUsersUpdateWithoutReviewedScheduleChangesInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsUpdateManyWithoutDeciderNestedInput
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutReviewedScheduleChangesInput = {
@@ -3459,6 +3701,7 @@ export type AppUsersUncheckedUpdateWithoutReviewedScheduleChangesInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsUncheckedUpdateManyWithoutDeciderNestedInput
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutScheduleHistoryEventsInput = {
@@ -3491,6 +3734,7 @@ export type AppUsersCreateWithoutScheduleHistoryEventsInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsCreateNestedManyWithoutDeciderInput
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutScheduleHistoryEventsInput = {
@@ -3523,6 +3767,7 @@ export type AppUsersUncheckedCreateWithoutScheduleHistoryEventsInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsUncheckedCreateNestedManyWithoutDeciderInput
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutScheduleHistoryEventsInput = {
@@ -3571,6 +3816,7 @@ export type AppUsersUpdateWithoutScheduleHistoryEventsInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsUpdateManyWithoutDeciderNestedInput
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutScheduleHistoryEventsInput = {
@@ -3603,6 +3849,7 @@ export type AppUsersUncheckedUpdateWithoutScheduleHistoryEventsInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsUncheckedUpdateManyWithoutDeciderNestedInput
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutReceivedNotificationsInput = {
@@ -3635,6 +3882,7 @@ export type AppUsersCreateWithoutReceivedNotificationsInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsCreateNestedManyWithoutDeciderInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutReceivedNotificationsInput = {
@@ -3667,6 +3915,7 @@ export type AppUsersUncheckedCreateWithoutReceivedNotificationsInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsUncheckedCreateNestedManyWithoutDeciderInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutReceivedNotificationsInput = {
@@ -3715,6 +3964,7 @@ export type AppUsersUpdateWithoutReceivedNotificationsInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsUpdateManyWithoutDeciderNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutReceivedNotificationsInput = {
@@ -3747,6 +3997,7 @@ export type AppUsersUncheckedUpdateWithoutReceivedNotificationsInput = {
   decidedCancellations?: Prisma.ConsultationCancellationRequestsUncheckedUpdateManyWithoutDeciderNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersCreateWithoutRequestedCancellationsInput = {
@@ -3779,6 +4030,7 @@ export type AppUsersCreateWithoutRequestedCancellationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutRequestedCancellationsInput = {
@@ -3811,6 +4063,7 @@ export type AppUsersUncheckedCreateWithoutRequestedCancellationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutRequestedCancellationsInput = {
@@ -3848,6 +4101,7 @@ export type AppUsersCreateWithoutDecidedCancellationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersUncheckedCreateWithoutDecidedCancellationsInput = {
@@ -3880,6 +4134,7 @@ export type AppUsersUncheckedCreateWithoutDecidedCancellationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedCreateNestedManyWithoutRecipientInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedCreateNestedManyWithoutReviewerInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutActorInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedCreateNestedManyWithoutAssignedByUserInput
 }
 
 export type AppUsersCreateOrConnectWithoutDecidedCancellationsInput = {
@@ -3928,6 +4183,7 @@ export type AppUsersUpdateWithoutRequestedCancellationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutRequestedCancellationsInput = {
@@ -3960,6 +4216,7 @@ export type AppUsersUncheckedUpdateWithoutRequestedCancellationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUpsertWithoutDecidedCancellationsInput = {
@@ -4003,6 +4260,7 @@ export type AppUsersUpdateWithoutDecidedCancellationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUpdateManyWithoutAssignedByUserNestedInput
 }
 
 export type AppUsersUncheckedUpdateWithoutDecidedCancellationsInput = {
@@ -4035,6 +4293,7 @@ export type AppUsersUncheckedUpdateWithoutDecidedCancellationsInput = {
   receivedNotifications?: Prisma.InAppNotificationsUncheckedUpdateManyWithoutRecipientNestedInput
   reviewedScheduleChanges?: Prisma.ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerNestedInput
   scheduleHistoryEvents?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutActorNestedInput
+  assignedConsultantSubjects?: Prisma.ConsultantSubjectsUncheckedUpdateManyWithoutAssignedByUserNestedInput
 }
 
 
@@ -4063,6 +4322,7 @@ export type AppUsersCountOutputType = {
   receivedNotifications: number
   reviewedScheduleChanges: number
   scheduleHistoryEvents: number
+  assignedConsultantSubjects: number
 }
 
 export type AppUsersCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -4086,6 +4346,7 @@ export type AppUsersCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensio
   receivedNotifications?: boolean | AppUsersCountOutputTypeCountReceivedNotificationsArgs
   reviewedScheduleChanges?: boolean | AppUsersCountOutputTypeCountReviewedScheduleChangesArgs
   scheduleHistoryEvents?: boolean | AppUsersCountOutputTypeCountScheduleHistoryEventsArgs
+  assignedConsultantSubjects?: boolean | AppUsersCountOutputTypeCountAssignedConsultantSubjectsArgs
 }
 
 /**
@@ -4238,6 +4499,13 @@ export type AppUsersCountOutputTypeCountScheduleHistoryEventsArgs<ExtArgs extend
   where?: Prisma.ConsultantScheduleHistoryWhereInput
 }
 
+/**
+ * AppUsersCountOutputType without action
+ */
+export type AppUsersCountOutputTypeCountAssignedConsultantSubjectsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ConsultantSubjectsWhereInput
+}
+
 
 export type AppUsersSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -4270,6 +4538,7 @@ export type AppUsersSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   receivedNotifications?: boolean | Prisma.AppUsers$receivedNotificationsArgs<ExtArgs>
   reviewedScheduleChanges?: boolean | Prisma.AppUsers$reviewedScheduleChangesArgs<ExtArgs>
   scheduleHistoryEvents?: boolean | Prisma.AppUsers$scheduleHistoryEventsArgs<ExtArgs>
+  assignedConsultantSubjects?: boolean | Prisma.AppUsers$assignedConsultantSubjectsArgs<ExtArgs>
   _count?: boolean | Prisma.AppUsersCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["appUsers"]>
 
@@ -4330,6 +4599,7 @@ export type AppUsersInclude<ExtArgs extends runtime.Types.Extensions.InternalArg
   receivedNotifications?: boolean | Prisma.AppUsers$receivedNotificationsArgs<ExtArgs>
   reviewedScheduleChanges?: boolean | Prisma.AppUsers$reviewedScheduleChangesArgs<ExtArgs>
   scheduleHistoryEvents?: boolean | Prisma.AppUsers$scheduleHistoryEventsArgs<ExtArgs>
+  assignedConsultantSubjects?: boolean | Prisma.AppUsers$assignedConsultantSubjectsArgs<ExtArgs>
   _count?: boolean | Prisma.AppUsersCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type AppUsersIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -4360,6 +4630,7 @@ export type $AppUsersPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     receivedNotifications: Prisma.$InAppNotificationsPayload<ExtArgs>[]
     reviewedScheduleChanges: Prisma.$ConsultantScheduleChangeRequestsPayload<ExtArgs>[]
     scheduleHistoryEvents: Prisma.$ConsultantScheduleHistoryPayload<ExtArgs>[]
+    assignedConsultantSubjects: Prisma.$ConsultantSubjectsPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -4786,6 +5057,7 @@ export interface Prisma__AppUsersClient<T, Null = never, ExtArgs extends runtime
   receivedNotifications<T extends Prisma.AppUsers$receivedNotificationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AppUsers$receivedNotificationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$InAppNotificationsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   reviewedScheduleChanges<T extends Prisma.AppUsers$reviewedScheduleChangesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AppUsers$reviewedScheduleChangesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConsultantScheduleChangeRequestsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   scheduleHistoryEvents<T extends Prisma.AppUsers$scheduleHistoryEventsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AppUsers$scheduleHistoryEventsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConsultantScheduleHistoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  assignedConsultantSubjects<T extends Prisma.AppUsers$assignedConsultantSubjectsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AppUsers$assignedConsultantSubjectsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConsultantSubjectsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -5731,6 +6003,30 @@ export type AppUsers$scheduleHistoryEventsArgs<ExtArgs extends runtime.Types.Ext
   take?: number
   skip?: number
   distinct?: Prisma.ConsultantScheduleHistoryScalarFieldEnum | Prisma.ConsultantScheduleHistoryScalarFieldEnum[]
+}
+
+/**
+ * AppUsers.assignedConsultantSubjects
+ */
+export type AppUsers$assignedConsultantSubjectsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ConsultantSubjects
+   */
+  select?: Prisma.ConsultantSubjectsSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ConsultantSubjects
+   */
+  omit?: Prisma.ConsultantSubjectsOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ConsultantSubjectsInclude<ExtArgs> | null
+  where?: Prisma.ConsultantSubjectsWhereInput
+  orderBy?: Prisma.ConsultantSubjectsOrderByWithRelationInput | Prisma.ConsultantSubjectsOrderByWithRelationInput[]
+  cursor?: Prisma.ConsultantSubjectsWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ConsultantSubjectsScalarFieldEnum | Prisma.ConsultantSubjectsScalarFieldEnum[]
 }
 
 /**

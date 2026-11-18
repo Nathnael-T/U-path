@@ -82,6 +82,13 @@ export default function createConsultationsRouter(service, authService, config) 
   )
 
   router.get(
+    '/availability/dates',
+    requireAuthentication,
+    requireStudent,
+    validate(availabilityQuerySchema, 'query'),
+    controller.listAvailabilityDates,
+  )
+  router.get(
     '/availability',
     requireAuthentication,
     requireStudent,

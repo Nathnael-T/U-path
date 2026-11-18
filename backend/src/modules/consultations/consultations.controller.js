@@ -65,6 +65,12 @@ export function createConsultationsController(service) {
       response.json({ availability: await service.listAvailability(request.auth.user, request.validatedQuery) })
     },
 
+    listAvailabilityDates: async (request, response) => {
+      response.json({
+        dates: await service.listAvailabilityDates(request.auth.user, request.validatedQuery),
+      })
+    },
+
     createBooking: async (request, response) => {
       response.status(201).json({
         session: await service.createBooking(request.auth.user, request.validatedBody),

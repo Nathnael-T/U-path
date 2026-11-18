@@ -73,11 +73,13 @@ export const ModelName = {
   ConsultantProfiles: 'ConsultantProfiles',
   ConsultantSubjects: 'ConsultantSubjects',
   ConsultantWorkingHours: 'ConsultantWorkingHours',
+  ConsultantSchedulePeriods: 'ConsultantSchedulePeriods',
   ConsultantScheduleChangeRequests: 'ConsultantScheduleChangeRequests',
   ConsultantScheduleHistory: 'ConsultantScheduleHistory',
   ConsultationBookingSettings: 'ConsultationBookingSettings',
   ConsultationRequestSubjects: 'ConsultationRequestSubjects',
   ConsultationScheduleConflicts: 'ConsultationScheduleConflicts',
+  ConsultationScheduleConflictPreferences: 'ConsultationScheduleConflictPreferences',
   InAppNotifications: 'InAppNotifications',
   ConsultationCancellationRequests: 'ConsultationCancellationRequests',
   ConsultantApplicationSubjects: 'ConsultantApplicationSubjects'
@@ -332,7 +334,8 @@ export const ConsultationSessionsScalarFieldEnum = {
   created_at: 'created_at',
   updated_at: 'updated_at',
   assigned_at: 'assigned_at',
-  consultant_responded_at: 'consultant_responded_at'
+  consultant_responded_at: 'consultant_responded_at',
+  reschedule_offer_expires_at: 'reschedule_offer_expires_at'
 } as const
 
 export type ConsultationSessionsScalarFieldEnum = (typeof ConsultationSessionsScalarFieldEnum)[keyof typeof ConsultationSessionsScalarFieldEnum]
@@ -412,9 +415,24 @@ export const ConsultantWorkingHoursScalarFieldEnum = {
 export type ConsultantWorkingHoursScalarFieldEnum = (typeof ConsultantWorkingHoursScalarFieldEnum)[keyof typeof ConsultantWorkingHoursScalarFieldEnum]
 
 
+export const ConsultantSchedulePeriodsScalarFieldEnum = {
+  id: 'id',
+  consultant_id: 'consultant_id',
+  week_start: 'week_start',
+  time_zone: 'time_zone',
+  schedule: 'schedule',
+  revision: 'revision',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type ConsultantSchedulePeriodsScalarFieldEnum = (typeof ConsultantSchedulePeriodsScalarFieldEnum)[keyof typeof ConsultantSchedulePeriodsScalarFieldEnum]
+
+
 export const ConsultantScheduleChangeRequestsScalarFieldEnum = {
   id: 'id',
   consultant_id: 'consultant_id',
+  schedule_period_id: 'schedule_period_id',
   proposed_schedule: 'proposed_schedule',
   base_schedule_revision: 'base_schedule_revision',
   status: 'status',
@@ -471,6 +489,16 @@ export const ConsultationScheduleConflictsScalarFieldEnum = {
 } as const
 
 export type ConsultationScheduleConflictsScalarFieldEnum = (typeof ConsultationScheduleConflictsScalarFieldEnum)[keyof typeof ConsultationScheduleConflictsScalarFieldEnum]
+
+
+export const ConsultationScheduleConflictPreferencesScalarFieldEnum = {
+  conflict_id: 'conflict_id',
+  willing: 'willing',
+  availability: 'availability',
+  updated_at: 'updated_at'
+} as const
+
+export type ConsultationScheduleConflictPreferencesScalarFieldEnum = (typeof ConsultationScheduleConflictPreferencesScalarFieldEnum)[keyof typeof ConsultationScheduleConflictPreferencesScalarFieldEnum]
 
 
 export const InAppNotificationsScalarFieldEnum = {

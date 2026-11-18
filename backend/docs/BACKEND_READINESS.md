@@ -4,6 +4,8 @@
 
 ### Current implementation status (offline/static checks only)
 
+The latest full backend test run (`npm test`, Phase 9.23) passed 111 tests with 0 failures. These are application-level tests; repository/database behavior is mocked where applicable. The result does not verify PostgreSQL migrations, triggers, constraints, transaction locks, or concurrency.
+
 - Backend modules are wired under `/api`: authentication, profiles, learning, practice, essays, opportunities/applications/bookmarks, consultant recruitment/invitations, consultations, and health.
 - The runtime uses the Prisma 7 PostgreSQL adapter and backend-owned authentication. A source scan found no Supabase imports or `auth.*` references in `backend/src`, `backend/prisma`, or `backend/sql`.
 - API requests use Zod validation, shared pagination, and the common error handler. Public learning/essay/opportunity reads are intentional; protected resources use authenticated identity and role/ownership checks.
@@ -70,3 +72,29 @@ The application also uses PostgreSQL transaction advisory locks for operations t
 ## Supabase cutover boundary
 
 The backend runtime and target Prisma schema do not call Supabase or Supabase Auth functions. Historical Supabase migrations remain reference material and include Supabase-managed objects such as `auth.users`/`auth.uid()`. They are not a deployable target-database initialization script. Any later cutover or content/data preservation plan must explicitly replace those legacy dependencies and map ownership references to `app_users`; no production Supabase data should be migrated without a separately approved plan.
+
+## Fresh-target operator sequence
+
+Use the detailed procedure in [the backend README](../README.md#fresh-empty-postgresql-target) only for a fresh, empty PostgreSQL database. The required order is:
+
+1. Configure `DATABASE_URL`, `FRONTEND_ORIGIN`, and `SESSION_SECRET` in the deployment environment or a local untracked `.env` file; do not expose credentials.
+2. Verify the database target is the intended empty database and PostgreSQL 13 or later. Confirm the migration role can apply the required DDL and provision the runtime backend role with only its required privileges using the provider console or approved DBA tooling.
+3. From `backend/`, apply the checked-in migrations in timestamp order with `npx prisma migrate deploy`. Prisma 7 reads the schema, migration directory, seed command, and datasource URL from `prisma.config.ts`.
+4. From `backend/`, explicitly seed with `npx prisma db seed`.
+5. Use pgAdmin or approved read-only tooling to verify the eight consultation subject IDs (`college-planning`, `college-research`, `common-app`, `essays`, `financial-aid`, `sat-reading-writing`, `sat-math`, `opportunities`) and the singleton booking settings (30-day window, 12-hour notice, 15-minute break).
+6. Create the initial administrator with `npm run admin:create` from `backend/`.
+7. Start the API with `npm start` and request `GET /api/health`.
+
+The migration command does not run the seed. Do not run `prisma db push` or apply `sql/consultations-target-schema.sql` separately. This sequence is not an approved Supabase cutover procedure, and none of these operations is claimed to have been executed against PostgreSQL.
+
+## Implemented scheduling behavior versus pending policy approval
+
+The behaviors below are present in code and described above, but are **not approved product decisions**:
+
+- FIFO replacement-placement priority (original session creation time, conflict ID tie-breaker).
+- 48-hour replacement-offer expiry, currently enforced lazily when the student responds or another offer is attempted.
+- Shared calendar timezone. Availability dates currently use each consultant's timezone and are unioned as local date strings; no finalized shared-calendar contract exists.
+- Concurrent pending schedule-change policy. The current constraints allow one pending legacy request per consultant and one pending request per consultant/week, so different weeks can have pending requests simultaneously.
+- Whether a schedule can be published while related conflicts remain unresolved. Current approval publishes the schedule and creates conflicts for affected future sessions.
+
+The Phase 9.23 full test result is 111 passed, 0 failed. It does not replace PostgreSQL integration testing. Frontend integration and Supabase user/content data migration remain separate future work requiring their own review and approval.
