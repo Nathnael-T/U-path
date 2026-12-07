@@ -1,6 +1,6 @@
 # U-Path backend foundation
 
-This is a standalone Express 5 API package. It uses JavaScript ES modules, Prisma 7, and PostgreSQL.
+This is a standalone Express 5 API package. It uses JavaScript ES modules, Prisma 7, PostgreSQL, and Node.js 24.
 
 ## Installation
 
@@ -12,7 +12,11 @@ npm install
 
 ## Configuration
 
-Configure the required `DATABASE_URL` (PostgreSQL connection URL), `FRONTEND_ORIGIN` (origin without a path), and `SESSION_SECRET` (at least 32 characters) through your deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator; do not commit it. Keep credentials private and never expose them in logs, chat, source control, or client configuration. The session cookie is HTTP-only, scoped to `/api`, and secure in production. Unsafe requests require the configured Origin and `X-CSRF-Protection: 1`.
+The runtime uses `DATABASE_URL` for its PostgreSQL connection; on Neon, configure this as the pooled connection URL. Prisma migration commands use the separate `DIRECT_DATABASE_URL`, configured as Neon's direct connection URL. Also configure `FRONTEND_ORIGIN` (origin without a path) and `SESSION_SECRET` (at least 32 characters) through the deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator; do not commit it. Keep credentials private and never expose them in logs, chat, source control, or client configuration. The session cookie is HTTP-only, scoped to `/api`, and secure in production. Unsafe requests require the configured Origin and `X-CSRF-Protection: 1`.
+
+The backend requires Node.js 24 (`engines.node` and `.node-version`); the locked Prisma packages require Node.js 20.19+, 22.12+, or 24+. Node.js 24 is selected for the deployed backend.
+
+In production the Express app trusts exactly one reverse-proxy hop for client IP resolution. This matches the expected Render proxy path; rate-limit IP keys rely on that topology. Do not expose the app through a different number of proxy hops without reviewing the trust setting. Authentication rate limits are process-local; consultant-application limits are persisted in PostgreSQL.
 
 The consultation reminder worker also accepts `SMTP_HOST`, `SMTP_PORT` (default `587`), `SMTP_SECURE` (`true` or `false`, default `false`), `SMTP_FROM`, and optionally `SMTP_USER` plus `SMTP_PASSWORD` together. SMTP settings are optional so the worker can still expire offers without a mail provider. If SMTP is missing or invalid, email jobs record a retryable failure and use bounded backoff; after the attempt limit or offer deadline they become terminal `skipped` jobs with `last_error` populated. Configure these values only in the deployment's secret/environment settings.
 
@@ -24,27 +28,36 @@ Run reminders and offer expiry as a separate process from the HTTP API. For a Re
 npm run worker:consultation-reminders
 ```
 
-The worker uses the backend's `DATABASE_URL` and Prisma PostgreSQL adapter. It polls in batches of 10, claims due work with PostgreSQL `FOR UPDATE SKIP LOCKED`, and leases claims for 120 seconds. Retries use exponential backoff with jitter, start at 30 seconds, cap at 6 hours, and stop after 8 attempts or the offer deadline. It rechecks the offer status and snapshotted deadline before sending or inserting a reminder. Offer expiry is processed independently of reminder-job timing, uses the consultant advisory lock shared with acceptance, and atomically declines the offer, releases its reserved slot, closes the related conflict/source appointment, and records the existing `offer_expired` resolution.
+The worker requires `DATABASE_URL`; it does not require the API-only `FRONTEND_ORIGIN` or `SESSION_SECRET`. SMTP remains optional. The worker uses the Prisma PostgreSQL adapter. It polls in batches of 10, claims due work with PostgreSQL `FOR UPDATE SKIP LOCKED`, and leases claims for 120 seconds. Retries use exponential backoff with jitter, start at 30 seconds, cap at 6 hours, and stop after 8 attempts or the offer deadline. It rechecks the offer status and snapshotted deadline before sending or inserting a reminder. Offer expiry is processed independently of reminder-job timing, uses the consultant advisory lock shared with acceptance, and atomically declines the offer, releases its reserved slot, closes the related conflict/source appointment, and records the existing `offer_expired` resolution.
 
 In-app reminders use a unique event key and are idempotent across retries. SMTP cannot guarantee exactly-once delivery if the process crashes after the mail server accepts a message but before the job completion is recorded. The worker therefore uses a stable `Message-ID`; SMTP may still deliver a duplicate after that crash window. Jobs retain their attempt count and sanitized last error, and terminal delivery failures use the existing `skipped` status. Monitor worker logs and investigate skipped email jobs when SMTP configuration or provider availability is restored. The API server does not start a reminder worker.
 
 ## Database initialization
 
-The checked-in Prisma migration history is the starting schema: first `prisma/migrations/20261108124751_init`, then `prisma/migrations/20261108142300_consultation_database_features`, then `prisma/migrations/20261108180000_weekly_schedule_placement`. The supplemental consultation DDL is already integrated in the second migration. Do not manually apply `sql/consultations-target-schema.sql` in addition to this migration history.
+The checked-in Prisma migration history is the starting schema. Apply all six migrations in timestamp order:
+
+1. `20261108124751_init`
+2. `20261108142300_consultation_database_features`
+3. `20261108180000_weekly_schedule_placement`
+4. `20261120000000_staged_schedule_activation`
+5. `20261121120000_effective_schedule_booking_restrictions`
+6. `20261206200000_schedule_conflict_lifecycle`
+
+The supplemental consultation DDL is already integrated into the second migration. Do not manually apply `sql/consultations-target-schema.sql` in addition to this migration history. The current migration chain requires PostgreSQL 14 or newer.
 
 ### Fresh, empty PostgreSQL target
 
 The following sequence is only for a new, empty PostgreSQL database. It is not a Supabase cutover procedure. Do not point these target migrations at the existing Supabase database. Supabase identity, user data, educational content, and other source records require a separately approved data-preserving cutover plan.
 
 1. **Configure the backend environment.** In `backend/`, provide `DATABASE_URL` (PostgreSQL connection URL), `FRONTEND_ORIGIN` (origin without a path), and a `SESSION_SECRET` of at least 32 characters through the deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator. Keep credentials private; do not paste them into logs, chat, source control, or client configuration.
-2. **Verify the target.** Through the PostgreSQL provider console or approved DBA tooling, confirm that the connection target is the intended new, empty database and that its PostgreSQL server version is 13 or later (`gen_random_uuid()` is used by the migrations). Confirm that the role used for migrations can apply the required DDL, and provision a runtime backend role with only the privileges it needs. Do not print or share connection credentials.
+2. **Verify the target.** Through the PostgreSQL provider console or approved DBA tooling, confirm that the connection target is the intended new, empty database and that its PostgreSQL server version is 14 or later. Confirm that the role used for migrations can apply the required DDL, and provision a runtime backend role with only the privileges it needs. Do not print or share connection credentials.
 3. **Apply the checked-in migrations.** From `backend/`, run the Prisma 7 deployment command:
 
    ```sh
    npx prisma migrate deploy
    ```
 
-   Prisma reads `prisma.config.ts` for `prisma/schema.prisma`, `prisma/migrations`, and the `DATABASE_URL`. This applies the three checked-in migrations in timestamp order. Do not run `prisma db push` and do not manually apply `sql/consultations-target-schema.sql`; its supplemental DDL is already included in migration 2. Migration execution does not run the seed.
+   Prisma reads `prisma.config.ts` for `prisma/schema.prisma`, `prisma/migrations`, and `DIRECT_DATABASE_URL`. This applies the six checked-in migrations in timestamp order. `DATABASE_URL` remains the runtime connection and must not be used as a substitute for the direct migration URL. Do not run `prisma db push` as a substitute for the checked-in migrations, and do not manually apply `sql/consultations-target-schema.sql`; its supplemental DDL is already included in migration 2. Migration execution does not run the seed. Never apply these Neon-target migrations to the existing Supabase schema.
 4. **Seed reference data explicitly.** From `backend/`, run:
 
    ```sh
@@ -65,9 +78,24 @@ The following sequence is only for a new, empty PostgreSQL database. It is not a
 
    Confirm the singleton values are `true`, 30 days, 12 hours, and 15 minutes. Do not use this verification as a reason to run SQL that changes data.
 6. **Create the initial administrator.** From `backend/`, run `npm run admin:create` in an interactive terminal after verifying that the configured target is the initialized database. The CLI prompts for the administrator details and hides password input.
-7. **Start and check the API.** Start the backend with `npm start` (or `npm run dev` for local development), then request `GET http://localhost:3001/api/health` using the configured port. The expected health response is shown below. This verifies application startup and HTTP health handling; it does not replace a PostgreSQL migration/integration test.
+7. **Start and check the API.** Start the backend with `npm start` (or `npm run dev` for local development), then request `GET /api/health` for liveness and `GET /api/health/ready` for a database connectivity check. Readiness is not established until the latter succeeds against the intended database; neither endpoint replaces PostgreSQL migration/integration testing.
 
-The ordered migrations, seed, read-only seed verification, administrator bootstrap, and API health check are required for this fresh-target initialization workflow. Checking migration state and reviewing provider logs in the provider's approved console are recommended additional verification. None of these operations is claimed to have been run as part of this documentation update.
+The ordered migrations, seed, read-only seed verification, administrator bootstrap, and API health/readiness checks are required for this fresh-target initialization workflow. Checking migration state and reviewing provider logs in the provider's approved console are recommended additional verification. None of these operations is claimed to have been run as part of this documentation update.
+
+### Data migration still requires approval
+
+No Supabase-to-Neon importer or source-data inventory is included. Before any cutover, approve a data-preserving strategy for:
+
+- User identities and profiles; roles and all records owned by those users.
+- SAT question content, answer keys, localized questions/options/explanations.
+- Essay examples and localized content.
+- Opportunities, applications, and bookmarks.
+- Practice attempts and their question/user references.
+- Consultation requests, subjects, schedules, sessions, notifications, and historical lifecycle records.
+
+Preserve UUIDs where feasible and explicitly map every foreign key to the target `app_users` identity. The target uses application-owned authentication and Argon2id password verification; compatibility of existing Supabase password hashes is unverified and may require password reset/rehashing rather than copying hashes. Do not assume the target database is empty or that static frontend content matches hosted records. Reconcile IDs, ownership, publication state, and all required locales before enabling writes.
+
+SAT answer reveal preserves the current student workflow: the student submits a selected choice and receives immediate feedback; the completed attempt is persisted only after the full question set. Reveal therefore requires an authenticated student and is limited to 120 requests per IP per 15 minutes, but does not require a previously persisted attempt. This is not a complete anti-cheating guarantee; rate limiting is process-local and students can still inspect answers through permitted individual checks. Public question list/detail responses must continue to omit answer keys.
 
 Registration creates a student role only. Login issues an opaque random cookie token; PostgreSQL stores only its HMAC-SHA256 digest. Sessions have a fixed maximum lifetime and an inactivity timeout. Activity timestamps are updated no more often than the configured touch interval, without extending the absolute expiry.
 
@@ -77,7 +105,7 @@ After configuring and verifying that `DATABASE_URL` points to the intended initi
 
 After creation, sign in through the normal login page using the account email and password. Later administrator management belongs in the protected admin workspace; this one-time command cannot create additional administrators.
 
-The application-owned `app_users` and `auth_sessions` models are target-schema additions. `user_roles.user_id` now targets `app_users` in the Prisma target schema, but existing SQL still references Supabase `auth.users`. A future, separately reviewed SQL migration must replace that foreign key and the other `auth.users` foreign keys and `auth.uid()` defaults before the new authentication schema can be used against a migrated database. No cutover is performed here.
+The application-owned `app_users` and `auth_sessions` models are target-schema additions. `user_roles.user_id` now targets `app_users` in the Prisma target schema, but existing Supabase SQL still references Supabase `auth.users`. These Neon target migrations are for the target schema only; never apply them to the existing Supabase schema. Any cutover requires a separately reviewed data-preserving migration and identity/ownership mapping. No cutover is performed here.
 
 Email verification, password reset, session cleanup, and a production distributed rate limiter remain future work.
 
@@ -93,7 +121,7 @@ Paginated list responses use `{ "data": [], "pagination": { "page": 1, "limit": 
 | Profile | `PATCH /api/profiles/me` | Authenticated; accepts only `display_name` (string up to 120 PostgreSQL characters, or `null`). |
 | Learning | `GET /api/learning/questions` | Public; published questions only; optional `subject=reading-writing\|math` and `locale=en\|am\|fr\|es\|ar`. Correct answers are omitted. |
 | Learning | `GET /api/learning/questions/:questionId` | Public; published questions only, localized with English fallback. |
-| Learning | `POST /api/learning/questions/:questionId/answer` | Public, matching the legacy answer-reveal RPC; body is `{ "choice": "A"\|"B"\|"C"\|"D", "locale"?: string }`. Returns correctness, correct option, and localized explanation; omitted or unsupported locales fall back to English as in SQL. |
+| Learning | `POST /api/learning/questions/:questionId/answer` | Authenticated student; validates the question ID and choice (`A`–`D`) and is limited to 120 requests per IP per 15 minutes. Returns correctness, correct option, and localized explanation; omitted or unsupported locales fall back to English. It does not require a persisted attempt because the frontend records the attempt only after the full set. |
 | Learning | `GET /api/learning/admin/questions` | Admin; includes draft/archived records and answer keys. |
 | Learning | `POST /api/learning/admin/questions` | Admin; creates content/key together. The complete English, Amharic, French, Spanish, and Arabic content and explanations are required; a blank/missing ID is generated. |
 | Learning | `PUT /api/learning/admin/questions/:questionId` | Admin; updates content while preserving the original subject of an existing question. |

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { apiRequest, fetchAllPages } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { subjectLabels } from '../data/satQuestions'
 import { buildStudyPlan, formatDateOnly } from '../lib/studyPlan'
@@ -27,19 +27,22 @@ function SatPracticePage() {
   const loadQuestions = async () => {
     setQuestionsLoading(true)
     setQuestionsError(false)
-    if (!supabase) { setQuestionsError(true); setQuestionsLoading(false); return }
-    const { data, error: loadError } = await supabase.from('practice_question_content').select('question_id, subject, category_by_locale, question_by_locale, choices_by_locale').eq('status', 'published').order('question_id')
-    if (loadError) setQuestionsError(true)
-    else setAllQuestions(data ?? [])
-    setQuestionsLoading(false)
+    try {
+      const rows = await fetchAllPages('/api/learning/questions', 'questions', { subject, locale: language })
+      setAllQuestions(rows)
+    } catch {
+      setQuestionsError(true)
+    } finally {
+      setQuestionsLoading(false)
+    }
   }
-  useEffect(() => { loadQuestions() }, [])
+  useEffect(() => { loadQuestions() }, [language, subject])
   const questions = useMemo(() => allQuestions.filter((question) => question.subject === subject), [allQuestions, subject])
   const question = questions[currentIndex]
   const questionContent = question ? {
-    category: question.category_by_locale?.[language] ?? question.category_by_locale?.en ?? '',
-    question: question.question_by_locale?.[language] ?? question.question_by_locale?.en ?? '',
-    choices: question.choices_by_locale?.[language] ?? question.choices_by_locale?.en ?? {},
+    category: question.category ?? '',
+    question: question.question ?? '',
+    choices: question.choices ?? {},
     explanation: submitted[question.question_id]?.explanation ?? '',
     correctAnswer: submitted[question.question_id]?.correctAnswer,
     isCorrect: submitted[question.question_id]?.isCorrect,
@@ -51,20 +54,18 @@ function SatPracticePage() {
   const studyPlan = useMemo(() => buildStudyPlan(testDate), [testDate])
 
   useEffect(() => {
-    if (!user || !supabase) {
+    if (!user) {
       setAttempts([])
       return undefined
     }
 
     let active = true
-    supabase
-      .from('practice_attempts')
-      .select('id, subject, answered_count, correct_count, completed_at')
-      .order('completed_at', { ascending: false })
-      .then(({ data, error: loadError }) => {
-        if (!active) return
-        if (loadError) setAttemptsError(t('sat.error.attempts'))
-        else setAttempts(data ?? [])
+    fetchAllPages('/api/practice/attempts', 'attempts')
+      .then((rows) => {
+        if (active) setAttempts(rows)
+      })
+      .catch(() => {
+        if (active) setAttemptsError(t('sat.error.attempts'))
       })
 
     return () => { active = false }
@@ -98,30 +99,21 @@ function SatPracticePage() {
       setMessage(t('sat.save.completedSignedOut'))
       return
     }
-    if (!supabase) {
-      setMessage(t('sat.save.notConfigured'))
-      return
-    }
-
     setSaving(true)
     const answerPayload = questions.map((item) => ({ question_id: item.question_id, choice: finalAnswers[item.question_id] }))
-    const { error: saveError } = await supabase.rpc('save_practice_attempt', {
-      p_subject: subject,
-      p_answers: answerPayload,
-    })
-    setSaving(false)
-
-    if (saveError) {
+    try {
+      await apiRequest('/api/practice/attempts', {
+        method: 'POST',
+        body: { subject, answers: answerPayload },
+      })
+      setMessage(t('sat.save.success'))
+      const rows = await fetchAllPages('/api/practice/attempts', 'attempts')
+      setAttempts(rows)
+    } catch {
       setMessage(t('sat.save.failed'))
-      return
+    } finally {
+      setSaving(false)
     }
-
-    setMessage(t('sat.save.success'))
-    const { data } = await supabase
-      .from('practice_attempts')
-      .select('id, subject, answered_count, correct_count, completed_at')
-      .order('completed_at', { ascending: false })
-    if (data) setAttempts(data)
   }
 
   const submitAnswer = async () => {
@@ -134,16 +126,19 @@ function SatPracticePage() {
     }
     if (isSubmitted) return
     setCheckingAnswer(true)
-    const { data, error: answerError } = await supabase.rpc('reveal_practice_answer', { p_question_id: question.question_id, p_choice: selectedAnswer, p_locale: language })
-    setCheckingAnswer(false)
-    const result = Array.isArray(data) ? data[0] : data
-    if (answerError || !result) {
+    try {
+      const { answer: result } = await apiRequest(`/api/learning/questions/${encodeURIComponent(question.question_id)}/answer`, {
+        method: 'POST',
+        body: { choice: selectedAnswer, locale: language },
+      })
+      const nextSubmitted = { ...submitted, [question.question_id]: { isCorrect: result.is_correct, correctAnswer: result.correct_option, explanation: result.explanation } }
+      setSubmitted(nextSubmitted)
+      if (Object.keys(nextSubmitted).length === questions.length) await saveAttempt({ ...answers, [question.question_id]: selectedAnswer })
+    } catch {
       setError(t('sat.error.answerUnavailable'))
-      return
+    } finally {
+      setCheckingAnswer(false)
     }
-    const nextSubmitted = { ...submitted, [question.question_id]: { isCorrect: result.is_correct, correctAnswer: result.correct_option, explanation: result.explanation } }
-    setSubmitted(nextSubmitted)
-    if (Object.keys(nextSubmitted).length === questions.length) saveAttempt({ ...answers, [question.question_id]: selectedAnswer })
   }
 
   const goNext = () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLanguage } from '../context/LanguageContext'
-import { supabase } from '../lib/supabase'
+import { fetchAllPages } from '../lib/api'
 
 const reviewStorageKey = 'collegeprep-essay-self-review-v1'
 const reviewItems = Array.from({ length: 7 }, (_, index) => `essay.review.item${index + 1}`)
@@ -35,34 +35,30 @@ function EssayGuidePage() {
   useEffect(() => {
     let active = true
     setExamplesLoading(true)
-    if (!supabase) {
-      setExamples([])
-      setExamplesError(true)
-      setExamplesLoading(false)
-      return () => { active = false }
-    }
-    supabase.from('essay_examples').select('id, sort_order, content_by_locale').eq('status', 'published').order('sort_order').then(({ data, error }) => {
-      if (!active) return
-      setExamples((data ?? []).map((row) => ({ ...row.content_by_locale?.[language] ?? row.content_by_locale?.en, id: row.id })).filter((example) => example?.title))
-      setExamplesError(Boolean(error))
-      setExamplesLoading(false)
-    }).catch(() => {
-      if (!active) return
-      setExamplesError(true)
-      setExamplesLoading(false)
-    })
+    fetchAllPages('/api/essays', 'essays')
+      .then((rows) => {
+        if (!active) return
+        setExamples(rows.map((row) => ({ ...row.content_by_locale?.[language] ?? row.content_by_locale?.en, id: row.id })).filter((example) => example?.title))
+        setExamplesError(false)
+      })
+      .catch(() => {
+        if (!active) return
+        setExamples([])
+        setExamplesError(true)
+      })
+      .finally(() => {
+        if (active) setExamplesLoading(false)
+      })
     return () => { active = false }
   }, [language])
 
   const retryExamples = () => {
     setExamplesLoading(true)
     setExamplesError(false)
-    if (!supabase) { setExamplesError(true); setExamplesLoading(false); return }
-    supabase.from('essay_examples').select('id, sort_order, content_by_locale').eq('status', 'published').order('sort_order').then(({ data, error }) => {
-      setExamples((data ?? []).map((row) => ({ ...row.content_by_locale?.[language] ?? row.content_by_locale?.en, id: row.id })).filter((example) => example?.title))
-      setExamplesError(Boolean(error))
-      setExamplesLoading(false)
-    }).catch(() => { setExamplesError(true); setExamplesLoading(false) })
+    fetchAllPages('/api/essays', 'essays')
+      .then((rows) => setExamples(rows.map((row) => ({ ...row.content_by_locale?.[language] ?? row.content_by_locale?.en, id: row.id })).filter((example) => example?.title)))
+      .catch(() => setExamplesError(true))
+      .finally(() => setExamplesLoading(false))
   }
 
   return (

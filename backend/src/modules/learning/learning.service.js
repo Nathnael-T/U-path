@@ -42,7 +42,15 @@ export default class LearningService {
 
   async listAdminQuestions(query) {
     const result = await this.repository.listAdminQuestions(query)
-    return paginatedResponse(result.data, result.total, query)
+    return paginatedResponse(
+      result.data.map((record) => ({
+        ...record,
+        correct_option: record.question_key?.correct_option ?? null,
+        explanation_by_locale: record.question_key?.explanation_by_locale ?? {},
+      })),
+      result.total,
+      query,
+    )
   }
 
   saveQuestion(data, userId) {

@@ -35,7 +35,7 @@ const services = {
   }),
   consultations: new ConsultationsService(new ConsultationsRepository(prisma)),
 }
-const app = createApp({ authService, config, services })
+const app = createApp({ authService, config, services, prisma })
 
 const server = app.listen(config.port, () => {
   console.log(`API server listening on port ${config.port}`)

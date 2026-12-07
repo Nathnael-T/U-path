@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { apiRequest, fetchAllPages } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { subjectLabels } from '../data/satQuestions'
 import { useLanguage } from '../context/LanguageContext'
@@ -13,75 +13,88 @@ function StudentDashboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [bookmarkError, setBookmarkError] = useState('')
+  const [satError, setSatError] = useState('')
+  const [opportunitiesError, setOpportunitiesError] = useState('')
+  const [applicationsError, setApplicationsError] = useState('')
   const [removingBookmarkId, setRemovingBookmarkId] = useState(null)
   const [sessionError, setSessionError] = useState(false)
 
   useEffect(() => {
-    if (!user || !supabase) {
+    if (!user) {
       setLoading(false)
-      setError(t('dashboard.error.config'))
       return undefined
     }
 
     let active = true
     setLoading(true)
-    Promise.all([
-      supabase.from('practice_attempts').select('id, subject, answered_count, correct_count, completed_at').order('completed_at', { ascending: false }).limit(5),
-      supabase.from('opportunity_applications').select('id, opportunity_id, status, created_at').order('created_at', { ascending: false }).limit(10),
-      supabase.from('consultation_requests').select('id, topic, status, workflow_status, created_at').order('created_at', { ascending: false }).limit(10),
-      supabase.from('opportunities').select('id, title').eq('publication_status', 'published'),
-      supabase.from('opportunity_bookmarks').select('opportunity_id, created_at, opportunity:opportunities(id, title, organization, deadline)').order('created_at', { ascending: false }),
-    ]).then(async ([attemptsResult, applicationsResult, consultationsResult, opportunitiesResult, bookmarksResult]) => {
-      if (!active) return
-      const failures = [attemptsResult, applicationsResult, consultationsResult, opportunitiesResult].filter((result) => result.error)
-      if (failures.length) setError(t('dashboard.error.load'))
-      if (bookmarksResult.error) setBookmarkError(t('op.discovery.bookmarksError'))
+    const loadDashboard = async () => {
+      let legacy = { attempts: [], applications: [], opportunities: [], bookmarks: [] }
+      setSatError('')
+      setApplicationsError('')
+      setOpportunitiesError('')
+      setBookmarkError('')
+
+      const [attemptsResult, applicationsResult, opportunitiesResult, bookmarksResult] = await Promise.allSettled([
+        fetchAllPages('/api/practice/attempts', 'attempts'),
+        fetchAllPages('/api/opportunities/applications', 'applications'),
+        fetchAllPages('/api/opportunities', 'opportunities'),
+        fetchAllPages('/api/opportunities/bookmarks', 'bookmarks'),
+      ])
+      if (attemptsResult.status === 'fulfilled') legacy.attempts = attemptsResult.value.slice(0, 5)
+      else setSatError(t('sat.error.attempts'))
+      if (applicationsResult.status === 'fulfilled') legacy.applications = applicationsResult.value.slice(0, 10)
+      else setApplicationsError(t('opportunities.error.applications'))
+      if (opportunitiesResult.status === 'fulfilled') legacy.opportunities = opportunitiesResult.value
+      else setOpportunitiesError(t('opportunities.error.load'))
+      if (bookmarksResult.status === 'fulfilled') {
+        legacy.bookmarks = bookmarksResult.value.map((item) => ({
+          opportunity_id: item.opportunity_id,
+          created_at: item.created_at,
+          opportunity: item.opportunity,
+        }))
+      } else {
+        setBookmarkError(t('op.discovery.bookmarksError'))
+      }
+
+      let consultations = []
       let sessions = []
       let sessionsUnavailable = false
-      const requestIds = (consultationsResult.data ?? []).map((request) => request.id)
-      if (requestIds.length > 0 && !consultationsResult.error) {
-        try {
-          const { data: sessionRows, error: sessionsResultError } = await supabase.from('consultation_sessions')
-            .select('id, consultation_request_id, starts_at, ends_at, time_zone, status, meeting_url, location')
-            .in('consultation_request_id', requestIds)
-            .order('starts_at', { ascending: true })
-          if (sessionsResultError) sessionsUnavailable = true
-          else sessions = sessionRows ?? []
-        } catch {
-          sessionsUnavailable = true
-        }
+      try {
+        [consultations, sessions] = await Promise.all([
+          fetchAllPages('/api/consultations/requests', 'requests'),
+          fetchAllPages('/api/consultations/sessions', 'sessions'),
+        ])
+      } catch {
+        sessionsUnavailable = true
       }
+
       if (!active) return
+      setError('')
       setSessionError(sessionsUnavailable)
-      setData({
-        attempts: attemptsResult.data ?? [],
-        applications: applicationsResult.data ?? [],
-        consultations: consultationsResult.data ?? [],
-        opportunities: opportunitiesResult.data ?? [],
-        bookmarks: bookmarksResult.data ?? [],
-        sessions,
-      })
+      setData({ ...legacy, consultations, sessions })
+      setLoading(false)
+    }
+
+    loadDashboard().catch(() => {
+      if (!active) return
+      setError(t('dashboard.error.load'))
+      setSessionError(true)
       setLoading(false)
     })
     return () => { active = false }
   }, [user, t])
 
   const removeBookmark = async (opportunityId) => {
-    if (!supabase || removingBookmarkId) return
+    if (removingBookmarkId) return
     setRemovingBookmarkId(opportunityId)
     setBookmarkError('')
-    let removeError = null
     try {
-      const result = await supabase.from('opportunity_bookmarks').delete().eq('opportunity_id', opportunityId)
-      removeError = result.error
+      await apiRequest(`/api/opportunities/bookmarks/${opportunityId}`, { method: 'DELETE' })
     } catch {
-      removeError = true
-    } finally {
-      setRemovingBookmarkId(null)
-    }
-    if (removeError) {
       setBookmarkError(t('op.discovery.saveError'))
       return
+    } finally {
+      setRemovingBookmarkId(null)
     }
     setData((current) => ({ ...current, bookmarks: current.bookmarks.filter((item) => item.opportunity_id !== opportunityId) }))
   }
@@ -95,6 +108,9 @@ function StudentDashboardPage() {
       <h1 className="mt-4 text-4xl font-bold tracking-tight">{t('dashboard.title')}</h1>
       <p className="mt-5 text-lg text-slate-600">{t('dashboard.intro')}</p>
       {error && <p role="alert" className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{error}</p>}
+      {satError && <p role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{satError}</p>}
+      {applicationsError && <p role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{applicationsError}</p>}
+      {opportunitiesError && <p role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{opportunitiesError}</p>}
       {sessionError && <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{t('session.student.unavailable')}</p>}
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
         <DashboardCard title={t('dashboard.sat')} link="#sat-practice" linkLabel={t('dashboard.practiceNow')}>

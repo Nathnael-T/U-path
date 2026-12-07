@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { getAuthenticatedUserRole } from '../lib/roles'
-import { supabase } from '../lib/supabase'
+import { apiRequest } from '../lib/api'
 import { Button, Card, EmptyState, Feedback, LoadingState } from './UiPrimitives'
-import { PasswordVisibilityButton } from './PasswordVisibilityButton'
 
 const DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 
@@ -13,21 +12,27 @@ function ConsultantProfilePage() {
   const { t, language } = useLanguage()
   const [access, setAccess] = useState('loading')
   const [profile, setProfile] = useState(null)
-  const [password, setPassword] = useState('')
-  const [confirmation, setConfirmation] = useState('')
-  const [passwordVisible, setPasswordVisible] = useState(false)
-  const [confirmationVisible, setConfirmationVisible] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
   const [hoursStatus, setHoursStatus] = useState('idle')
   const [hours, setHours] = useState([])
+  const [schedulePeriods, setSchedulePeriods] = useState([])
   const [excludedHours, setExcludedHours] = useState([])
-  const [scheduleDraft, setScheduleDraft] = useState({ iso_weekday: '1', starts_local: '09:00', ends_local: '17:00', time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })
+  const [scheduleDraft, setScheduleDraft] = useState({ iso_weekday: '1', starts_local: '09:00', ends_local: '17:00', time_zone: 'Africa/Addis_Ababa' })
+  const [scheduleScope, setScheduleScope] = useState('recurring')
+  const [weekStart, setWeekStart] = useState(getCurrentWeekMonday())
   const [scheduleBusy, setScheduleBusy] = useState(false)
   const [scheduleError, setScheduleError] = useState('')
   const [scheduleMessage, setScheduleMessage] = useState('')
   const [hoursRefresh, setHoursRefresh] = useState(0)
+  const existingWeekException = scheduleScope === 'weekly_exception'
+    ? schedulePeriods.find((period) => period.week_start === weekStart)
+    : null
+  const editableHours = existingWeekException
+    ? existingWeekException.schedule.map((hour, index) => ({ ...hour, id: `exception-${weekStart}-${index}` }))
+    : hours
+
+  useEffect(() => {
+    setExcludedHours([])
+  }, [scheduleScope, weekStart])
 
   useEffect(() => {
     let active = true
@@ -36,18 +41,15 @@ function ConsultantProfilePage() {
       return () => { active = false }
     }
     setAccess('loading')
-    getAuthenticatedUserRole(user.id).then(async ({ role, error: roleError }) => {
+    const { role, error: roleError } = getAuthenticatedUserRole(user)
+    if (roleError || role !== 'consultant') {
+      setAccess('denied')
+      return () => { active = false }
+    }
+    apiRequest('/api/consultations/consultant/schedule').then(({ schedule }) => {
       if (!active) return
-      if (roleError || role !== 'consultant') {
-        setAccess('denied')
-        return
-      }
-      const { data, error: profileError } = await supabase.from('consultant_profiles')
-        .select('user_id,full_name,email').eq('user_id', user.id).eq('active', true).maybeSingle()
-      if (active) {
-        setProfile(data)
-        setAccess(profileError ? 'error' : data ? 'allowed' : 'denied')
-      }
+      setProfile(schedule)
+      setAccess(schedule?.active ? 'allowed' : 'denied')
     }).catch(() => {
       if (active) setAccess('error')
     })
@@ -60,11 +62,11 @@ function ConsultantProfilePage() {
     const loadWorkingHours = async () => {
       setHoursStatus('loading')
       try {
-        const { data, error: hoursError } = await supabase.from('consultant_working_hours')
-          .select('id,iso_weekday,starts_local,ends_local,time_zone').eq('consultant_id', user.id).order('iso_weekday').order('starts_local')
-        if (hoursError) throw hoursError
+        const { schedule } = await apiRequest('/api/consultations/consultant/schedule')
         if (active) {
-          setHours(data || [])
+          setProfile(schedule)
+          setHours(schedule.working_hours || [])
+          setSchedulePeriods(schedule.schedule_periods || [])
           setExcludedHours([])
           setHoursStatus('ready')
         }
@@ -82,44 +84,23 @@ function ConsultantProfilePage() {
     setScheduleBusy(true)
     setScheduleError('')
     setScheduleMessage('')
-    const proposed = [...hours.filter((hour) => !excludedHours.includes(hour.id)).map(({ iso_weekday, starts_local, ends_local, time_zone }) => ({ iso_weekday, starts_local: String(starts_local).slice(0, 5), ends_local: String(ends_local).slice(0, 5), time_zone })), { ...scheduleDraft, iso_weekday: Number(scheduleDraft.iso_weekday) }]
+    const proposed = [...editableHours.filter((hour) => !excludedHours.includes(hour.id)).map(({ iso_weekday, starts_local, ends_local, time_zone }) => ({ iso_weekday, starts_local: String(starts_local).slice(0, 5), ends_local: String(ends_local).slice(0, 5), time_zone })), { ...scheduleDraft, iso_weekday: Number(scheduleDraft.iso_weekday) }]
     try {
-      const { error: submitError } = await supabase.rpc('submit_consultant_schedule_change', { p_proposed_schedule: proposed })
-      if (submitError) setScheduleError('schedule.error')
-      else setScheduleMessage('hours.success')
-    } catch {
-      setScheduleError('schedule.error')
+      if (scheduleScope === 'weekly_exception' && !isMonday(weekStart)) {
+        setScheduleError('schedule.weekStartMonday')
+        return
+      }
+      await apiRequest('/api/consultations/consultant/schedule-change-requests', {
+        method: 'POST',
+        body: scheduleScope === 'weekly_exception'
+          ? { scope: scheduleScope, week_start: weekStart, schedule: proposed }
+          : { scope: scheduleScope, schedule: proposed },
+      })
+      setScheduleMessage('hours.success')
+    } catch (submitError) {
+      setScheduleError(submitError.message || 'schedule.error')
     } finally {
       setScheduleBusy(false)
-    }
-  }
-
-  const updatePassword = async (event) => {
-    event.preventDefault()
-    if (busy) return
-    setError('')
-    setMessage('')
-    if (password.length < 6) {
-      setError('passwordShort')
-      return
-    }
-    if (password !== confirmation) {
-      setError('passwordMismatch')
-      return
-    }
-    setBusy(true)
-    try {
-      const { error: updateError } = await supabase.auth.updateUser({ password })
-      if (updateError) setError('updateError')
-      else {
-        setPassword('')
-        setConfirmation('')
-        setMessage('passwordUpdated')
-      }
-    } catch {
-      setError('updateError')
-    } finally {
-      setBusy(false)
     }
   }
 
@@ -135,50 +116,50 @@ function ConsultantProfilePage() {
       <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)] sm:text-4xl">{t('consultant.portal.profileTitle')}</h1>
       <p className="mt-3 max-w-3xl text-base leading-7 text-[var(--color-muted)]">{t('consultant.portal.profileIntro')}</p>
     </header>
-    {error && <Feedback role="alert" variant="error">{t(`consultant.portal.${error}`)}</Feedback>}
-    {message && <Feedback role="status" variant="success" aria-live="polite">{t(`consultant.portal.${message}`)}</Feedback>}
     <Card>
       <h2 className="font-serif text-xl font-semibold text-[var(--color-ink)]">{t('consultant.portal.accountInfo')}</h2>
       <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-        <ProfileDetail label={t('consultant.portal.profileName')} value={profile.full_name} />
-        <ProfileDetail label={t('consultant.portal.profileEmail')} value={user?.email || profile.email} />
+        <ProfileDetail label={t('consultant.portal.profileName')} value={profile?.full_name || user?.display_name} />
+        <ProfileDetail label={t('consultant.portal.profileEmail')} value={user?.email} />
       </dl>
     </Card>
     <Card>
       <h2 className="font-serif text-2xl font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.title')}</h2>
       <p className="mt-2 text-sm leading-6 text-[var(--color-muted)]">{t('consultant.workflow.hours.description')}</p>
-      {scheduleError && <Feedback role="alert" variant="error" className="mt-4">{t(`consultant.workflow.${scheduleError}`)}</Feedback>}
+      {scheduleError && <Feedback role="alert" variant="error" className="mt-4">{scheduleError.startsWith('schedule.') ? t(`consultant.workflow.${scheduleError}`) : scheduleError}</Feedback>}
       {scheduleMessage && <Feedback role="status" variant="success" aria-live="polite" className="mt-4">{t(`consultant.workflow.${scheduleMessage}`)}</Feedback>}
       {hoursStatus === 'loading' || hoursStatus === 'idle' ? <LoadingState className="mt-4">{t('common.loading')}</LoadingState>
         : hoursStatus === 'error' ? <><Feedback role="alert" variant="error" className="mt-4">{t('session.list.error')}</Feedback><Button type="button" variant="secondary" className="mt-3" onClick={() => setHoursRefresh((current) => current + 1)}>{t('session.list.retry')}</Button></>
-          : hours.length ? <ul className="mt-4 grid gap-2 sm:grid-cols-2">{hours.map((hour) => <li key={hour.id} className="flex min-w-0 items-start gap-3 rounded-xl bg-[var(--color-canvas)] p-3 text-sm">
+          : editableHours.length ? <ul className="mt-4 grid gap-2 sm:grid-cols-2">{editableHours.map((hour) => <li key={hour.id} className="flex min-w-0 items-start gap-3 rounded-xl bg-[var(--color-canvas)] p-3 text-sm">
             <input id={`keep-hour-${hour.id}`} aria-label={t('consultant.workflow.hours.keep')} type="checkbox" checked={!excludedHours.includes(hour.id)} onChange={() => setExcludedHours((current) => current.includes(hour.id) ? current.filter((id) => id !== hour.id) : [...current, hour.id])} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-forest)]" />
             <label htmlFor={`keep-hour-${hour.id}`} className={`min-w-0 break-words ${excludedHours.includes(hour.id) ? 'text-[var(--color-muted)] line-through' : 'text-[var(--color-ink)]'}`}>{formatWeekday(hour.iso_weekday, language)} · {String(hour.starts_local).slice(0, 5)}–{String(hour.ends_local).slice(0, 5)} · {hour.time_zone}</label>
           </li>)}</ul> : <EmptyState className="mt-4" title={t('consultant.workflow.hours.empty')} />}
-      <ScheduleRequest hours={hours} draft={scheduleDraft} setDraft={setScheduleDraft} busy={scheduleBusy} t={t} language={language} onSubmit={submitScheduleChange} />
+          {schedulePeriods.length > 0 && <div className="mt-5 border-t border-[var(--color-border)] pt-4"><h3 className="font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.exceptions')}</h3><ul className="mt-2 space-y-2 text-sm text-[var(--color-muted)]">{schedulePeriods.map((period) => <li key={period.week_start} className="rounded-xl bg-[var(--color-canvas)] p-3"><strong>{period.week_start}</strong> · {period.schedule.map((block) => `${formatWeekday(block.iso_weekday, language)} ${block.starts_local.slice(0, 5)}–${block.ends_local.slice(0, 5)} ${block.time_zone}`).join('; ')}</li>)}</ul></div>}
+          <ScheduleRequest hours={editableHours} draft={scheduleDraft} setDraft={setScheduleDraft} scope={scheduleScope} setScope={setScheduleScope} weekStart={weekStart} setWeekStart={setWeekStart} busy={scheduleBusy} t={t} language={language} onSubmit={submitScheduleChange} />
     </Card>
     <Card>
       <h2 className="font-serif text-xl font-semibold text-[var(--color-ink)]">{t('consultant.portal.passwordTitle')}</h2>
-      <form onSubmit={updatePassword} className="mt-4 space-y-4">
-        <label className="block text-sm font-semibold text-[var(--color-ink)]">{t('consultant.portal.newPassword')}
-          <span className="relative mt-1 block"><input type={passwordVisible ? 'text' : 'password'} autoComplete="new-password" minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} className="block min-h-11 w-full rounded-xl border border-[var(--color-border-strong)] bg-white py-2 ps-3 pe-12 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]" /><PasswordVisibilityButton visible={passwordVisible} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} onClick={() => setPasswordVisible((visible) => !visible)} /></span>
-        </label>
-        <label className="block text-sm font-semibold text-[var(--color-ink)]">{t('consultant.portal.confirmPassword')}
-          <span className="relative mt-1 block"><input type={confirmationVisible ? 'text' : 'password'} autoComplete="new-password" minLength={6} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="block min-h-11 w-full rounded-xl border border-[var(--color-border-strong)] bg-white py-2 ps-3 pe-12 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]" /><PasswordVisibilityButton visible={confirmationVisible} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} onClick={() => setConfirmationVisible((visible) => !visible)} /></span>
-        </label>
-        <Button type="submit" disabled={busy}>{busy ? t('consultant.portal.profileSaving') : t('consultant.portal.passwordSave')}</Button>
-      </form>
+          <Feedback className="mt-4">{t('consultant.profile.passwordUnavailable')}</Feedback>
     </Card>
   </main>
 }
 
-function ScheduleRequest({ hours, draft, setDraft, busy, t, language, onSubmit }) {
+function ScheduleRequest({ hours, draft, setDraft, scope, setScope, weekStart, setWeekStart, busy, t, language, onSubmit }) {
   const overlapsHour = hours.some((hour) => Number(hour.iso_weekday) === Number(draft.iso_weekday)
     && String(hour.time_zone) === draft.time_zone
     && draft.starts_local < String(hour.ends_local).slice(0, 5)
     && draft.ends_local > String(hour.starts_local).slice(0, 5))
   return <form onSubmit={onSubmit} className="mt-5 border-t border-[var(--color-border)] pt-5">
     <h3 className="font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.submitTitle')}</h3>
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <label className="block text-sm font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.scope')}
+        <select value={scope} onChange={(event) => setScope(event.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">
+          <option value="recurring">{t('consultant.workflow.hours.recurring')}</option>
+          <option value="weekly_exception">{t('consultant.workflow.hours.weeklyException')}</option>
+        </select>
+      </label>
+      {scope === 'weekly_exception' && <ScheduleField label={t('consultant.workflow.hours.weekStart')} type="date" required value={weekStart} onChange={setWeekStart} />}
+    </div>
     <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <label className="block text-sm font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.day')}<select value={draft.iso_weekday} onChange={(event) => setDraft((current) => ({ ...current, iso_weekday: event.target.value }))} className="mt-1 block min-h-11 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">{DAY_KEYS.map((day, index) => <option key={day} value={index + 1}>{formatWeekday(index + 1, language)}</option>)}</select></label>
       <ScheduleField label={t('consultant.workflow.hours.start')} type="time" required value={draft.starts_local} onChange={(value) => setDraft((current) => ({ ...current, starts_local: value }))} />
@@ -204,6 +185,25 @@ function ProfileStatus({ children }) {
 
 function ProfileDetail({ label, value }) {
   return <div><dt className="text-sm font-semibold text-[var(--color-ink)]">{label}</dt><dd className="mt-1 break-words text-sm text-[var(--color-muted)]">{value || ''}</dd></div>
+}
+
+function getCurrentWeekMonday() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Addis_Ababa',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+  const date = new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day)))
+  const daysSinceMonday = (date.getUTCDay() + 6) % 7
+  date.setUTCDate(date.getUTCDate() - daysSinceMonday)
+  return date.toISOString().slice(0, 10)
+}
+
+function isMonday(value) {
+  const date = new Date(`${value}T00:00:00.000Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value && date.getUTCDay() === 1
 }
 
 export { ConsultantProfilePage }

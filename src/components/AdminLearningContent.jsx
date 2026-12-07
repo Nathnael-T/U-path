@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { apiRequest } from '../lib/api'
 import { useLanguage } from '../context/LanguageContext'
 import { focusContentForm } from '../lib/contentFormNavigation'
 
 const locales = ['en', 'am', 'fr', 'es', 'ar']
 const letters = ['A', 'B', 'C', 'D']
 const blankEssayLocale = () => ({ title: '', topic: '', essay: [''], analysis: { centralIdea: '', structure: '', details: '', reflection: '' }, lessons: [''], limitation: '' })
-const blankQuestionForm = () => ({ question_id: '', subject: 'reading-writing', status: 'draft', correct_option: 'A', category_by_locale: Object.fromEntries(locales.map((locale) => [locale, ''])), question_by_locale: Object.fromEntries(locales.map((locale) => [locale, ''])), choices_by_locale: Object.fromEntries(locales.map((locale) => [locale, Object.fromEntries(letters.map((letter) => [letter, '']))])), explanation_by_locale: Object.fromEntries(locales.map((locale) => [locale, ''])) })
+const blankQuestionForm = () => ({ question_id: '', subject: 'reading-writing', status: 'draft', correct_option: null, category_by_locale: Object.fromEntries(locales.map((locale) => [locale, ''])), question_by_locale: Object.fromEntries(locales.map((locale) => [locale, ''])), choices_by_locale: Object.fromEntries(locales.map((locale) => [locale, Object.fromEntries(letters.map((letter) => [letter, '']))])), explanation_by_locale: Object.fromEntries(locales.map((locale) => [locale, ''])) })
 const toLines = (values) => Array.isArray(values) ? values.join('\n\n') : ''
 const parseParagraphs = (value) => value.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean)
 
@@ -68,12 +68,16 @@ function AdminLearningContent({ type, essays, questions, onReload, loading, load
     }
     try {
       const nextStatus = event.nativeEvent.submitter?.value || 'draft'
-      const query = essayId
-        ? supabase.from('essay_examples').update({ content_by_locale: content, status: nextStatus, sort_order: essaySort, updated_by: (await supabase.auth.getUser()).data.user?.id }).eq('id', essayId)
-        : supabase.from('essay_examples').insert({ id, content_by_locale: content, status: nextStatus, sort_order: essaySort })
-      const { error: saveError } = await query
-      if (saveError) { setError(t('cms.saveError')); return }
-      setMessage(t('cms.saveSuccess')); setEssayId(id); await onReload()
+      const { essay } = essayId
+        ? await apiRequest(`/api/essays/${encodeURIComponent(essayId)}`, {
+            method: 'PATCH',
+            body: { content_by_locale: content, status: nextStatus, sort_order: essaySort },
+          })
+        : await apiRequest('/api/essays', {
+            method: 'POST',
+            body: { id, content_by_locale: content, status: nextStatus, sort_order: essaySort },
+          })
+      setMessage(t('cms.saveSuccess')); setEssayId(essay.id); await onReload()
     } catch {
       setError(t('cms.saveError'))
     } finally {
@@ -86,9 +90,8 @@ function AdminLearningContent({ type, essays, questions, onReload, loading, load
     if (busy) return
     setBusy(true); setError(''); setMessage('')
     try {
-      const { error: deleteError } = await supabase.from('essay_examples').delete().eq('id', id)
-      if (deleteError) setError(t('cms.saveError'))
-      else { resetEssay(); setMessage(t('cms.saveSuccess')); await onReload() }
+      await apiRequest(`/api/essays/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      resetEssay(); setMessage(t('cms.saveSuccess')); await onReload()
     } catch {
       setError(t('cms.saveError'))
     } finally {
@@ -96,19 +99,47 @@ function AdminLearningContent({ type, essays, questions, onReload, loading, load
     }
   }
 
-  const startQuestion = (row) => { setQuestionForm({ question_id: row.question_id, subject: row.subject, status: row.status, correct_option: row.correct_option, category_by_locale: row.category_by_locale, question_by_locale: row.question_by_locale, choices_by_locale: row.choices_by_locale, explanation_by_locale: row.explanation_by_locale }); setEditingQuestion(true); setPreview(false); setMessage(''); setError(''); focusForm() }
+  const startQuestion = (row) => {
+    setQuestionForm({
+      question_id: row.question_id,
+      subject: row.subject,
+      status: row.status,
+      correct_option: row.correct_option ?? row.question_key?.correct_option ?? null,
+      category_by_locale: row.category_by_locale,
+      question_by_locale: row.question_by_locale,
+      choices_by_locale: row.choices_by_locale,
+      explanation_by_locale: row.explanation_by_locale ?? row.question_key?.explanation_by_locale ?? {},
+    })
+    setEditingQuestion(true)
+    setPreview(false)
+    setMessage('')
+    setError('')
+    focusForm()
+  }
   const updateQuestionLocale = (collection, field, value) => setQuestionForm((current) => ({ ...current, [collection]: { ...current[collection], [locale]: collection === 'choices_by_locale' ? { ...current[collection][locale], [field]: value } : value } }))
   const saveQuestion = async (event) => {
     event.preventDefault()
     if (busy) return
     setBusy(true); setMessage(''); setError('')
+    if (!letters.includes(questionForm.correct_option)) { setError(t('cms.correctAnswerRequired')); setBusy(false); return }
     const complete = locales.every((item) => questionForm.category_by_locale[item]?.trim() && questionForm.question_by_locale[item]?.trim() && letters.every((letter) => questionForm.choices_by_locale[item]?.[letter]?.trim()) && questionForm.explanation_by_locale[item]?.trim())
     if (!complete) { setError(t('cms.questionValidation')); setBusy(false); return }
     try {
       const nextStatus = event.nativeEvent.submitter?.value || 'draft'
-      const { data, error: saveError } = await supabase.rpc('admin_save_practice_question', { p_question_id: questionForm.question_id || null, p_subject: questionForm.subject, p_category_by_locale: questionForm.category_by_locale, p_question_by_locale: questionForm.question_by_locale, p_choices_by_locale: questionForm.choices_by_locale, p_explanation_by_locale: questionForm.explanation_by_locale, p_correct_option: questionForm.correct_option, p_status: nextStatus })
-      if (saveError) { setError(t('cms.saveError')); return }
-      setMessage(t('cms.saveSuccess')); setQuestionForm((current) => ({ ...current, question_id: data, status: nextStatus })); setEditingQuestion(true); await onReload()
+      const body = {
+        question_id: questionForm.question_id || null,
+        subject: questionForm.subject,
+        category_by_locale: questionForm.category_by_locale,
+        question_by_locale: questionForm.question_by_locale,
+        choices_by_locale: questionForm.choices_by_locale,
+        explanation_by_locale: questionForm.explanation_by_locale,
+        correct_option: questionForm.correct_option,
+        status: nextStatus,
+      }
+      const { question_id: savedQuestionId } = editingQuestion
+        ? await apiRequest(`/api/learning/admin/questions/${encodeURIComponent(questionForm.question_id)}`, { method: 'PUT', body })
+        : await apiRequest('/api/learning/admin/questions', { method: 'POST', body })
+      setMessage(t('cms.saveSuccess')); setQuestionForm((current) => ({ ...current, question_id: savedQuestionId, status: nextStatus })); setEditingQuestion(true); await onReload()
     } catch {
       setError(t('cms.saveError'))
     } finally {
@@ -121,9 +152,8 @@ function AdminLearningContent({ type, essays, questions, onReload, loading, load
     if (busy) return
     setBusy(true); setError(''); setMessage('')
     try {
-      const { error: archiveError } = await supabase.rpc('admin_archive_practice_question', { p_question_id: id })
-      if (archiveError) setError(t('cms.saveError'))
-      else { setMessage(t('cms.saveSuccess')); await onReload() }
+      await apiRequest(`/api/learning/admin/questions/${encodeURIComponent(id)}/archive`, { method: 'POST' })
+      setMessage(t('cms.saveSuccess')); await onReload()
     } catch {
       setError(t('cms.saveError'))
     } finally {
@@ -147,7 +177,7 @@ function AdminLearningContent({ type, essays, questions, onReload, loading, load
       {preview && <ContentPreview title={essayForm[locale].title} body={essayForm[locale].essay} previewLabel={t('cms.studentPreview')} />}{message && <p role="status" className="mt-4 text-sm text-emerald-800">{message}</p>}{error && <p role="alert" className="mt-4 text-sm text-rose-800">{error}</p>}</section>
       : <section ref={formRef} id="content-creation-form" tabIndex={-1} aria-labelledby="content-creation-heading" className="scroll-mt-32 rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-forest)] sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><h2 id="content-creation-heading" className="text-2xl font-semibold">{t(editingQuestion ? 'cms.editQuestion' : 'cms.addQuestion')}</h2><label className="text-sm font-semibold">{t('cms.language')}<select value={locale} onChange={(event) => setLocale(event.target.value)} className="ms-2 rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2">{locales.map((item) => <option key={item} value={item}>{item.toUpperCase()}</option>)}</select></label></div>
       {busy && <p role="status" aria-live="polite" className="mt-4 text-sm text-slate-600">{t('cms.saving')}</p>}
-      <form onSubmit={saveQuestion} className="mt-5 grid gap-4 md:grid-cols-2"><Field label={`${t('cms.section')} · ID`} value={`${t(questionForm.subject === 'math' ? 'cms.math' : 'cms.readingWriting')} · ${questionForm.question_id || t('cms.addQuestion')}`} readOnly /><label className="text-sm font-semibold">{t('cms.section')}<select value={questionForm.subject} disabled={editingQuestion} onChange={(event) => setQuestionForm((current) => ({ ...current, subject: event.target.value }))} className="mt-2 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-4 py-3"><option value="reading-writing">{t('cms.readingWriting')}</option><option value="math">{t('cms.math')}</option></select></label><Field label={t('cms.category')} value={questionForm.category_by_locale[locale]} onChange={(value) => updateQuestionLocale('category_by_locale', null, value)} /><Field label={t('cms.prompt')} multiline value={questionForm.question_by_locale[locale]} onChange={(value) => updateQuestionLocale('question_by_locale', null, value)} /><div className="grid gap-3 sm:grid-cols-2 md:col-span-2"><p className="font-semibold sm:col-span-2">{t('cms.choices')}</p>{letters.map((letter) => <Field key={letter} label={t(`cms.choice${letter}`)} value={questionForm.choices_by_locale[locale][letter]} onChange={(value) => updateQuestionLocale('choices_by_locale', letter, value)} />)}</div><Field label={t('cms.explanation')} multiline value={questionForm.explanation_by_locale[locale]} onChange={(value) => updateQuestionLocale('explanation_by_locale', null, value)} /><label className="text-sm font-semibold">{t('cms.correctAnswer')}<select value={questionForm.correct_option} onChange={(event) => setQuestionForm((current) => ({ ...current, correct_option: event.target.value }))} className="mt-2 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-4 py-3">{letters.map((letter) => <option key={letter} value={letter}>{letter}. {questionForm.choices_by_locale[locale][letter]}</option>)}</select></label><div className="flex flex-wrap gap-3 md:col-span-2"><button disabled={busy} name="status" value="draft" className="rounded-full border border-[var(--color-border-strong)] px-5 py-3 font-semibold">{t('cms.saveDraft')}</button><button disabled={busy} name="status" value="published" className="rounded-full bg-[var(--color-forest)] px-5 py-3 font-semibold text-white">{t('cms.publish')}</button><button type="button" onClick={() => setPreview((value) => !value)} className="rounded-full border border-[var(--color-border-strong)] px-5 py-3 font-semibold">{t(preview ? 'cms.hidePreview' : 'cms.preview')}</button></div></form>
+      <form onSubmit={saveQuestion} className="mt-5 grid gap-4 md:grid-cols-2"><Field label={`${t('cms.section')} · ID`} value={`${t(questionForm.subject === 'math' ? 'cms.math' : 'cms.readingWriting')} · ${questionForm.question_id || t('cms.addQuestion')}`} readOnly /><label className="text-sm font-semibold">{t('cms.section')}<select value={questionForm.subject} disabled={editingQuestion} onChange={(event) => setQuestionForm((current) => ({ ...current, subject: event.target.value }))} className="mt-2 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-4 py-3"><option value="reading-writing">{t('cms.readingWriting')}</option><option value="math">{t('cms.math')}</option></select></label><Field label={t('cms.category')} value={questionForm.category_by_locale[locale]} onChange={(value) => updateQuestionLocale('category_by_locale', null, value)} /><Field label={t('cms.prompt')} multiline value={questionForm.question_by_locale[locale]} onChange={(value) => updateQuestionLocale('question_by_locale', null, value)} /><div className="grid gap-3 sm:grid-cols-2 md:col-span-2"><p className="font-semibold sm:col-span-2">{t('cms.choices')}</p>{letters.map((letter) => <Field key={letter} label={t(`cms.choice${letter}`)} value={questionForm.choices_by_locale[locale][letter]} onChange={(value) => updateQuestionLocale('choices_by_locale', letter, value)} />)}</div><Field label={t('cms.explanation')} multiline value={questionForm.explanation_by_locale[locale]} onChange={(value) => updateQuestionLocale('explanation_by_locale', null, value)} /><label className="text-sm font-semibold">{t('cms.correctAnswer')}<select value={letters.includes(questionForm.correct_option) ? questionForm.correct_option : ''} aria-invalid={!letters.includes(questionForm.correct_option)} aria-describedby="correct-answer-validation" onChange={(event) => setQuestionForm((current) => ({ ...current, correct_option: event.target.value || null }))} className="mt-2 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-4 py-3"><option value="" disabled>{t('cms.correctAnswerRequired')}</option>{letters.map((letter) => <option key={letter} value={letter}>{letter}. {questionForm.choices_by_locale[locale][letter]}</option>)}</select></label>{!letters.includes(questionForm.correct_option) && <p id="correct-answer-validation" role="alert" className="text-sm text-rose-800 md:col-span-2">{t('cms.correctAnswerRequired')}</p>}<div className="flex flex-wrap gap-3 md:col-span-2"><button disabled={busy || !letters.includes(questionForm.correct_option)} name="status" value="draft" className="rounded-full border border-[var(--color-border-strong)] px-5 py-3 font-semibold disabled:opacity-60">{t('cms.saveDraft')}</button><button disabled={busy || !letters.includes(questionForm.correct_option)} name="status" value="published" className="rounded-full bg-[var(--color-forest)] px-5 py-3 font-semibold text-white disabled:opacity-60">{t('cms.publish')}</button><button type="button" onClick={() => setPreview((value) => !value)} className="rounded-full border border-[var(--color-border-strong)] px-5 py-3 font-semibold">{t(preview ? 'cms.hidePreview' : 'cms.preview')}</button></div></form>
       {preview && <ContentPreview title={questionForm.question_by_locale[locale]} body={questionForm.choices_by_locale[locale]} previewLabel={t('cms.studentPreview')} />}{message && <p role="status" className="mt-4 text-sm text-emerald-800">{message}</p>}{error && <p role="alert" className="mt-4 text-sm text-rose-800">{error}</p>}</section>}
   </div>
 }

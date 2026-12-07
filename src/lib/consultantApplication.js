@@ -18,7 +18,8 @@ function buildPreferredSchedule(days, startsLocal, endsLocal, timeZone) {
 }
 
 function validateConsultantApplication(form, subjectIds, schedule) {
-  if (!form.fullName.trim() || !form.email.trim() || !form.phoneNumber.trim() || !form.personalEssay.trim()) {
+  if (!form.fullName.trim() || !form.email.trim() || !form.phoneNumber.trim()
+    || !form.grade.trim() || !form.personalEssay.trim()) {
     return 'consultant.validationRequired'
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(form.email.trim())) return 'consultant.validationEmail'

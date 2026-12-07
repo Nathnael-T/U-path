@@ -9,10 +9,13 @@ function isOrigin(value) {
   return URL.canParse(value) && new URL(value).origin === value
 }
 
-const environmentSchema = z.object({
+const databaseEnvironmentSchema = z.object({
+  DATABASE_URL: z.string().url().refine(isPostgreSqlUrl, 'DATABASE_URL must use PostgreSQL'),
+})
+
+const apiEnvironmentSchema = databaseEnvironmentSchema.extend({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
-  DATABASE_URL: z.string().url().refine(isPostgreSqlUrl, 'DATABASE_URL must use PostgreSQL'),
   FRONTEND_ORIGIN: z.string().url().refine(isOrigin, 'FRONTEND_ORIGIN must be an origin without a path'),
   SESSION_SECRET: z.string().min(32),
   SESSION_COOKIE_NAME: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).default('upath_session'),
@@ -31,8 +34,27 @@ const smtpEnvironmentSchema = z.object({
   SMTP_FROM: z.string().email().optional(),
 })
 
+function parseSmtpConfiguration(environment) {
+  const result = smtpEnvironmentSchema.safeParse(environment)
+  const values = result.success ? result.data : null
+  const authIsComplete = values
+    && Boolean(values.SMTP_USER) === Boolean(values.SMTP_PASSWORD)
+  return values?.SMTP_HOST
+    && values.SMTP_FROM
+    && authIsComplete
+    ? {
+        host: values.SMTP_HOST,
+        port: values.SMTP_PORT,
+        secure: values.SMTP_SECURE === 'true',
+        user: values.SMTP_USER,
+        password: values.SMTP_PASSWORD,
+        from: values.SMTP_FROM,
+      }
+    : null
+}
+
 export function parseEnvironment(environment) {
-  const result = environmentSchema.safeParse(environment)
+  const result = apiEnvironmentSchema.safeParse(environment)
 
   if (!result.success) {
     throw new Error('Invalid environment configuration. Check the required backend environment variables.')
@@ -43,23 +65,6 @@ export function parseEnvironment(environment) {
   if (values.SESSION_SAME_SITE === 'none' && values.NODE_ENV !== 'production') {
     throw new Error('SESSION_SAME_SITE=none requires NODE_ENV=production and secure cookies.')
   }
-
-  const smtpResult = smtpEnvironmentSchema.safeParse(environment)
-  const smtpValues = smtpResult.success ? smtpResult.data : null
-  const smtpAuthIsComplete = smtpValues
-    && Boolean(smtpValues.SMTP_USER) === Boolean(smtpValues.SMTP_PASSWORD)
-  const smtp = smtpValues?.SMTP_HOST
-    && smtpValues.SMTP_FROM
-    && smtpAuthIsComplete
-    ? {
-        host: smtpValues.SMTP_HOST,
-        port: smtpValues.SMTP_PORT,
-        secure: smtpValues.SMTP_SECURE === 'true',
-        user: smtpValues.SMTP_USER,
-        password: smtpValues.SMTP_PASSWORD,
-        from: smtpValues.SMTP_FROM,
-      }
-    : null
 
   return {
     nodeEnv: values.NODE_ENV,
@@ -74,10 +79,27 @@ export function parseEnvironment(environment) {
     sessionSameSite: values.SESSION_SAME_SITE,
     secureCookies: values.NODE_ENV === 'production' || values.SESSION_SAME_SITE === 'none',
     sessionCookiePath: '/api',
-    smtp,
+    smtp: parseSmtpConfiguration(environment),
   }
 }
 
 export function loadEnvironment(environment = process.env) {
   return parseEnvironment(environment)
+}
+
+export function parseWorkerEnvironment(environment) {
+  const result = databaseEnvironmentSchema.safeParse(environment)
+
+  if (!result.success) {
+    throw new Error('Invalid worker environment configuration. Check DATABASE_URL.')
+  }
+
+  return {
+    databaseUrl: result.data.DATABASE_URL,
+    smtp: parseSmtpConfiguration(environment),
+  }
+}
+
+export function loadWorkerEnvironment(environment = process.env) {
+  return parseWorkerEnvironment(environment)
 }

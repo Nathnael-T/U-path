@@ -3,7 +3,7 @@ import errorHandler from './middleware/errorHandler.js'
 import notFound from './middleware/notFound.js'
 import cors from './middleware/cors.js'
 import csrfProtection from './middleware/csrfProtection.js'
-import healthRouter from './routes/health.js'
+import createHealthRouter from './routes/health.js'
 import createAuthRouter from './modules/auth/auth.routes.js'
 import createProfilesRouter from './modules/profiles/profiles.routes.js'
 import createLearningRouter from './modules/learning/learning.routes.js'
@@ -13,7 +13,7 @@ import createOpportunitiesRouter from './modules/opportunities/opportunities.rou
 import createConsultantRecruitmentRouter from './modules/consultant-recruitment/recruitment.routes.js'
 import createConsultationsRouter from './modules/consultations/consultations.routes.js'
 
-export function createApp({ authService, config, services = {} }) {
+export function createApp({ authService, config, services = {}, prisma }) {
   if (!authService || !config) {
     throw new TypeError('createApp requires authentication services and validated configuration.')
   }
@@ -21,10 +21,11 @@ export function createApp({ authService, config, services = {} }) {
   const app = express()
 
   app.disable('x-powered-by')
+  app.set('trust proxy', config.nodeEnv === 'production' ? 1 : false)
   app.use(cors(config))
   app.use(csrfProtection(config))
   app.use(express.json({ limit: '1mb' }))
-  app.use('/api/health', healthRouter)
+  app.use('/api/health', createHealthRouter(prisma))
   app.use('/api/auth', createAuthRouter(authService, config))
   if (services.profiles) {
     app.use('/api/profiles', createProfilesRouter(services.profiles, authService, config))

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { languageNames, supportedLanguages } from '../i18n/translations'
-import { supabase } from '../lib/supabase'
 import { getAuthenticatedUserRole } from '../lib/roles'
 import { getAdminBackDestination, isConsultantNavigationActive } from '../lib/routeAccess'
 import { NotificationCenter } from './NotificationCenter'
@@ -17,41 +16,14 @@ const navigation = [
 
 function AppLayout({ route, onNavigate, children }) {
   const { language, t } = useLanguage()
-  const { user } = useAuth()
-  const [adminCheck, setAdminCheck] = useState(null)
-  const [roleCheck, setRoleCheck] = useState(null)
-
-  useEffect(() => {
-    let active = true
-    if (!user || !supabase) {
-      setAdminCheck(null)
-      setRoleCheck(null)
-      return () => { active = false }
-    }
-
-    setAdminCheck(null)
-    setRoleCheck(null)
-    Promise.all([
-      supabase.rpc('is_admin'),
-      getAuthenticatedUserRole(user.id),
-    ]).then(([adminResult, roleResult]) => {
-      if (!active) return
-      setAdminCheck({ userId: user.id, isAdmin: !adminResult.error && adminResult.data === true })
-      setRoleCheck({ userId: user.id, role: roleResult.role, error: Boolean(roleResult.error) })
-    }).catch(() => {
-      if (!active) return
-      setAdminCheck({ userId: user.id, isAdmin: false })
-      setRoleCheck({ userId: user.id, role: null, error: true })
-    })
-    return () => { active = false }
-  }, [user?.id])
-
-  const isAdmin = Boolean(user && adminCheck?.userId === user.id && adminCheck.isAdmin)
-  const roleCheckComplete = Boolean(user && (isAdmin || (adminCheck?.userId === user.id && roleCheck?.userId === user.id && !roleCheck.error)))
-  const isConsultant = Boolean(roleCheckComplete && roleCheck?.role === 'consultant' && !isAdmin)
+  const { user, loading } = useAuth()
+  const { role } = getAuthenticatedUserRole(user)
+  const isAdmin = role === 'admin'
+  const roleCheckComplete = !loading && (!user || Boolean(role))
+  const isConsultant = Boolean(roleCheckComplete && role === 'consultant' && !isAdmin)
   const consultantArea = isConsultantNavigationActive({ user, route, isConsultant, roleCheckComplete })
   const adminBackDestination = getAdminBackDestination(route)
-  const showStudentLinks = !user || Boolean(roleCheckComplete && roleCheck?.role === 'student' && !isAdmin)
+  const showStudentLinks = !user || Boolean(roleCheckComplete && role === 'student' && !isAdmin)
   return (
     <div lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'} className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <Header route={route} onNavigate={onNavigate} isAdmin={isAdmin} isConsultant={isConsultant} hideStudentNavigation={consultantArea} roleCheckComplete={roleCheckComplete} showStudentLinks={showStudentLinks} />
@@ -63,7 +35,7 @@ function AppLayout({ route, onNavigate, children }) {
 }
 
 function Header({ route, onNavigate, isAdmin, isConsultant, hideStudentNavigation, roleCheckComplete, showStudentLinks }) {
-  const { user, loading, signOut } = useAuth()
+  const { user, profile, profileError, loading, signOut } = useAuth()
   const { language, setLanguage, t } = useLanguage()
   const [menuOpen, setMenuOpen] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
@@ -103,10 +75,14 @@ function Header({ route, onNavigate, isAdmin, isConsultant, hideStudentNavigatio
   const handleSignOut = async () => {
     setSigningOut(true)
     setSignOutError('')
-    const { error } = await signOut()
-    if (error) setSignOutError(error.message)
-    else setAccountMenuOpen(false)
-    setSigningOut(false)
+    try {
+      await signOut()
+      setAccountMenuOpen(false)
+    } catch (error) {
+      setSignOutError(error.message)
+    } finally {
+      setSigningOut(false)
+    }
   }
 
   return (
@@ -138,8 +114,9 @@ function Header({ route, onNavigate, isAdmin, isConsultant, hideStudentNavigatio
               <LanguageSelector language={language} setLanguage={setLanguage} t={t} />
               {loading ? <p role="status" className="mt-3 text-sm text-slate-500">{t('nav.checkingAccount')}</p>
                 : user ? <div className="mt-3">
-                  <p className="truncate text-sm font-semibold text-slate-900">{user.user_metadata?.display_name || user.user_metadata?.full_name || user.email}</p>
-                  {(user.user_metadata?.display_name || user.user_metadata?.full_name) && <p className="truncate text-xs text-slate-500">{user.email}</p>}
+                  <p className="truncate text-sm font-semibold text-slate-900">{profile?.display_name || user.email}</p>
+                  {profile?.display_name && <p className="truncate text-xs text-slate-500">{user.email}</p>}
+                  {profileError && <p role="alert" className="mt-2 text-sm text-rose-700">{profileError}</p>}
                   <button type="button" disabled={signingOut} onClick={handleSignOut} className="mt-3 min-h-10 w-full rounded-lg border border-indigo-200 px-3 py-2 text-start text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">{signingOut ? t('nav.signingOut') : t('nav.signOut')}</button>
                   {signOutError && <p role="alert" className="mt-2 text-sm text-rose-700">{signOutError}</p>}
                 </div> : <div className="mt-3 flex flex-col gap-2">

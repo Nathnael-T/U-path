@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { getAuthenticatedUserRole } from '../lib/roles'
+import { apiRequest } from '../lib/api'
 import { useLanguage } from '../context/LanguageContext'
 import { Button, EmptyState, Feedback, LoadingState } from './UiPrimitives'
 
@@ -18,7 +18,7 @@ function NotificationCenter() {
   const unread = items.filter((item) => !item.read_at).length
 
   const load = useCallback(async (announceSuccess = false) => {
-    if (!supabase || !user?.id) {
+    if (!user?.id) {
       setItems([])
       setError('')
       setLoading(false)
@@ -29,14 +29,11 @@ function NotificationCenter() {
     setError('')
     setRefreshMessage('')
     try {
-      const { data, error: loadError } = await supabase.from('in_app_notifications')
-        .select('id,event_type,payload,created_at,read_at,request_id,session_id')
-        .order('created_at', { ascending: false }).limit(30)
-      if (loadError) throw loadError
-      setItems(data || [])
+      const { notifications } = await apiRequest('/api/consultations/notifications?page=1&limit=30')
+      setItems(notifications.data)
       if (announceSuccess) setRefreshMessage('refreshed')
-    } catch {
-      setError('loadError')
+    } catch (loadError) {
+      setError(loadError.message || t('notifications.loadingError'))
     } finally {
       setLoading(false)
       setHasLoaded(true)
@@ -52,30 +49,24 @@ function NotificationCenter() {
     try {
       if (!item.read_at) {
         const readAt = new Date().toISOString()
-        const { error: updateError } = await supabase.from('in_app_notifications')
-          .update({ read_at: readAt }).eq('id', item.id).is('read_at', null)
-        if (updateError) {
-          setError('markReadError')
-          return
-        }
+        await apiRequest(`/api/consultations/notifications/${item.id}/read`, { method: 'PATCH' })
         setItems((current) => current.map((row) => row.id === item.id ? { ...row, read_at: readAt } : row))
       }
-      const { role } = await getAuthenticatedUserRole(user.id)
+      const { role } = getAuthenticatedUserRole(user)
       const route = item.event_type.startsWith('schedule_change') ? (role === 'admin' ? 'admin' : 'consultant')
         : item.session_id && role === 'consultant' ? 'consultant/sessions'
           : item.session_id || item.request_id ? 'consultation' : role === 'admin' ? 'admin' : 'dashboard'
       window.location.hash = route
       setOpen(false)
-    } catch {
-      setError('markReadError')
+    } catch (markError) {
+      setError(markError.message || t('notifications.markReadError'))
     } finally {
       setUpdatingId('')
     }
   }
 
   if (!user) return null
-  const errorMessage = error === 'loadError' ? t('notifications.loadingError')
-    : error === 'markReadError' ? t('notifications.markReadError') : ''
+  const errorMessage = error || ''
 
   return <div className="relative">
     <Button type="button" variant="quiet" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls="notification-menu" aria-label={`${t('notifications.button')}${unread ? `, ${t('notifications.unreadCount', { count: unread })}` : ''}`} className="relative min-h-10 w-10 p-2">

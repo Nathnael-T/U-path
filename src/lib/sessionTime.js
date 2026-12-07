@@ -49,15 +49,29 @@ function localDateTimeToIso(value, timeZone) {
   const desiredUtc = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute))
   if (!Number.isFinite(desiredUtc)) throw new Error('invalid-local-time')
 
-  // Search possible modern timezone offsets. If a DST fold creates two matches,
-  // choose the earlier instant; a DST gap has no match and is rejected.
+  const rolledParts = new Date(desiredUtc)
+  if (
+    rolledParts.getUTCFullYear() !== Number(year)
+    || rolledParts.getUTCMonth() + 1 !== Number(month)
+    || rolledParts.getUTCDate() !== Number(day)
+    || rolledParts.getUTCHours() !== Number(hour)
+    || rolledParts.getUTCMinutes() !== Number(minute)
+  ) {
+    throw new Error('invalid-local-time')
+  }
+
+  // Search possible modern timezone offsets. A DST fold with two matches is
+  // ambiguous and must be rejected instead of silently choosing an instant.
   const matches = []
   for (let offsetMinutes = -14 * 60; offsetMinutes <= 14 * 60; offsetMinutes += 15) {
     const candidate = desiredUtc - offsetMinutes * 60_000
-    if (sameMinute(zonedParts(candidate, timeZone), expected)) matches.push(candidate)
+    if (sameMinute(zonedParts(candidate, timeZone), expected)) {
+      if (!matches.includes(candidate)) matches.push(candidate)
+    }
   }
   if (matches.length === 0) throw new Error('invalid-local-time')
-  return new Date(Math.min(...matches)).toISOString()
+  if (matches.length > 1) throw new Error('ambiguous-local-time')
+  return new Date(matches[0]).toISOString()
 }
 
 function formatSessionDateTime(value, timeZone, language, options = {}) {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { isSupabaseConfigured } from './lib/supabase'
+import { isApiConfigured } from './lib/api'
 import { AuthPage, modes } from './components/AuthPage'
 import { AppLayout } from './components/AppLayout'
 import { PlaceholderPage } from './components/PlaceholderPage'
@@ -48,22 +48,15 @@ function App() {
       setRootRoleState({ userId: user?.id || '', status: 'idle' })
       return undefined
     }
-    let active = true
     setRootRoleState({ userId: user.id, status: 'checking' })
-    getAuthenticatedUserRole(user.id).then(({ role, error }) => {
-      if (!active) return
-      if (error) {
-        setRootRoleState({ userId: user.id, status: 'error' })
-      } else if (role === 'consultant') {
-        setRootRoleState({ userId: user.id, status: 'ready' })
-        window.location.hash = 'consultant'
-      } else {
-        setRootRoleState({ userId: user.id, status: 'ready' })
-      }
-    }).catch(() => {
-      if (active) setRootRoleState({ userId: user.id, status: 'error' })
-    })
-    return () => { active = false }
+    const { role, error } = getAuthenticatedUserRole(user)
+    if (error) {
+      setRootRoleState({ userId: user.id, status: 'error' })
+    } else {
+      setRootRoleState({ userId: user.id, status: 'ready' })
+      if (role === 'consultant') window.location.hash = 'consultant'
+    }
+    return undefined
   }, [authLoading, route, user?.id])
 
   const navigate = (nextRoute) => {
@@ -119,7 +112,7 @@ function App() {
     page = <StatusPage title={t('common.pageNotFound')}><p>{t('common.notFoundMessage')}</p><button type="button" onClick={() => navigate('')} className="mt-6 rounded-full bg-indigo-700 px-5 py-3 font-semibold text-white">{t('common.returnHome')}</button></StatusPage>
   }
 
-  return <AppLayout route={route} onNavigate={navigate}>{!isSupabaseConfigured && <ConfigNotice />}{page}</AppLayout>
+  return <AppLayout route={route} onNavigate={navigate}>{!isApiConfigured && <ConfigNotice />}{page}</AppLayout>
 }
 
 function ConfigNotice() {

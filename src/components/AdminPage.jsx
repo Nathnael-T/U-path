@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { apiRequest, fetchAllPages } from '../lib/api'
+import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { AdminLearningContent } from './AdminLearningContent'
 import { ConsultantApplicationsSection } from './ConsultantApplicationsSection'
@@ -17,7 +18,8 @@ const metadataOptions = {
 
 function AdminPage() {
   const { t, language } = useLanguage()
-  const [authorized, setAuthorized] = useState(null)
+  const { user, loading: authLoading } = useAuth()
+  const authorized = user?.roles?.includes('admin') === true
   const [loading, setLoading] = useState(true)
   const [dataLoadError, setDataLoadError] = useState(false)
   const [contentLoadError, setContentLoadError] = useState(false)
@@ -44,66 +46,70 @@ function AdminPage() {
     setDataLoadError(false)
     setContentLoadError(false)
     setOpportunityLoadError(false)
-    if (!supabase) {
-      setError(t('admin.error.config'))
-      setAuthorized(false)
-      setLoading(false)
-      return
-    }
-
+    setConsultantLoadError(false)
+    setConsultantInvitationLoadError(false)
     try {
-      const { data: isAdmin, error: authError } = await supabase.rpc('is_admin')
-      if (authError) {
-        setError(t('admin.error.auth'))
-        setAuthorized(false)
-        setLoading(false)
+      if (activeView === 'overview') {
+        const requestRows = await fetchAllPages('/api/consultations/admin/requests', 'requests')
+        setConsultations(requestRows)
+        setApplications([])
+        setOpportunities([])
+      } else if (activeView === 'consultant-applications') {
+        const [applicationsResult, invitationsResult] = await Promise.allSettled([
+          fetchAllPages('/api/consultant-recruitment/admin/applications', null),
+          apiRequest('/api/consultant-recruitment/admin/invitations'),
+        ])
+        if (applicationsResult.status === 'fulfilled') {
+          setConsultantApplications(applicationsResult.value.map((application) => ({
+            ...application,
+            specializations: (application.subjects || []).map((item) => item.subject),
+          })))
+        } else {
+          setConsultantApplications([])
+          setConsultantLoadError(true)
+          setError(applicationsResult.reason.message || t('admin.consultant.loadError'))
+        }
+        if (invitationsResult.status === 'fulfilled') {
+          setConsultantInvitationStatuses(invitationsResult.value.invitations.map((invitation) => ({
+            ...invitation,
+            invitation_status: invitation.status,
+          })))
+        } else {
+          setConsultantInvitationStatuses([])
+          setConsultantInvitationLoadError(true)
+          setError(invitationsResult.reason.message || t('admin.consultant.inviteStatusError'))
+        }
+      } else if (activeView === 'consultations' || activeView === 'sessions') {
         return
+      } else {
+        if (activeView === 'opportunities') {
+          const [opportunitiesResult, applicationsResult] = await Promise.all([
+            fetchAllPages('/api/opportunities/admin', 'opportunities'),
+            fetchAllPages('/api/opportunities/applications', 'applications'),
+          ])
+          setOpportunities(opportunitiesResult)
+          setApplications(applicationsResult)
+        } else if (activeView === 'essay-content' || activeView === 'sat-content') {
+          const [essays, questions] = await Promise.all([
+            fetchAllPages('/api/essays/admin', 'essays'),
+            fetchAllPages('/api/learning/admin/questions', 'questions'),
+          ])
+          setEssayExamples(essays)
+          setPracticeQuestions(questions)
+        }
       }
-      setAuthorized(Boolean(isAdmin))
-      if (!isAdmin) {
-        setLoading(false)
-        return
+    } catch (loadError) {
+      setError(loadError.message || t('admin.error.load'))
+      if (activeView === 'overview') setDataLoadError(true)
+      if (activeView === 'essay-content' || activeView === 'sat-content') setContentLoadError(true)
+      if (activeView === 'opportunities') setOpportunityLoadError(true)
+      if (activeView === 'consultant-applications') {
+        setConsultantLoadError(true)
       }
-
-      const [opportunitiesResult, applicationsResult, consultationsResult, essaysResult, questionsResult, consultantResult, consultantPreferencesResult, invitationStatusesResult] = await Promise.all([
-        supabase.from('opportunities').select('*').order('created_at', { ascending: false }),
-        supabase.from('opportunity_applications').select('*').order('created_at', { ascending: false }),
-        supabase.from('consultation_requests').select('*').order('created_at', { ascending: false }),
-        supabase.from('essay_examples').select('*').order('sort_order').order('created_at'),
-        supabase.rpc('admin_list_practice_questions'),
-        supabase.rpc('admin_list_consultant_applications'),
-        supabase.rpc('admin_list_consultant_application_preferences'),
-        supabase.rpc('admin_list_consultant_invitation_status'),
-      ])
-      const failed = [opportunitiesResult, applicationsResult, consultationsResult, essaysResult, questionsResult].some((result) => result.error)
-      setDataLoadError(failed)
-      setContentLoadError(Boolean(essaysResult.error || questionsResult.error))
-      setOpportunityLoadError(Boolean(opportunitiesResult.error))
-      if (failed) setError(t('admin.error.load'))
-      setOpportunities(opportunitiesResult.data ?? [])
-      setApplications(applicationsResult.data ?? [])
-      setConsultations(consultationsResult.data ?? [])
-      setEssayExamples(essaysResult.data ?? [])
-      setPracticeQuestions(questionsResult.data ?? [])
-      const preferencesByApplication = new Map((consultantPreferencesResult.data ?? []).map((item) => [item.application_id, item]))
-      setConsultantApplications((consultantResult.data ?? []).map((application) => ({
-        ...application,
-        ...(preferencesByApplication.get(application.id) ?? {}),
-      })))
-      setConsultantLoadError(Boolean(consultantResult.error || consultantPreferencesResult.error))
-      setConsultantInvitationStatuses(invitationStatusesResult.data ?? [])
-      setConsultantInvitationLoadError(Boolean(invitationStatusesResult.error))
-    } catch {
-      setError(t('admin.error.load'))
-      setDataLoadError(true)
-      setContentLoadError(true)
-      setOpportunityLoadError(true)
-      setConsultantLoadError(true)
-      setConsultantInvitationLoadError(true)
     } finally {
       setLoading(false)
     }
-  }, [t])
+  }, [activeView, t])
 
   useEffect(() => { loadAdminData() }, [loadAdminData])
 
@@ -143,13 +149,10 @@ function AdminPage() {
       field_of_interest: opportunity.field_of_interest || null,
     }
     try {
-      const request = editingId
-        ? supabase.from('opportunities').update(payload).eq('id', editingId).select().single()
-        : supabase.from('opportunities').insert(payload).select().single()
-      const { error: saveError } = await request
-      if (saveError) {
-        setError(t('admin.error.save'))
-        return
+      if (editingId) {
+        await apiRequest(`/api/opportunities/${editingId}`, { method: 'PATCH', body: payload })
+      } else {
+        await apiRequest('/api/opportunities', { method: 'POST', body: payload })
       }
       setOpportunity(emptyOpportunity)
       setEditingId(null)
@@ -165,67 +168,66 @@ function AdminPage() {
   const changeStatus = async (table, id, status) => {
     setError('')
     try {
-      const { error: updateError } = await supabase.from(table).update({ status }).eq('id', id)
-      if (updateError) setError(t('admin.error.status'))
-      else await loadAdminData()
-    } catch {
-      setError(t('admin.error.status'))
+      if (table === 'opportunity_applications') {
+        await apiRequest(`/api/opportunities/applications/${id}/status`, { method: 'PATCH', body: { status } })
+      } else if (table === 'opportunities') {
+        await apiRequest(`/api/opportunities/${id}`, { method: 'PATCH', body: { publication_status: status } })
+      } else {
+        throw new Error('Unsupported opportunity status change.')
+      }
+      await loadAdminData()
+    } catch (statusError) {
+      setError(statusError.message || t('admin.error.status'))
     }
   }
 
   const reviewConsultantApplication = async ({ id, decision, publicReason, adminNotes }) => {
-    const { error: reviewError } = await supabase.rpc('admin_review_consultant_application', {
-      p_application_id: id,
-      p_decision: decision,
-      p_public_rejection_reason: publicReason,
-      p_admin_notes: adminNotes,
-    })
-    if (reviewError) return false
-    await loadAdminData()
-    return true
+    try {
+      await apiRequest(`/api/consultant-recruitment/admin/applications/${id}/review`, {
+        method: 'PATCH',
+        body: {
+          decision,
+          public_rejection_reason: publicReason,
+          admin_notes: adminNotes,
+        },
+      })
+      await loadAdminData()
+      return true
+    } catch (reviewError) {
+      setError(reviewError.message)
+      return false
+    }
   }
 
   const inviteConsultantApplication = async (applicationId) => {
-    const { error: inviteError } = await supabase.functions.invoke('invite-consultant-applicant', {
-      body: { applicationId },
-    })
-    if (inviteError) {
-      let code = ''
-      try {
-        const response = inviteError.context
-        if (response && typeof response.json === 'function') {
-          const payload = await response.json()
-          code = payload?.code || ''
-        }
-      } catch {
-        code = ''
-      }
-      return { ok: false, code }
+    try {
+      const { invitation, token } = await apiRequest(`/api/consultant-recruitment/admin/applications/${applicationId}/invitations`, {
+        method: 'POST',
+      })
+      await loadAdminData()
+      const inviteUrl = new URL(window.location.href)
+      inviteUrl.search = `?invite=${encodeURIComponent(token)}`
+      inviteUrl.hash = 'consultant-invite'
+      return { ok: true, invitationId: invitation.id, inviteUrl: inviteUrl.toString() }
+    } catch (inviteError) {
+      return { ok: false, message: inviteError.message }
     }
-    await loadAdminData()
-    return { ok: true }
   }
 
-  if (loading && authorized === null) return <main className="mx-auto max-w-6xl px-6 py-16 lg:px-8"><p className="text-slate-600">{t('admin.view.loading')}</p></main>
+  const markInvitationSent = async (id) => {
+    await apiRequest(`/api/consultant-recruitment/admin/invitations/${id}/sent`, { method: 'PATCH' })
+    await loadAdminData()
+  }
+
+  const failInvitation = async (id) => {
+    await apiRequest(`/api/consultant-recruitment/admin/invitations/${id}/failed`, { method: 'PATCH' })
+    await loadAdminData()
+  }
+
+  if (authLoading || loading && authorized) return <main className="mx-auto max-w-6xl px-6 py-16 lg:px-8"><p className="text-slate-600">{t('admin.view.loading')}</p></main>
   if (!authorized) return <main className="mx-auto max-w-3xl px-6 py-16"><h1 className="text-4xl font-bold">{t('admin.accessRequired')}</h1><p className="mt-5 text-slate-600">{t('admin.restricted')}</p>{error && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{error}</p>}</main>
 
   const pendingConsultations = consultations.filter((item) => item.status === 'new' || item.status === 'under_review').length
-  const applicationsById = new Map(consultantApplications.map((application) => [application.id, application]))
-  const schedulableConsultants = [...new Map(consultantInvitationStatuses
-    .filter((invitation) => invitation.invitation_status === 'accepted' && invitation.invited_user_id)
-    .map((invitation) => {
-      const application = applicationsById.get(invitation.application_id)
-      return [invitation.invited_user_id, {
-        id: invitation.invited_user_id,
-        label: application ? `${application.full_name} — ${application.email}` : invitation.invited_user_id,
-      }]
-    })).values()]
-  const recentActivity = [
-    ...consultations.map((item) => ({ id: `consultation-${item.id}`, title: item.topic, kind: t('admin.view.consultationActivity'), status: item.status, createdAt: item.created_at })),
-    ...applications.map((item) => ({ id: `application-${item.id}`, title: t('admin.view.applicationActivity'), kind: t('admin.view.applicationActivity'), status: item.status, createdAt: item.created_at })),
-  ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 6)
-  const metricValue = (value) => dataLoadError ? '—' : value
-
   return (
     <main className="mx-auto grid max-w-[1500px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:px-8 lg:py-8">
       <AdminSidebar activeView={activeView} setActiveView={setActiveView} t={t} />
@@ -236,10 +238,10 @@ function AdminPage() {
         </div>
         {error && <div role="alert" className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"><span>{error}</span>{dataLoadError && <button type="button" onClick={loadAdminData} className="w-fit font-semibold underline underline-offset-2">{t('admin.view.retry')}</button>}</div>}
 
-        {activeView === 'overview' && <Overview consultations={consultations} applications={applications} opportunities={opportunities} pending={pendingConsultations} metricValue={metricValue} recentActivity={recentActivity} dataLoadError={dataLoadError} setActiveView={setActiveView} t={t} language={language} />}
+        {activeView === 'overview' && <Overview consultations={consultations} pending={pendingConsultations} dataLoadError={dataLoadError} setActiveView={setActiveView} t={t} />}
         {(activeView === 'consultations' || activeView === 'sessions') && <ConsultationAdminWorkspace />}
         {activeView === 'opportunities' && <div className="space-y-6"><ReviewSection title={t('admin.applications')} empty={t('admin.view.noApplications')} count={applications.length} countLabel={t('admin.view.count', { count: applications.length })}>{applications.map((item) => <ReviewItem key={item.id} title={t('admin.opportunityApplication')} subtitle={t('admin.submittedBy', { date: new Date(item.created_at).toLocaleString(language), user: item.user_id })} status={item.status} options={['under_review', 'accepted', 'rejected']} onStatus={(status) => changeStatus('opportunity_applications', item.id, status)} details={<><p><strong>{t('admin.grade')}</strong> {item.grade_level}</p><p><strong>{t('admin.motivation')}</strong> {item.motivation}</p><p><strong>{t('admin.experience')}</strong> {item.relevant_experience || t('admin.notProvided')}</p><p><strong>{t('admin.skills')}</strong> {item.skills || t('admin.notProvided')}</p><p><strong>{t('admin.achievements')}</strong> {item.achievements || t('admin.notProvided')}</p><p><strong>{t('admin.availability')}</strong> {item.availability}</p><p><strong>{t('admin.opportunityQuestions')}</strong> {Object.keys(item.responses || {}).length ? JSON.stringify(item.responses) : t('admin.none')}</p></>} />)}</ReviewSection><OpportunityManager opportunity={opportunity} setOpportunity={setOpportunity} editingId={editingId} setEditingId={setEditingId} savingOpportunity={savingOpportunity} message={opportunityMessage} setMessage={setOpportunityMessage} loading={loading} loadError={opportunityLoadError} onReload={loadAdminData} onFieldChange={updateOpportunityField} onSubmit={saveOpportunity} opportunities={opportunities} t={t} /></div>}
-        {activeView === 'consultant-applications' && <ConsultantApplicationsSection applications={consultantApplications} invitationStatuses={consultantInvitationStatuses} loadError={consultantLoadError} invitationLoadError={consultantInvitationLoadError} loading={loading} onReview={reviewConsultantApplication} onInvite={inviteConsultantApplication} />}
+        {activeView === 'consultant-applications' && <ConsultantApplicationsSection applications={consultantApplications} invitationStatuses={consultantInvitationStatuses} loadError={consultantLoadError} invitationLoadError={consultantInvitationLoadError} loading={loading} onReview={reviewConsultantApplication} onInvite={inviteConsultantApplication} onMarkInvitationSent={markInvitationSent} onFailInvitation={failInvitation} />}
         {(activeView === 'essay-content' || activeView === 'sat-content') && <AdminLearningContent type={activeView} essays={essayExamples} questions={practiceQuestions} onReload={loadAdminData} loading={loading} loadError={contentLoadError} />}
       </div>
     </main>
@@ -250,8 +252,7 @@ function AdminSidebar({ activeView, setActiveView, t }) {
   return <aside className="h-fit rounded-3xl border border-[var(--color-border)] bg-white p-4 shadow-sm lg:sticky lg:top-28" aria-label={t('admin.nav.workspace')}>
     <div className="border-b border-[var(--color-border)] px-3 pb-4"><p className="font-serif text-xl font-semibold text-[var(--color-forest)]">The '<span className="text-[var(--color-terracotta)]">U</span>' Path</p><p className="mt-1 text-xs text-slate-500">{t('admin.title')}</p></div>
     <nav className="mt-4 space-y-5">
-      <SidebarSection title={t('admin.nav.management')}><SidebarButton active={activeView === ADMIN_OVERVIEW_VIEW} onClick={() => setActiveView(ADMIN_OVERVIEW_VIEW)}>{t('admin.nav.overview')}</SidebarButton><SidebarButton active={activeView === 'consultations' || activeView === 'sessions'} onClick={() => setActiveView('consultations')}>Consultation operations</SidebarButton><SidebarButton active={activeView === 'opportunities'} onClick={() => setActiveView('opportunities')}>{t('admin.nav.opportunities')}</SidebarButton><SidebarButton active={activeView === 'consultant-applications'} onClick={() => setActiveView('consultant-applications')}>{t('admin.consultant.title')}</SidebarButton></SidebarSection>
-      <SidebarSection title={t('admin.content.nav')}><SidebarButton active={activeView === 'essay-content'} onClick={() => setActiveView('essay-content')}>{t('admin.content.essays')}</SidebarButton><SidebarButton active={activeView === 'sat-content'} onClick={() => setActiveView('sat-content')}>{t('admin.content.questions')}</SidebarButton></SidebarSection>
+      <SidebarSection title={t('admin.nav.management')}><SidebarButton active={activeView === ADMIN_OVERVIEW_VIEW} onClick={() => setActiveView(ADMIN_OVERVIEW_VIEW)}>{t('admin.nav.overview')}</SidebarButton><SidebarButton active={activeView === 'consultations' || activeView === 'sessions'} onClick={() => setActiveView('consultations')}>{t('admin.nav.consultations')}</SidebarButton><SidebarButton active={activeView === 'opportunities'} onClick={() => setActiveView('opportunities')}>{t('admin.nav.opportunities')}</SidebarButton><SidebarButton active={activeView === 'consultant-applications'} onClick={() => setActiveView('consultant-applications')}>{t('admin.consultant.title')}</SidebarButton></SidebarSection>
     </nav>
   </aside>
 }
@@ -263,21 +264,16 @@ function NavIcon({ type }) {
   return <svg aria-hidden="true" className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[type] || paths.section} /></svg>
 }
 
-function Overview({ consultations, applications, opportunities, pending, metricValue, recentActivity, dataLoadError, setActiveView, t, language }) {
+function Overview({ consultations, pending, dataLoadError, setActiveView, t }) {
   const stats = [
-    [t('admin.view.pending'), metricValue(pending), 'consultations', 'M4 6h16M4 12h16M4 18h10'],
-    [t('admin.view.totalOpportunities'), metricValue(opportunities.length), 'opportunities', 'M12 3v18m9-9H3'],
-    [t('admin.view.publishedOpportunities'), metricValue(opportunities.filter((item) => item.publication_status === 'published').length), 'opportunities', 'M5 12l4 4L19 6'],
-    [t('admin.view.applications'), metricValue(applications.length), 'opportunities', 'M7 4h10v16H7zM10 8h4m-4 4h4'],
+    [t('admin.view.pending'), dataLoadError ? '—' : pending, 'consultations', 'M4 6h16M4 12h16M4 18h10'],
+    [t('admin.nav.consultations'), dataLoadError ? '—' : consultations.length, 'consultations', 'M4 6h16M4 12h16M4 18h10'],
   ]
   return <>
-    <section aria-label={t('admin.view.title')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label={t('admin.view.title')} className="grid gap-4 sm:grid-cols-2">
       {stats.map(([label, value, view, icon]) => <button key={label} type="button" onClick={() => setActiveView(view)} className="rounded-2xl border border-[var(--color-border)] bg-white p-5 text-start shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]"><div className="flex items-center justify-between gap-3"><span className="text-sm font-medium leading-5 text-slate-600">{label}</span><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-forest-soft)] text-[var(--color-forest)]"><svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg></span></div><span className="mt-5 block font-serif text-3xl font-semibold text-[var(--color-ink)]">{value}</span></button>)}
     </section>
-    <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.85fr)]">
-      <section className="rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm sm:p-6" aria-labelledby="admin-recent-heading"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="admin-recent-heading" className="text-xl font-semibold">{t('admin.view.recent')}</h2><p className="mt-1 text-sm text-slate-500">{dataLoadError ? '—' : t('admin.view.count', { count: recentActivity.length })}</p></div></div>{recentActivity.length === 0 ? <p className="mt-6 rounded-2xl bg-[var(--color-canvas)] p-5 text-sm text-slate-600">{t('admin.view.noRecent')}</p> : <ul className="mt-5 divide-y divide-[var(--color-border)]">{recentActivity.map((item) => <li key={item.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate font-semibold text-slate-800">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.kind} · {new Date(item.createdAt).toLocaleString(language)}</p></div><span className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${statusTone(item.status)}`}>{t(`status.${item.status}`)}</span></li>)}</ul>}</section>
-      <section className="rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm sm:p-6" aria-labelledby="admin-pending-heading"><h2 id="admin-pending-heading" className="text-xl font-semibold">{t('admin.view.pendingWork')}</h2><div className="mt-5 space-y-3"><button type="button" onClick={() => setActiveView('consultations')} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] p-4 text-start transition hover:border-[var(--color-forest)] hover:bg-[var(--color-canvas)]"><span><span className="block font-semibold">{t('admin.view.reviewQueue')}</span><span className="mt-1 block text-sm text-slate-500">{dataLoadError ? '—' : t('admin.view.count', { count: pending })}</span></span><span aria-hidden="true" className="text-xl text-[var(--color-forest)]">→</span></button><button type="button" onClick={() => setActiveView('opportunities')} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] p-4 text-start transition hover:border-[var(--color-forest)] hover:bg-[var(--color-canvas)]"><span><span className="block font-semibold">{t('admin.view.manageOpportunities')}</span><span className="mt-1 block text-sm text-slate-500">{dataLoadError ? '—' : t('admin.view.count', { count: opportunities.length })}</span></span><span aria-hidden="true" className="text-xl text-[var(--color-forest)]">→</span></button></div>{consultations.length === 0 && applications.length === 0 && !dataLoadError && <p className="mt-4 text-sm text-slate-500">{t('admin.view.noRecent')}</p>}</section>
-    </div>
+    <section className="mt-6 rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm sm:p-6" aria-labelledby="admin-pending-heading"><h2 id="admin-pending-heading" className="text-xl font-semibold">{t('admin.view.pendingWork')}</h2><div className="mt-5 space-y-3"><button type="button" onClick={() => setActiveView('consultations')} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] p-4 text-start transition hover:border-[var(--color-forest)] hover:bg-[var(--color-canvas)]"><span><span className="block font-semibold">{t('admin.view.reviewQueue')}</span><span className="mt-1 block text-sm text-slate-500">{dataLoadError ? '—' : t('admin.view.count', { count: pending })}</span></span><span aria-hidden="true" className="text-xl text-[var(--color-forest)]">→</span></button></div>{consultations.length === 0 && !dataLoadError && <p className="mt-4 text-sm text-slate-500">{t('admin.view.noConsultations')}</p>}</section>
   </>
 }
 

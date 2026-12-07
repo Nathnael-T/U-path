@@ -1,11 +1,11 @@
 import 'dotenv/config'
-import { loadEnvironment } from '../config/env.js'
+import { loadWorkerEnvironment } from '../config/env.js'
 import { createPrismaClient } from '../config/database.js'
 import ConsultationsRepository from '../modules/consultations/consultations.repository.js'
 import ConsultationReminderWorker from '../modules/consultations/consultation-reminder-worker.js'
 import SmtpReminderEmailProvider from '../modules/consultations/smtp-reminder-email-provider.js'
 
-const config = loadEnvironment()
+const config = loadWorkerEnvironment()
 const prisma = createPrismaClient(config.databaseUrl)
 const consultationsRepository = new ConsultationsRepository(prisma)
 const emailProvider = new SmtpReminderEmailProvider(config.smtp)

@@ -20,7 +20,7 @@ const invitationListQuerySchema = z.object({
 function createApplicationRateLimiter(service) {
   return async (request, response, next) => {
     try {
-      const result = await service.consumeSubmissionRateLimit(request.socket.remoteAddress)
+      const result = await service.consumeSubmissionRateLimit(request.ip)
       if (!result.allowed) {
         response.set('Retry-After', String(result.retryAfterSeconds))
         response.status(429).json({ error: 'Too many consultant application attempts. Try again later.' })

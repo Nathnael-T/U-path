@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { apiRequest, fetchAllPages } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { Button, Card, EmptyState, Feedback, LoadingState } from './UiPrimitives'
@@ -11,9 +11,9 @@ const blank = { account_name: '', topic: '', grade_level: '', intended_term: '',
 const STEPS = ['subjects', 'slots', 'details', 'review']
 
 function ConsultationPage() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const { t, language } = useLanguage()
-  const [form, setForm] = useState({ ...blank, account_name: user?.user_metadata?.display_name || user?.user_metadata?.full_name || '' })
+  const [form, setForm] = useState({ ...blank, account_name: profile?.display_name || '' })
   const [subjects, setSubjects] = useState([])
   const [subjectsLoading, setSubjectsLoading] = useState(true)
   const [subjectsError, setSubjectsError] = useState(false)
@@ -26,6 +26,10 @@ function ConsultationPage() {
   const [slots, setSlots] = useState([])
   const [requests, setRequests] = useState([])
   const [requestsLoading, setRequestsLoading] = useState(true)
+  const [conflicts, setConflicts] = useState([])
+  const [conflictPreferenceDrafts, setConflictPreferenceDrafts] = useState({})
+  const [conflictBusyId, setConflictBusyId] = useState('')
+  const [conflictError, setConflictError] = useState('')
   const [proposalSlots, setProposalSlots] = useState({})
   const [selectedSlot, setSelectedSlot] = useState('')
   const [availabilityLoading, setAvailabilityLoading] = useState(false)
@@ -39,38 +43,87 @@ function ConsultationPage() {
   const [availabilityError, setAvailabilityError] = useState('')
   const [historyError, setHistoryError] = useState('')
 
+  useEffect(() => {
+    if (profile?.display_name) {
+      setForm((current) => current.account_name.trim() ? current : { ...current, account_name: profile.display_name })
+    }
+  }, [profile?.display_name])
+
   const loadRequests = useCallback(async () => {
-    const { data, error: loadError } = await supabase.from('consultation_requests')
-      .select('id, topic, workflow_status, created_at, consultation_request_subjects(subject_id, consultation_subjects(name)), consultation_sessions(id, assigned_consultant_id, starts_at, ends_at, time_zone, status, rescheduled_from, meeting_url, location, consultation_cancellation_requests(id, requested_by, status))')
-      .order('created_at', { ascending: false })
-    if (loadError) throw loadError
-    setRequests(data || [])
+    const [requestRows, sessionRows] = await Promise.all([
+      fetchAllPages('/api/consultations/requests', 'requests'),
+      fetchAllPages('/api/consultations/sessions', 'sessions'),
+    ])
+    const scheduledSessions = sessionRows.filter((session) => session.status === 'scheduled')
+    const cancellationRows = await Promise.all(scheduledSessions.map(async (session) => {
+      const cancellations = await fetchAllPages(
+        `/api/consultations/sessions/${session.id}/cancellations`,
+        'cancellations',
+        { status: 'pending' },
+      )
+      return [session.id, cancellations]
+    }))
+    const cancellationsBySession = new Map(cancellationRows)
+    const sessionsByRequest = new Map()
+    sessionRows.forEach((session) => {
+      const sessions = sessionsByRequest.get(session.consultation_request_id) || []
+      sessions.push({
+        ...session,
+        consultation_cancellation_requests: cancellationsBySession.get(session.id) || [],
+      })
+      sessionsByRequest.set(session.consultation_request_id, sessions)
+    })
+    setRequests(requestRows.map((request) => ({
+      ...request,
+      consultation_request_subjects: request.subjects,
+      consultation_sessions: sessionsByRequest.get(request.id) || [],
+    })))
   }, [])
 
   useEffect(() => {
-    if (!supabase) {
-      setSubjectsLoading(false)
-      setRequestsLoading(false)
-      return undefined
-    }
     let alive = true
-    Promise.all([
-      supabase.from('consultation_subjects').select('id,name').eq('active', true).order('sort_order'),
-      loadRequests(),
-    ]).then(([catalog]) => {
-      if (!alive) return
-      setSubjects(catalog.data || [])
-      setSubjectsLoading(false)
-      setRequestsLoading(false)
-      setSubjectsError(Boolean(catalog.error))
-      if (catalog.error) setError('availability')
-    }).catch(() => {
-      if (!alive) return
-      setSubjectsLoading(false)
-      setRequestsLoading(false)
-      setSubjectsError(true)
-      setHistoryError('unavailable')
-    })
+    const load = async () => {
+      setSubjectsLoading(true)
+      setRequestsLoading(true)
+      setSubjectsError(false)
+      setHistoryError('')
+      try {
+        const { subjects: catalog } = await apiRequest('/api/consultations/subjects')
+        if (alive) setSubjects(catalog)
+      } catch {
+        if (alive) {
+          setSubjects([])
+          setSubjectsError(true)
+        }
+      } finally {
+        if (alive) setSubjectsLoading(false)
+      }
+      try {
+        await loadRequests()
+        if (alive) setHistoryError('')
+      } catch {
+        if (alive) setHistoryError('unavailable')
+      } finally {
+        if (alive) setRequestsLoading(false)
+      }
+      try {
+        const rows = await fetchAllPages('/api/consultations/schedule-conflicts/mine', 'conflicts')
+        if (!alive) return
+        setConflicts(rows)
+        setConflictPreferenceDrafts(Object.fromEntries(rows.map((conflict) => {
+          const availability = conflict.placement_preference?.availability?.[0]
+          return [conflict.id, {
+            willing: Boolean(conflict.placement_preference?.willing),
+            starts_at: availability ? toLocalDateTimeInput(availability.starts_at) : '',
+            ends_at: availability ? toLocalDateTimeInput(availability.ends_at) : '',
+          }]
+        })))
+        setConflictError('')
+      } catch (loadError) {
+        if (alive) setConflictError(loadError.message)
+      }
+    }
+    load()
     return () => { alive = false }
   }, [loadRequests, catalogRefresh])
 
@@ -79,7 +132,7 @@ function ConsultationPage() {
     setSlots([])
     setSelectedSlot('')
     setAvailabilityError('')
-    if (!selected.length || !supabase) {
+    if (!selected.length) {
       setAvailabilityLoading(false)
       setConsultantId('')
       setSelectedDate('')
@@ -89,20 +142,16 @@ function ConsultationPage() {
     setAvailabilityLoading(true)
     const start = new Date()
     const through = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-    supabase.rpc('list_consultation_availability', {
-      p_subject_ids: selected,
-      p_from: start.toISOString(),
-      p_through: through.toISOString(),
-      p_duration_minutes: duration,
-    }).then(({ data, error: slotError }) => {
+    const query = new URLSearchParams({
+      subject_ids: selected.join(','),
+      from: start.toISOString(),
+      through: through.toISOString(),
+      duration_minutes: String(duration),
+    })
+    apiRequest(`/api/consultations/availability?${query.toString()}`).then(({ availability }) => {
       if (!alive) return
       setAvailabilityLoading(false)
-      if (slotError) {
-        setAvailabilityIndex([])
-        setAvailabilityError(slotError.message || 'unavailable')
-      } else {
-        setAvailabilityIndex(data || [])
-      }
+      setAvailabilityIndex(availability)
     }).catch((slotError) => {
       if (!alive) return
       setAvailabilityLoading(false)
@@ -113,7 +162,7 @@ function ConsultationPage() {
   }, [selected, duration, availabilityRefresh])
 
   useEffect(() => {
-    if (!selected.length || !consultantId || !selectedDate || !supabase) {
+    if (!selected.length || !consultantId || !selectedDate) {
       setSlots([])
       setSelectedSlot('')
       setSlotsLoading(false)
@@ -134,20 +183,16 @@ function ConsultationPage() {
       setAvailabilityError('unavailable')
       return undefined
     }
-    supabase.rpc('list_consultation_availability', {
-      p_subject_ids: selected,
-      p_from: range.from,
-      p_through: range.through,
-      p_duration_minutes: duration,
-    }).then(({ data, error: slotError }) => {
+    const query = new URLSearchParams({
+      subject_ids: selected.join(','),
+      from: range.from,
+      through: range.through,
+      duration_minutes: String(duration),
+    })
+    apiRequest(`/api/consultations/availability?${query.toString()}`).then(({ availability }) => {
       if (!alive) return
       setSlotsLoading(false)
-      if (slotError) {
-        setSlots([])
-        setAvailabilityError(slotError.message || 'unavailable')
-        return
-      }
-      setSlots((data || []).filter((slot) => slot.consultant_id === consultantId
+      setSlots((availability || []).filter((slot) => slot.consultant_id === consultantId
         && slot.time_zone === selectedZone
         && getZonedDateKey(slot.starts_at, slot.time_zone) === selectedDay))
       setAvailabilityError('')
@@ -161,7 +206,7 @@ function ConsultationPage() {
   }, [selected, consultantId, selectedDate, duration, availabilityRefresh])
 
   useEffect(() => {
-    if (!supabase || !requests.length) {
+    if (!requests.length) {
       setProposalSlots({})
       return undefined
     }
@@ -173,15 +218,18 @@ function ConsultationPage() {
       const subjectIds = (request.consultation_request_subjects || []).map((row) => row.subject_id)
       if (!subjectIds.length) return [session.id, []]
       const sessionMinutes = sessionDuration(session)
-      const { data } = await supabase.rpc('list_consultation_availability', {
-        p_subject_ids: subjectIds,
-        p_from: new Date().toISOString(),
-        p_through: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-        p_duration_minutes: sessionMinutes,
+      const query = new URLSearchParams({
+        subject_ids: subjectIds.join(','),
+        from: new Date().toISOString(),
+        through: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+        duration_minutes: String(sessionMinutes),
       })
-      return [session.id, (data || []).filter((slot) => slot.consultant_id === session.assigned_consultant_id
+      const { availability } = await apiRequest(`/api/consultations/availability?${query.toString()}`)
+      return [session.id, (availability || []).filter((slot) => slot.consultant_id === session.assigned_consultant_id
         && sessionDuration(slot) === sessionMinutes).slice(0, 5)]
-    })).then((rows) => { if (alive) setProposalSlots(Object.fromEntries(rows)) }).catch(() => {})
+    })).then((rows) => { if (alive) setProposalSlots(Object.fromEntries(rows)) }).catch((proposalError) => {
+      if (alive) setAvailabilityError(proposalError.message)
+    })
     return () => { alive = false }
   }, [requests])
 
@@ -236,35 +284,27 @@ function ConsultationPage() {
     setError('')
     setMessage('')
     try {
-      const { error: bookingError } = await supabase.rpc('submit_consultation_booking_with_duration', {
-        p_account_name: form.account_name,
-        p_topic: form.topic,
-        p_grade_level: form.grade_level,
-        p_intended_term: form.intended_term,
-        p_target_countries: form.target_countries,
-        p_background: form.background,
-        p_questions: form.questions,
-        p_contact_method: form.contact_method,
-        p_contact_detail: form.contact_detail,
-        p_consultant_id: slot.consultant_id,
-        p_subject_ids: selected,
-        p_starts_at: slot.starts_at,
-        p_duration_minutes: duration,
-        p_time_zone: slot.time_zone,
+      await apiRequest('/api/consultations/bookings', {
+        method: 'POST',
+        body: {
+          account_name: form.account_name,
+          topic: form.topic,
+          grade_level: form.grade_level,
+          intended_term: form.intended_term,
+          target_countries: form.target_countries,
+          background: form.background,
+          questions: form.questions,
+          preferred_contact_method: form.contact_method,
+          contact_detail: form.contact_detail || null,
+          consultant_id: slot.consultant_id,
+          subject_ids: selected,
+          starts_at: slot.starts_at,
+          duration_minutes: duration,
+          time_zone: slot.time_zone,
+        },
       })
-      if (bookingError) {
-        if (/unavailable|no longer available|available start time|overlapping appointment|required break/i.test(bookingError.message || '')) {
-          setSelectedSlot('')
-          setAvailabilityRefresh((value) => value + 1)
-          setError(t('booking.errorStaleSlot'))
-          setStep(2)
-        } else {
-          setError(bookingError.message || t('booking.errorSubmit'))
-        }
-        return
-      }
       setMessage(t('booking.success'))
-      setForm({ ...blank, account_name: user?.user_metadata?.display_name || user?.user_metadata?.full_name || '' })
+      setForm({ ...blank, account_name: profile?.display_name || '' })
       setSelected([])
       clearSlotChoices()
       setAvailabilityIndex([])
@@ -275,8 +315,15 @@ function ConsultationPage() {
       } catch {
         setHistoryError(t('booking.actionError'))
       }
-    } catch {
-      setError(t('booking.errorSubmit'))
+    } catch (bookingError) {
+      if (bookingError.status === 409) {
+        setSelectedSlot('')
+        setAvailabilityRefresh((value) => value + 1)
+        setError(t('booking.errorStaleSlot'))
+        setStep(2)
+      } else {
+        setError(bookingError.message || t('booking.errorSubmit'))
+      }
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -290,11 +337,7 @@ function ConsultationPage() {
     setError('')
     setMessage('')
     try {
-      const { error: actionError } = await action()
-      if (actionError) {
-        setError(actionError.message || t('booking.actionError'))
-        return
-      }
+      await action()
       setMessage(t('booking.actionSuccess'))
       try {
         await loadRequests()
@@ -302,18 +345,53 @@ function ConsultationPage() {
       } catch {
         setHistoryError(t('booking.actionError'))
       }
-    } catch {
-      setError(t('booking.actionError'))
+    } catch (actionError) {
+      setError(actionError.message || t('booking.actionError'))
     } finally {
       busyRef.current = false
       setBusy(false)
     }
   }
 
-  const acceptProposal = (id) => runAction(() => supabase.rpc('student_respond_to_reschedule', { p_session_id: id, p_accept: true }))
-  const chooseAnotherTime = (proposal, slot) => runAction(() => supabase.rpc('student_reject_and_rebook', { p_session_id: proposal.id, p_starts_at: slot.starts_at, p_ends_at: slot.ends_at, p_time_zone: slot.time_zone }))
-  const requestCancel = (id) => runAction(() => supabase.rpc('request_consultation_cancellation', { p_session_id: id, p_reason: null }))
-  const decideCancel = (id, approve) => runAction(() => supabase.rpc('respond_to_consultation_cancellation', { p_cancellation_id: id, p_approve: approve }))
+  const acceptProposal = (id) => runAction(() => apiRequest(`/api/consultations/sessions/${id}/reschedule-response`, {
+    method: 'POST',
+    body: { accept: true },
+  }))
+  const chooseAnotherTime = (proposal, slot) => runAction(() => apiRequest(`/api/consultations/sessions/${proposal.id}/reschedule-response`, {
+    method: 'POST',
+    body: { accept: false, starts_at: slot.starts_at, ends_at: slot.ends_at, time_zone: slot.time_zone },
+  }))
+  const requestCancel = (id) => runAction(() => apiRequest(`/api/consultations/sessions/${id}/cancellations`, {
+    method: 'POST',
+    body: { reason: null },
+  }))
+  const decideCancel = (id, approve) => runAction(() => apiRequest(`/api/consultations/cancellations/${id}/decision`, {
+    method: 'POST',
+    body: { approve },
+  }))
+
+  const updateConflictPreference = async (conflict) => {
+    const draft = conflictPreferenceDrafts[conflict.id] || { willing: false, starts_at: '', ends_at: '' }
+    if (conflictBusyId) return
+    setConflictBusyId(conflict.id)
+    setConflictError('')
+    try {
+      const availability = draft.willing
+        ? [{ starts_at: new Date(draft.starts_at).toISOString(), ends_at: new Date(draft.ends_at).toISOString() }]
+        : []
+      await apiRequest(`/api/consultations/schedule-conflicts/${conflict.id}/preferences`, {
+        method: 'PUT',
+        body: { willing: draft.willing, availability },
+      })
+      const rows = await fetchAllPages('/api/consultations/schedule-conflicts/mine', 'conflicts')
+      setConflicts(rows)
+      setMessage(t('booking.actionSuccess'))
+    } catch (preferenceError) {
+      setConflictError(preferenceError.message || t('booking.actionError'))
+    } finally {
+      setConflictBusyId('')
+    }
+  }
 
   const contactDetailLabel = form.contact_method === 'Phone call'
     ? t('booking.phoneNumber')
@@ -483,6 +561,38 @@ function ConsultationPage() {
                 </div>}
               </article>)}</div>
             </li>)}</ul>}
+        {conflictError && <Feedback role="alert" variant="error" className="mt-4">{conflictError}</Feedback>}
+        {conflicts.length > 0 && <section className="mt-6 border-t border-[var(--color-border)] pt-5" aria-labelledby="student-schedule-conflicts">
+          <h3 id="student-schedule-conflicts" className="font-serif text-xl font-semibold text-[var(--color-ink)]">{t('booking.scheduleConflictTitle')}</h3>
+          <p className="mt-2 text-sm leading-6 text-[var(--color-muted)]">{t('booking.scheduleConflictDescription')}</p>
+          <ul className="mt-4 space-y-3">{conflicts.map((conflict) => {
+            const draft = conflictPreferenceDrafts[conflict.id] || { willing: false, starts_at: '', ends_at: '' }
+            return <li key={conflict.id} className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="font-semibold text-[var(--color-ink)]">{conflict.session?.request?.topic}</p>
+              <p className="mt-1 text-sm text-[var(--color-muted)]">{formatSlot(conflict.session, language)} · {conflict.session?.time_zone}</p>
+              <label className="mt-3 flex items-start gap-2 text-sm font-medium text-[var(--color-ink)]">
+                <input type="checkbox" checked={draft.willing} onChange={(event) => setConflictPreferenceDrafts((current) => ({
+                  ...current,
+                  [conflict.id]: { ...draft, willing: event.target.checked },
+                }))} className="mt-0.5 h-4 w-4 accent-[var(--color-forest)]" />
+                {t('booking.scheduleConflictWilling')}
+              </label>
+              {draft.willing && <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label={t('booking.scheduleConflictStart')} type="datetime-local" value={draft.starts_at} onChange={(value) => setConflictPreferenceDrafts((current) => ({
+                  ...current,
+                  [conflict.id]: { ...draft, starts_at: value },
+                }))} required />
+                <Field label={t('booking.scheduleConflictEnd')} type="datetime-local" value={draft.ends_at} onChange={(value) => setConflictPreferenceDrafts((current) => ({
+                  ...current,
+                  [conflict.id]: { ...draft, ends_at: value },
+                }))} required />
+              </div>}
+              <Button type="button" variant="secondary" className="mt-3 min-h-10 px-4 py-2 text-xs" disabled={conflictBusyId === conflict.id || (draft.willing && (!draft.starts_at || !draft.ends_at))} onClick={() => updateConflictPreference(conflict)}>
+                {conflictBusyId === conflict.id ? t('common.loading') : t('booking.scheduleConflictSave')}
+              </Button>
+            </li>
+          })}</ul>
+        </section>}
       </Card>
     </div>
   </main>
@@ -533,6 +643,12 @@ function formatSlot(slot, language) {
 
 function sessionDuration(session) {
   return Math.round((Date.parse(session.ends_at) - Date.parse(session.starts_at)) / 60_000)
+}
+
+function toLocalDateTimeInput(value) {
+  const date = new Date(value)
+  const offset = date.getTimezoneOffset() * 60_000
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16)
 }
 
 export { ConsultationPage }

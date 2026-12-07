@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLanguage } from '../context/LanguageContext'
-import { supabase } from '../lib/supabase'
+import { apiRequest } from '../lib/api'
 import { buildPreferredSchedule, validateConsultantApplication } from '../lib/consultantApplication'
 import { getConsultationSubjectLabel } from '../lib/consultationSubjects'
 
@@ -14,7 +14,7 @@ function wordCountOf(text) {
 
 function ConsultantApplicationPage() {
   const { t, language } = useLanguage()
-  const [form, setForm] = useState({ fullName: '', email: '', phoneNumber: '', age: '', personalEssay: '' })
+  const [form, setForm] = useState({ fullName: '', email: '', phoneNumber: '', grade: '', age: '', personalEssay: '' })
   const [subjects, setSubjects] = useState([])
   const [subjectsLoading, setSubjectsLoading] = useState(true)
   const [subjectsError, setSubjectsError] = useState(false)
@@ -31,18 +31,12 @@ function ConsultantApplicationPage() {
   const update = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
 
   useEffect(() => {
-    if (!supabase) {
-      setSubjectsLoading(false)
-      setSubjectsError(true)
-      return undefined
-    }
     let active = true
     setSubjectsLoading(true)
     setSubjectsError(false)
-    supabase.rpc('list_active_consultation_subjects').then(({ data, error: catalogError }) => {
+    apiRequest('/api/consultant-recruitment/subjects').then(({ subjects: catalog }) => {
       if (!active) return
-      setSubjects(data || [])
-      setSubjectsError(Boolean(catalogError))
+      setSubjects(catalog)
       setSubjectsLoading(false)
     }).catch(() => {
       if (!active) return
@@ -56,7 +50,6 @@ function ConsultantApplicationPage() {
     event.preventDefault()
     setError('')
     setSuccess(false)
-    if (!supabase) { setError(t('consultant.unavailable')); return }
     if (subjectsError || subjects.length === 0) { setError(t('consultant.subjectsError')); return }
     const preferredSchedule = buildPreferredSchedule(workingDays, startsLocal, endsLocal, timeZone.trim())
     const validationError = validateConsultantApplication(form, selectedSubjects, {
@@ -68,28 +61,25 @@ function ConsultantApplicationPage() {
     if (validationError) { setError(t(validationError)); return }
     setSubmitting(true)
     try {
-      const { error: submitError } = await supabase.functions.invoke('submit-consultant-application', {
+      await apiRequest('/api/consultant-recruitment/applications', {
+        method: 'POST',
         body: {
-          fullName: form.fullName.trim(),
+          full_name: form.fullName.trim(),
           email: form.email.trim(),
-          phoneNumber: form.phoneNumber.trim(),
+          phone_number: form.phoneNumber.trim(),
+          grade: form.grade.trim(),
           age: Number(form.age),
-          personalEssay: form.personalEssay.trim(),
-          subjectIds: selectedSubjects,
-          preferredSchedule,
+          personal_essay: form.personalEssay.trim(),
+          subject_ids: selectedSubjects,
+          preferred_schedule: preferredSchedule,
         },
       })
-      if (submitError) {
-        const status = submitError.context?.status
-        setError(status === 503 ? t('consultant.unavailable') : status === 409 ? t('consultant.duplicate') : t('consultant.error'))
-        return
-      }
       setSuccess(true)
-      setForm({ fullName: '', email: '', phoneNumber: '', age: '', personalEssay: '' })
+      setForm({ fullName: '', email: '', phoneNumber: '', grade: '', age: '', personalEssay: '' })
       setSelectedSubjects([])
       setWorkingDays([])
-    } catch {
-      setError(t('consultant.error'))
+    } catch (submitError) {
+      setError(submitError.status === 409 ? t('consultant.duplicate') : submitError.message || t('consultant.error'))
     } finally {
       setSubmitting(false)
     }
@@ -104,6 +94,7 @@ function ConsultantApplicationPage() {
         <ApplicationField label={t('consultant.fullName')} name="fullName" value={form.fullName} onChange={update} maxLength={120} autoComplete="name" required />
         <ApplicationField label={t('consultant.email')} name="email" type="email" value={form.email} onChange={update} maxLength={320} autoComplete="email" required />
         <ApplicationField label={t('consultant.phone')} name="phoneNumber" type="tel" value={form.phoneNumber} onChange={update} maxLength={40} autoComplete="tel" required />
+        <ApplicationField label={t('consultant.grade')} name="grade" value={form.grade} onChange={update} maxLength={80} required />
         <ApplicationField label={t('consultant.age')} name="age" type="number" value={form.age} onChange={update} min={18} max={120} step={1} inputMode="numeric" required />
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-slate-700">{t('consultant.subjects')}</legend>

@@ -10,7 +10,7 @@ const invitationStatusLabels = {
   failed: 'admin.consultant.inviteFailed',
 }
 
-function ConsultantApplicationsSection({ applications, invitationStatuses, loadError, invitationLoadError, loading, onReview, onInvite }) {
+function ConsultantApplicationsSection({ applications, invitationStatuses, loadError, invitationLoadError, loading, onReview, onInvite, onMarkInvitationSent, onFailInvitation }) {
   const { t, language } = useLanguage()
   if (loadError) return <section className="rounded-3xl border border-amber-200 bg-amber-50 p-6 text-amber-950" role="alert"><h2 className="text-xl font-semibold">{t('admin.consultant.title')}</h2><p className="mt-3 text-sm leading-6">{t('admin.consultant.loadError')}</p></section>
   if (loading) return <p role="status" aria-live="polite" className="rounded-2xl border border-[var(--color-border)] bg-white p-5 text-sm text-slate-600">{t('admin.consultant.loading')}</p>
@@ -18,17 +18,18 @@ function ConsultantApplicationsSection({ applications, invitationStatuses, loadE
 
   return <section className="space-y-4" aria-labelledby="consultant-applications-heading"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 id="consultant-applications-heading" className="text-2xl font-semibold">{t('admin.consultant.title')}</h2><p className="mt-1 text-sm text-slate-600">{t('admin.consultant.description')}</p></div><span className="rounded-full bg-[var(--color-forest-soft)] px-3 py-1 text-sm font-semibold text-[var(--color-forest)]">{t('admin.view.count', { count: applications.length })}</span></div>
     {invitationLoadError && <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{t('admin.consultant.inviteStatusError')}</p>}
-    {applications.map((application) => <ConsultantApplicationItem key={application.id} application={application} invitation={invitationStatuses.find((item) => item.application_id === application.id)} invitationLoadError={invitationLoadError} onReview={onReview} onInvite={onInvite} language={language} t={t} />)}
+    {applications.map((application) => <ConsultantApplicationItem key={application.id} application={application} invitation={invitationStatuses.find((item) => item.application_id === application.id)} invitationLoadError={invitationLoadError} onReview={onReview} onInvite={onInvite} onMarkInvitationSent={onMarkInvitationSent} onFailInvitation={onFailInvitation} language={language} t={t} />)}
   </section>
 }
 
-function ConsultantApplicationItem({ application, invitation, invitationLoadError, onReview, onInvite, language, t }) {
+function ConsultantApplicationItem({ application, invitation, invitationLoadError, onReview, onInvite, onMarkInvitationSent, onFailInvitation, language, t }) {
   const [notes, setNotes] = useState(application.admin_notes ?? '')
   const [publicReason, setPublicReason] = useState(application.public_rejection_reason ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [inviting, setInviting] = useState(false)
+  const [preparedInvitation, setPreparedInvitation] = useState(null)
   const pending = application.status === 'pending'
   const statusLabel = t(`admin.consultant.${application.status}`)
   const invitationStatus = invitation?.invitation_status
@@ -39,18 +40,34 @@ function ConsultantApplicationItem({ application, invitation, invitationLoadErro
   }).join('; ')
 
   const sendInvitation = async () => {
-    if (!window.confirm(t('admin.consultant.inviteConfirm'))) return
+    if (!window.confirm(t('consultant.invite.confirm'))) return
     setInviting(true); setError(''); setSuccess('')
     try {
       const result = await onInvite(application.id)
-      if (result?.ok) setSuccess(t('admin.consultant.inviteSuccess'))
-      else if (result?.code === 'email_exists') setError(t('admin.consultant.inviteEmailExists'))
-      else if (result?.code === 'invitation_active') setError(t('admin.consultant.inviteActive'))
-      else setError(t('admin.consultant.inviteError'))
-    } catch {
-      setError(t('admin.consultant.inviteError'))
+      if (result?.ok) {
+        setPreparedInvitation({ id: result.invitationId, url: result.inviteUrl })
+        setSuccess(t('consultant.invite.prepared'))
+      } else {
+        setError(result?.message || t('admin.consultant.inviteError'))
+      }
+    } catch (inviteError) {
+      setError(inviteError.message || t('admin.consultant.inviteError'))
     } finally {
       setInviting(false)
+    }
+  }
+
+  const updateInvitationDelivery = async (id, failed) => {
+    setBusy(true); setError(''); setSuccess('')
+    try {
+      if (failed) await onFailInvitation(id)
+      else await onMarkInvitationSent(id)
+      setPreparedInvitation(null)
+      setSuccess(t(failed ? 'consultant.invite.deliveryFailed' : 'consultant.invite.markedSent'))
+    } catch (deliveryError) {
+      setError(deliveryError.message || t('admin.consultant.inviteError'))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -76,7 +93,7 @@ function ConsultantApplicationItem({ application, invitation, invitationLoadErro
     <div className="mt-5 grid gap-4 lg:grid-cols-2"><NotePanel title={t('admin.consultant.internalNotes')} help={t('admin.consultant.internalNotesHelp')} maxLength={4000} value={notes} onChange={setNotes} disabled={!pending || busy} /><NotePanel title={t('admin.consultant.publicReason')} help={t('admin.consultant.publicReasonHelp')} maxLength={2000} value={publicReason} onChange={setPublicReason} disabled={!pending || busy} /></div>
     {!pending && <div className="mt-4 space-y-2 text-sm"><p><strong>{t('admin.consultant.reviewer')}:</strong> {application.reviewed_by || t('admin.notProvided')}</p>{application.public_rejection_reason && <p><strong>{t('admin.consultant.publicReason')}:</strong> {application.public_rejection_reason}</p>}{application.admin_notes && <p><strong>{t('admin.consultant.internalNotes')}:</strong> {application.admin_notes}</p>}</div>}
     {pending && <div className="mt-5 flex flex-wrap gap-3"><button type="button" disabled={busy} onClick={() => review('approved')} className="rounded-full bg-[var(--color-forest)] px-5 py-3 font-semibold text-white disabled:opacity-60">{busy ? t('common.loading') : t('admin.consultant.approve')}</button><button type="button" disabled={busy} onClick={() => review('rejected')} className="rounded-full border border-rose-300 bg-white px-5 py-3 font-semibold text-rose-800 disabled:opacity-60">{t('admin.consultant.reject')}</button></div>}
-    {application.status === 'approved' && <div className="mt-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4"><h4 className="font-semibold">{t('admin.consultant.invitationHeading')}</h4>{invitationLoadError ? <p className="mt-2 text-sm text-amber-900">{t('admin.consultant.inviteStatusError')}</p> : invitationStatus ? <div className="mt-2 space-y-1 text-sm text-slate-700"><p>{t(invitationStatusLabels[invitationStatus] || 'admin.consultant.inviteFailed')}</p>{invitationStatus === 'sent' && invitation.expires_at && <p>{t('admin.consultant.inviteExpires', { date: new Date(invitation.expires_at).toLocaleString(language) })}</p>}{['expired', 'failed'].includes(invitationStatus) && <p className="text-slate-600">{t('admin.consultant.inviteRetryHelp')}</p>}</div> : <p className="mt-2 text-sm text-slate-600">{t('admin.consultant.inviteNotSent')}</p>}{!invitationLoadError && (!invitationStatus || invitationStatus === 'failed') && <button type="button" disabled={busy || inviting} onClick={sendInvitation} className="mt-3 rounded-full bg-[var(--color-forest)] px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">{inviting ? t('admin.consultant.inviteSending') : invitationStatus ? t('admin.consultant.inviteAgain') : t('admin.consultant.invite')}</button>}{invitationStatus === 'preparing' && <p role="status" className="mt-3 text-sm text-slate-600">{t('admin.consultant.invitePreparing')}</p>}</div>}
+    {application.status === 'approved' && <div className="mt-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4"><h4 className="font-semibold">{t('admin.consultant.invitationHeading')}</h4>{invitationLoadError ? <p className="mt-2 text-sm text-amber-900">{t('admin.consultant.inviteStatusError')}</p> : invitationStatus ? <div className="mt-2 space-y-1 text-sm text-slate-700"><p>{t(invitationStatusLabels[invitationStatus] || 'admin.consultant.inviteFailed')}</p>{invitationStatus === 'sent' && invitation.expires_at && <p>{t('admin.consultant.inviteExpires', { date: new Date(invitation.expires_at).toLocaleString(language) })}</p>}{['expired', 'failed'].includes(invitationStatus) && <p className="text-slate-600">{t('admin.consultant.inviteRetryHelp')}</p>}</div> : <p className="mt-2 text-sm text-slate-600">{t('admin.consultant.inviteNotSent')}</p>}{preparedInvitation && <div className="mt-3 space-y-3"><p className="text-sm text-slate-700">{t('consultant.invite.manualDelivery')}</p><label className="block text-xs font-semibold text-slate-600">{t('consultant.invite.linkLabel')}<input type="text" readOnly value={preparedInvitation.url} onFocus={(event) => event.currentTarget.select()} className="mt-1 w-full rounded-lg border border-[var(--color-border-strong)] bg-white px-3 py-2 font-normal text-slate-700" /></label><div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => updateInvitationDelivery(preparedInvitation.id, false)} className="rounded-full bg-[var(--color-forest)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{t('consultant.invite.markSent')}</button><button type="button" disabled={busy} onClick={() => updateInvitationDelivery(preparedInvitation.id, true)} className="rounded-full border border-[var(--color-border-strong)] bg-white px-4 py-2 text-sm font-semibold disabled:opacity-60">{t('consultant.invite.markFailed')}</button></div></div>}{!invitationLoadError && (!invitationStatus || ['expired', 'failed'].includes(invitationStatus)) && <button type="button" disabled={busy || inviting} onClick={sendInvitation} className="mt-3 rounded-full bg-[var(--color-forest)] px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">{inviting ? t('consultant.invite.preparing') : t('consultant.invite.prepare')}</button>}{invitationStatus === 'preparing' && !preparedInvitation && <><p role="status" className="mt-3 text-sm text-slate-600">{t('admin.consultant.invitePreparing')}</p><button type="button" disabled={busy} onClick={() => updateInvitationDelivery(invitation.id, true)} className="mt-3 rounded-full border border-[var(--color-border-strong)] bg-white px-4 py-2 text-sm font-semibold disabled:opacity-60">{t('consultant.invite.markFailed')}</button></>}</div>}
     {success && <p role="status" className="mt-4 text-sm text-emerald-800">{success}</p>}{error && <p role="alert" className="mt-4 text-sm text-rose-800">{error}</p>}
   </article>
 }

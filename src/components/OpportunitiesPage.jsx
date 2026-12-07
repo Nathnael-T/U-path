@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { apiRequest, fetchAllPages } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { filterOpportunities, getDeadlinePresentation, sortOpportunitiesByDeadline } from '../lib/opportunityFilters'
@@ -37,22 +37,16 @@ function OpportunitiesPage({ onNavigate }) {
   const [success, setSuccess] = useState('')
 
   useEffect(() => {
-    if (!supabase) {
-      setError(t('opportunities.error.config'))
-      setLoading(false)
-      return undefined
-    }
-
     let active = true
-    supabase
-      .from('opportunities')
-      .select('id, title, organization, summary, eligibility, deadline, official_url, application_questions, opportunity_type, location_scope, location_details, work_arrangement, compensation_type, field_of_interest')
-      .eq('publication_status', 'published')
-      .order('deadline', { ascending: true, nullsFirst: false })
-      .then(({ data, error: loadError }) => {
+    fetchAllPages('/api/opportunities', 'opportunities')
+      .then((rows) => {
         if (!active) return
-        if (loadError) setError(t('opportunities.error.load'))
-        else setOpportunities(data ?? [])
+        setOpportunities(rows)
+        setLoading(false)
+      })
+      .catch((loadError) => {
+        if (!active) return
+        setError(loadError.message || t('opportunities.error.load'))
         setLoading(false)
       })
 
@@ -60,7 +54,7 @@ function OpportunitiesPage({ onNavigate }) {
   }, [t])
 
   useEffect(() => {
-    if (!user || !supabase) {
+    if (!user) {
       setApplications([])
       setApplicationsLoading(false)
       return undefined
@@ -69,14 +63,15 @@ function OpportunitiesPage({ onNavigate }) {
     let active = true
     setApplicationsLoading(true)
     setApplicationsError('')
-    supabase
-      .from('opportunity_applications')
-      .select('id, opportunity_id, grade_level, status, created_at')
-      .order('created_at', { ascending: false })
-      .then(({ data, error: loadError }) => {
+    fetchAllPages('/api/opportunities/applications', 'applications')
+      .then((rows) => {
         if (!active) return
-        if (loadError) setApplicationsError(t('opportunities.error.applications'))
-        else setApplications(data ?? [])
+        setApplications(rows)
+        setApplicationsLoading(false)
+      })
+      .catch((loadError) => {
+        if (!active) return
+        setApplicationsError(loadError.message || t('opportunities.error.applications'))
         setApplicationsLoading(false)
       })
 
@@ -84,7 +79,7 @@ function OpportunitiesPage({ onNavigate }) {
   }, [user, t])
 
   useEffect(() => {
-    if (!user || !supabase) {
+    if (!user) {
       setBookmarkedIds(new Set())
       setBookmarksLoading(false)
       return undefined
@@ -92,11 +87,12 @@ function OpportunitiesPage({ onNavigate }) {
     let active = true
     setBookmarkError('')
     setBookmarksLoading(true)
-    supabase.from('opportunity_bookmarks').select('opportunity_id').then(({ data, error: loadError }) => {
+    fetchAllPages('/api/opportunities/bookmarks', 'bookmarks')
+      .then((rows) => {
       if (!active) return
-      if (loadError) setBookmarkError(t('op.discovery.bookmarksError'))
-      else setBookmarkedIds(new Set((data ?? []).map((item) => item.opportunity_id)))
-    }).catch(() => { if (active) setBookmarkError(t('op.discovery.bookmarksError')) })
+      setBookmarkedIds(new Set(rows.map((item) => item.opportunity_id)))
+    })
+      .catch(() => { if (active) setBookmarkError(t('op.discovery.bookmarksError')) })
       .finally(() => { if (active) setBookmarksLoading(false) })
     return () => { active = false }
   }, [user, t])
@@ -120,10 +116,6 @@ function OpportunitiesPage({ onNavigate }) {
       navigateToSignIn()
       return
     }
-    if (!supabase) {
-      setBookmarkError(t('op.discovery.saveError'))
-      return
-    }
     if (bookmarkRequestIds.current.has(opportunity.id)) return
     bookmarkRequestIds.current.add(opportunity.id)
     setBookmarkError('')
@@ -131,18 +123,21 @@ function OpportunitiesPage({ onNavigate }) {
     const wasSaved = bookmarkedIds.has(opportunity.id)
     let mutationError = null
     try {
-      const result = wasSaved
-        ? await supabase.from('opportunity_bookmarks').delete().eq('opportunity_id', opportunity.id)
-        : await supabase.from('opportunity_bookmarks').insert({ opportunity_id: opportunity.id })
-      mutationError = result.error
-    } catch {
-      mutationError = true
+      if (wasSaved) {
+        await apiRequest(`/api/opportunities/bookmarks/${opportunity.id}`, { method: 'DELETE' })
+      } else {
+        await apiRequest(`/api/opportunities/bookmarks/${opportunity.id}`, { method: 'POST' })
+      }
+    } catch (bookmarkMutationError) {
+      mutationError = bookmarkMutationError
     } finally {
       bookmarkRequestIds.current.delete(opportunity.id)
       setBookmarkPendingIds((current) => { const next = new Set(current); next.delete(opportunity.id); return next })
     }
     if (mutationError) {
-      setBookmarkError(t('op.discovery.saveError'))
+      setBookmarkError(mutationError.status === 409
+        ? t('opportunities.error.bookmarkDuplicate')
+        : t('op.discovery.saveError'))
       return
     }
     setBookmarkedIds((current) => {
@@ -255,7 +250,7 @@ function ApplicationPanel({ opportunity, onClose, onSuccess }) {
   const submit = async (event) => {
     event.preventDefault()
     setError('')
-    if (!user || !supabase) {
+    if (!user) {
       setError(t('opportunities.error.account'))
       return
     }
@@ -266,9 +261,10 @@ function ApplicationPanel({ opportunity, onClose, onSuccess }) {
 
     setSubmitting(true)
     const responses = questions.reduce((result, question, index) => ({ ...result, [String(index)]: form.responses[index] || '' }), {})
-    const { data, error: submitError } = await supabase
-      .from('opportunity_applications')
-      .insert({
+    try {
+      const { application } = await apiRequest('/api/opportunities/applications', {
+        method: 'POST',
+        body: {
         opportunity_id: opportunity.id,
         grade_level: form.grade_level.trim(),
         motivation: form.motivation.trim(),
@@ -277,16 +273,18 @@ function ApplicationPanel({ opportunity, onClose, onSuccess }) {
         achievements: form.achievements.trim() || null,
         availability: form.availability.trim(),
         responses,
+        },
       })
-      .select('id, opportunity_id, grade_level, status, created_at')
-      .single()
-    setSubmitting(false)
-
-    if (submitError) {
-      setError(submitError.code === '23505' ? t('opportunities.error.duplicate') : t('opportunities.error.submit'))
-      return
+      onSuccess(application)
+    } catch (submitError) {
+      setError(submitError.status === 409
+        ? t('opportunities.error.duplicate')
+        : submitError.status === 404
+          ? t('opportunities.error.unavailable')
+          : submitError.message || t('opportunities.error.submit'))
+    } finally {
+      setSubmitting(false)
     }
-    onSuccess(data)
   }
 
   return <div className="fixed inset-0 z-20 overflow-y-auto bg-slate-900/40 px-4 py-8" role="dialog" aria-modal="true" aria-labelledby="application-title"><div className="mx-auto max-w-2xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-start justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-[0.15em] text-amber-600">{t('opportunities.application')}</p><h2 id="application-title" className="mt-2 text-2xl font-bold">{opportunity.title}</h2></div><button type="button" onClick={onClose} aria-label={t('opportunities.closeApplication')} className="rounded-lg p-2 text-2xl text-slate-500 hover:bg-slate-100">×</button></div><p className="mt-4 text-sm text-slate-600">{t('opportunities.applicationNotice')}</p>{error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}<form onSubmit={submit} className="mt-6 space-y-4"><TextField label={t('opportunities.grade')} value={form.grade_level} onChange={(value) => updateField('grade_level', value)} maxLength={100} required placeholder={t('opportunities.gradeHint')} /><TextArea label={t('opportunities.motivation')} value={form.motivation} onChange={(value) => updateField('motivation', value)} maxLength={3000} required placeholder={t('opportunities.motivationHint')} /><TextArea label={t('opportunities.experience')} value={form.relevant_experience} onChange={(value) => updateField('relevant_experience', value)} maxLength={3000} placeholder={t('opportunities.experienceHint')} /><TextArea label={t('opportunities.skills')} value={form.skills} onChange={(value) => updateField('skills', value)} maxLength={2000} placeholder={t('opportunities.skillsHint')} /><TextArea label={t('opportunities.achievements')} value={form.achievements} onChange={(value) => updateField('achievements', value)} maxLength={2000} placeholder={t('opportunities.achievementsHint')} /><TextArea label={t('opportunities.availability')} value={form.availability} onChange={(value) => updateField('availability', value)} maxLength={1500} required placeholder={t('opportunities.availabilityHint')} />{questions.map((question, index) => <TextArea key={`${question}-${index}`} label={question} value={form.responses[index] || ''} onChange={(value) => setForm((current) => ({ ...current, responses: { ...current.responses, [index]: value } }))} maxLength={2000} required />)}<div className="flex flex-wrap justify-end gap-3 pt-3"><button type="button" onClick={onClose} className="rounded-full border border-slate-300 px-5 py-3 font-semibold text-slate-700">{t('opportunities.cancel')}</button><button type="submit" disabled={submitting} className="rounded-full bg-indigo-700 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">{submitting ? t('opportunities.submitting') : t('opportunities.submit')}</button></div></form></div></div>

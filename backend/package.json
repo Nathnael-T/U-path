@@ -2,6 +2,9 @@
   "name": "upath-backend",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "^24.0.0"
+  },
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",

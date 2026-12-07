@@ -1,5 +1,4 @@
 import { useEffect, useId, useState } from 'react'
-import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { Button, Card, Feedback } from './UiPrimitives'
@@ -27,7 +26,7 @@ function consumeReturnRoute() {
 }
 
 function AuthPage({ initialMode, onNavigate }) {
-  const { session, loading: authLoading } = useAuth()
+  const { user, loading: authLoading, signIn, signUp } = useAuth()
   const { t } = useLanguage()
   const [mode, setMode] = useState(initialMode)
   const [email, setEmail] = useState('')
@@ -49,22 +48,20 @@ function AuthPage({ initialMode, onNavigate }) {
     setConfirmationVisible(false)
   }, [initialMode])
 
-  const routeAfterAuthentication = async (userId) => {
+  const routeAfterAuthentication = (authenticatedUser) => {
     const intendedRoute = consumeReturnRoute()
-    const { role, error: roleError } = await getAuthenticatedUserRole(userId)
+    const { role, error: roleError } = getAuthenticatedUserRole(authenticatedUser)
     if (roleError) throw roleError
-    const { data: isAdmin, error: adminError } = await supabase.rpc('is_admin')
-    if (adminError) throw adminError
-    return getAuthenticatedLandingRoute({ role, isAdmin, intendedRoute })
+    return getAuthenticatedLandingRoute({ role, isAdmin: role === 'admin', intendedRoute })
   }
 
   useEffect(() => {
-    if (mode !== modes.callback || authLoading || !session?.user?.id || callbackRoutingUserId === session.user.id) return
-    setCallbackRoutingUserId(session.user.id)
-    routeAfterAuthentication(session.user.id).then(onNavigate).catch(() => {
+    if (mode !== modes.callback || authLoading || !user?.id || callbackRoutingUserId === user.id) return
+    setCallbackRoutingUserId(user.id)
+    Promise.resolve().then(() => routeAfterAuthentication(user)).then(onNavigate).catch(() => {
       setError(t('auth.roleLookupError'))
     })
-  }, [authLoading, callbackRoutingUserId, mode, onNavigate, session?.user?.id, t])
+  }, [authLoading, callbackRoutingUserId, mode, onNavigate, user, t])
 
   const changeMode = (nextMode) => {
     setMode(nextMode)
@@ -92,77 +89,34 @@ function AuthPage({ initialMode, onNavigate }) {
     setError('')
     setMessage('')
 
-    if (!supabase) {
-      setError(t('auth.supabaseMissing'))
-      return
-    }
-
     setSubmitting(true)
-    let result
-
-    if (mode === modes.signUp) {
-      if (!validatePassword()) {
-        setSubmitting(false)
-        return
-      }
-      result = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { display_name: displayName.trim() || undefined },
-          emailRedirectTo: `${window.location.origin}${window.location.pathname}#auth/callback`,
-        },
-      })
-      if (!result.error) {
+    try {
+      if (mode === modes.signUp) {
+        if (!validatePassword()) return
+        const authenticatedUser = await signUp({ email, password, displayName })
         setPassword('')
         setConfirmation('')
-        setMessage(t('auth.accountCreated'))
-        setMode(modes.verifyEmail)
-      }
-    } else if (mode === modes.signIn) {
-      result = await supabase.auth.signInWithPassword({ email, password })
-      if (!result.error) {
+        setDisplayName('')
+        onNavigate(routeAfterAuthentication(authenticatedUser))
+      } else if (mode === modes.signIn) {
+        const authenticatedUser = await signIn({ email, password })
         setPassword('')
-        try {
-          onNavigate(await routeAfterAuthentication(result.data.user.id))
-        } catch {
-          setError(t('auth.roleLookupError'))
-        }
+        onNavigate(routeAfterAuthentication(authenticatedUser))
+      } else {
+        setError(t('auth.recoveryUnavailable'))
       }
-    } else if (mode === modes.forgotPassword) {
-      result = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}${window.location.pathname}#auth/reset`,
-      })
-      if (!result.error) {
-        setMessage(t('auth.resetSent'))
-      }
-    } else if (mode === modes.resetPassword) {
-      if (!validatePassword()) {
-        setSubmitting(false)
-        return
-      }
-      result = await supabase.auth.updateUser({ password })
-      if (!result.error) {
-        setPassword('')
-        setConfirmation('')
-        setMessage(t('auth.passwordUpdated'))
-      }
+    } catch (submitError) {
+      setError(submitError.message || t('auth.roleLookupError'))
+    } finally {
+      setSubmitting(false)
     }
-
-    if (result?.error) {
-      setError(result.error.message)
-    }
-    setSubmitting(false)
   }
 
   if (mode === modes.callback) {
-    if (!supabase) {
-      return <AuthCard title={t('auth.signInUnavailable')}><p className="text-slate-600">{t('auth.notConfigured')}</p></AuthCard>
-    }
     if (error) {
       return <AuthCard title={t('auth.signInUnavailable')}><p role="alert" className="text-rose-800">{error}</p></AuthCard>
     }
-    if (!authLoading && !session) {
+    if (!authLoading && !user) {
       return <AuthCard title={t('auth.notCompleted')}><p className="text-slate-600">{t('auth.expiredLink')}</p></AuthCard>
     }
     return <AuthCard title={t('auth.confirming')}><p className="text-slate-600">{t('auth.pleaseWait')}</p></AuthCard>
@@ -170,17 +124,19 @@ function AuthPage({ initialMode, onNavigate }) {
 
   if (mode === modes.verifyEmail) {
     return (
-      <AuthCard title={t('auth.checkEmail')}>
-        <p className="text-slate-600">{message || t('auth.verifyInstruction')}</p>
+      <AuthCard title={t('auth.createAccount')}>
+        <p className="text-slate-600">{t('auth.accountCreatedNoVerification')}</p>
         <button type="button" onClick={() => changeMode(modes.signIn)} className="mt-6 font-semibold text-indigo-700 hover:text-indigo-900">{t('auth.returnSignIn')}</button>
       </AuthCard>
     )
   }
 
+  if (mode === modes.forgotPassword || mode === modes.resetPassword) {
+    return <AuthCard title={t('auth.signInUnavailable')}><p className="text-slate-600">{t('auth.recoveryUnavailable')}</p><button type="button" onClick={() => changeMode(modes.signIn)} className="mt-6 font-semibold text-indigo-700 hover:text-indigo-900">{t('auth.returnSignIn')}</button></AuthCard>
+  }
+
   const isSignUp = mode === modes.signUp
-  const isForgot = mode === modes.forgotPassword
-  const isReset = mode === modes.resetPassword
-  const title = isSignUp ? t('auth.createAccount') : isForgot ? t('auth.resetPassword') : isReset ? t('auth.newPasswordTitle') : t('auth.welcome')
+  const title = isSignUp ? t('auth.createAccount') : t('auth.welcome')
 
   return (
     <AuthCard title={title} onBack={() => onNavigate('')}>
@@ -188,18 +144,17 @@ function AuthPage({ initialMode, onNavigate }) {
       {error && <Feedback role="alert" variant="error" className="mb-5 border-0">{error}</Feedback>}
       <form onSubmit={submit} className="space-y-4">
         {isSignUp && <Field label={t('auth.displayName')} value={displayName} onChange={setDisplayName} autoComplete="name" />}
-        {!isReset && <Field label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" required />}
-        {!isForgot && <PasswordField label={isReset ? t('auth.newPassword') : t('auth.password')} value={password} onChange={setPassword} visible={passwordVisible} onToggle={() => setPasswordVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete={isSignUp ? 'new-password' : 'current-password'} required />}
-        {(isSignUp || isReset) && <PasswordField label={t('auth.confirmPassword')} value={confirmation} onChange={setConfirmation} visible={confirmationVisible} onToggle={() => setConfirmationVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete="new-password" required />}
+        <Field label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" required />
+        <PasswordField label={t('auth.password')} value={password} onChange={setPassword} visible={passwordVisible} onToggle={() => setPasswordVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete={isSignUp ? 'new-password' : 'current-password'} required />
+        {isSignUp && <PasswordField label={t('auth.confirmPassword')} value={confirmation} onChange={setConfirmation} visible={confirmationVisible} onToggle={() => setConfirmationVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete="new-password" required />}
         <Button type="submit" disabled={submitting} className="w-full">
-          {submitting ? t('auth.pleaseWaitButton') : isSignUp ? t('auth.createAccount') : isForgot ? t('auth.sendResetLink') : isReset ? t('auth.updatePassword') : t('nav.signIn')}
+          {submitting ? t('auth.pleaseWaitButton') : isSignUp ? t('auth.createAccount') : t('nav.signIn')}
         </Button>
       </form>
 
       <div className="mt-6 space-y-2 text-center text-sm text-slate-600">
         {mode === modes.signIn && <><button type="button" onClick={() => changeMode(modes.forgotPassword)} className="block w-full font-semibold text-indigo-700 hover:text-indigo-900">{t('auth.forgotPassword')}</button><p>{t('auth.newTo')} <button type="button" onClick={() => changeMode(modes.signUp)} className="font-semibold text-indigo-700 hover:text-indigo-900">{t('auth.createAnAccount')}</button></p></>}
         {isSignUp && <><p>{t('auth.alreadyAccount')} <button type="button" onClick={() => changeMode(modes.signIn)} className="font-semibold text-indigo-700 hover:text-indigo-900">{t('nav.signIn')}</button></p><button type="button" onClick={() => onNavigate('consultant-application')} className="font-semibold text-[var(--color-forest)] underline underline-offset-4">{t('consultant.become')}</button></>}
-        {isForgot && <button type="button" onClick={() => changeMode(modes.signIn)} className="font-semibold text-indigo-700 hover:text-indigo-900">{t('auth.returnSignIn')}</button>}
       </div>
     </AuthCard>
   )

@@ -15,6 +15,7 @@ import { consultationBookingTranslations } from './consultationBookingTranslatio
 import { consultationWorkspaceTranslations } from './consultationWorkspaceTranslations.js'
 import { consultationMonitoringTranslations } from './consultationMonitoringTranslations.js'
 import { accountMenuTranslations } from './accountMenuTranslations.js'
+import { backendApiTranslations } from './backendApiTranslations.js'
 
 export const supportedLanguages = ['en', 'am', 'fr', 'es', 'ar']
 
@@ -30,35 +31,35 @@ const adminNavigationTranslations = {
   en: {
     'admin.nav.overview': 'Admin overview', 'admin.nav.workspace': 'Workspace', 'admin.nav.management': 'Management', 'admin.nav.learning': 'Learning resources',
     'admin.nav.consultations': 'Consultation requests', 'admin.nav.opportunities': 'Opportunities', 'admin.nav.essay': 'Essay Guide', 'admin.nav.sat': 'SAT Practice', 'admin.nav.commonApp': 'Common App Guide', 'admin.nav.back': 'Back to admin overview',
-    'admin.view.title': 'Operations overview', 'admin.view.description': 'A clear view of student support requests and published opportunities.', 'admin.view.pending': 'Consultation requests to review', 'admin.view.totalOpportunities': 'Total opportunities', 'admin.view.publishedOpportunities': 'Published opportunities', 'admin.view.applications': 'Opportunity applications',
+    'admin.view.title': 'Operations overview', 'admin.view.description': 'Monitor consultation requests and follow their scheduling lifecycle.', 'admin.view.pending': 'Consultation requests to review', 'admin.view.totalOpportunities': 'Total opportunities', 'admin.view.publishedOpportunities': 'Published opportunities', 'admin.view.applications': 'Opportunity applications',
     'admin.view.pendingWork': 'Pending work', 'admin.view.reviewQueue': 'Review consultation requests', 'admin.view.manageOpportunities': 'Manage opportunities', 'admin.view.recent': 'Recent submissions', 'admin.view.noRecent': 'No submissions have been recorded yet.', 'admin.view.noConsultations': 'No consultation requests to review.', 'admin.view.noOpportunities': 'No opportunities have been added yet.', 'admin.view.noApplications': 'No opportunity applications have been submitted yet.',
     'admin.view.consultationActivity': 'Consultation request', 'admin.view.applicationActivity': 'Opportunity application', 'admin.view.open': 'Open', 'admin.view.retry': 'Retry loading data', 'admin.view.loading': 'Loading admin workspace…', 'admin.view.count': '{count} records', 'admin.view.opportunityForm': 'Create or edit opportunities',
   },
   am: {
     'admin.nav.overview': 'የአስተዳዳሪ አጠቃላይ እይታ', 'admin.nav.workspace': 'የሥራ ቦታ', 'admin.nav.management': 'አስተዳደር', 'admin.nav.learning': 'የትምህርት መመሪያዎች',
     'admin.nav.consultations': 'የምክክር ጥያቄዎች', 'admin.nav.opportunities': 'ዕድሎች', 'admin.nav.essay': 'የድርሰት መመሪያ', 'admin.nav.sat': 'የSAT ልምምድ', 'admin.nav.commonApp': 'የCommon App መመሪያ', 'admin.nav.back': 'ወደ አስተዳዳሪ አጠቃላይ እይታ ተመለስ',
-    'admin.view.title': 'የሥራ አጠቃላይ እይታ', 'admin.view.description': 'የተማሪዎችን የድጋፍ ጥያቄዎችና የታተሙ ዕድሎች በአንድ ቦታ ይመልከቱ።', 'admin.view.pending': 'ለመገምገም የምክክር ጥያቄዎች', 'admin.view.totalOpportunities': 'ጠቅላላ ዕድሎች', 'admin.view.publishedOpportunities': 'የታተሙ ዕድሎች', 'admin.view.applications': 'የዕድል ማመልከቻዎች',
+    'admin.view.title': 'የሥራ አጠቃላይ እይታ', 'admin.view.description': 'የምክክር ጥያቄዎችን ይከታተሉና የቀጠሮ ሂደታቸውን ይመልከቱ።', 'admin.view.pending': 'ለመገምገም የምክክር ጥያቄዎች', 'admin.view.totalOpportunities': 'ጠቅላላ ዕድሎች', 'admin.view.publishedOpportunities': 'የታተሙ ዕድሎች', 'admin.view.applications': 'የዕድል ማመልከቻዎች',
     'admin.view.pendingWork': 'የሚጠብቅ ሥራ', 'admin.view.reviewQueue': 'የምክክር ጥያቄዎችን ገምግም', 'admin.view.manageOpportunities': 'ዕድሎችን አስተዳድር', 'admin.view.recent': 'የቅርብ ጊዜ ማመልከቻዎች', 'admin.view.noRecent': 'እስካሁን ምንም ማመልከቻ አልተመዘገበም።', 'admin.view.noConsultations': 'ለመገምገም የምክክር ጥያቄ የለም።', 'admin.view.noOpportunities': 'እስካሁን ምንም ዕድል አልተጨመረም።', 'admin.view.noApplications': 'ምንም የዕድል ማመልከቻ አልቀረበም።',
     'admin.view.consultationActivity': 'የምክክር ጥያቄ', 'admin.view.applicationActivity': 'የዕድል ማመልከቻ', 'admin.view.open': 'ክፈት', 'admin.view.retry': 'ዳግም ለመጫን ሞክር', 'admin.view.loading': 'የአስተዳዳሪ የሥራ ቦታ በመጫን ላይ…', 'admin.view.count': '{count} መዝገቦች', 'admin.view.opportunityForm': 'ዕድሎችን ፍጠር ወይም አስተካክል',
   },
   fr: {
     'admin.nav.overview': 'Vue d’ensemble admin', 'admin.nav.workspace': 'Espace de travail', 'admin.nav.management': 'Gestion', 'admin.nav.learning': 'Ressources pédagogiques',
     'admin.nav.consultations': 'Demandes de conseil', 'admin.nav.opportunities': 'Opportunités', 'admin.nav.essay': 'Guide de rédaction', 'admin.nav.sat': 'Entraînement SAT', 'admin.nav.commonApp': 'Guide Common App', 'admin.nav.back': 'Retour à la vue d’ensemble admin',
-    'admin.view.title': 'Vue d’ensemble des opérations', 'admin.view.description': 'Suivez les demandes d’accompagnement des élèves et les opportunités publiées.', 'admin.view.pending': 'Demandes de conseil à examiner', 'admin.view.totalOpportunities': 'Nombre total d’opportunités', 'admin.view.publishedOpportunities': 'Opportunités publiées', 'admin.view.applications': 'Candidatures aux opportunités',
+    'admin.view.title': 'Vue d’ensemble des opérations', 'admin.view.description': 'Suivez les demandes de consultation et leur calendrier.', 'admin.view.pending': 'Demandes de conseil à examiner', 'admin.view.totalOpportunities': 'Nombre total d’opportunités', 'admin.view.publishedOpportunities': 'Opportunités publiées', 'admin.view.applications': 'Candidatures aux opportunités',
     'admin.view.pendingWork': 'Tâches en attente', 'admin.view.reviewQueue': 'Examiner les demandes de conseil', 'admin.view.manageOpportunities': 'Gérer les opportunités', 'admin.view.recent': 'Candidatures récentes', 'admin.view.noRecent': 'Aucune candidature n’a encore été enregistrée.', 'admin.view.noConsultations': 'Aucune demande de conseil à examiner.', 'admin.view.noOpportunities': 'Aucune opportunité n’a encore été ajoutée.', 'admin.view.noApplications': 'Aucune candidature à une opportunité n’a été envoyée.',
     'admin.view.consultationActivity': 'Demande de conseil', 'admin.view.applicationActivity': 'Candidature à une opportunité', 'admin.view.open': 'Ouvrir', 'admin.view.retry': 'Réessayer le chargement', 'admin.view.loading': 'Chargement de l’espace admin…', 'admin.view.count': '{count} entrées', 'admin.view.opportunityForm': 'Créer ou modifier des opportunités',
   },
   es: {
     'admin.nav.overview': 'Resumen de administración', 'admin.nav.workspace': 'Espacio de trabajo', 'admin.nav.management': 'Gestión', 'admin.nav.learning': 'Recursos de aprendizaje',
     'admin.nav.consultations': 'Solicitudes de asesoría', 'admin.nav.opportunities': 'Oportunidades', 'admin.nav.essay': 'Guía de ensayos', 'admin.nav.sat': 'Práctica SAT', 'admin.nav.commonApp': 'Guía de Common App', 'admin.nav.back': 'Volver al resumen de administración',
-    'admin.view.title': 'Resumen de operaciones', 'admin.view.description': 'Consulta las solicitudes de apoyo estudiantil y las oportunidades publicadas.', 'admin.view.pending': 'Solicitudes de asesoría por revisar', 'admin.view.totalOpportunities': 'Total de oportunidades', 'admin.view.publishedOpportunities': 'Oportunidades publicadas', 'admin.view.applications': 'Solicitudes a oportunidades',
+    'admin.view.title': 'Resumen de operaciones', 'admin.view.description': 'Supervisa las solicitudes de consulta y su calendario.', 'admin.view.pending': 'Solicitudes de asesoría por revisar', 'admin.view.totalOpportunities': 'Total de oportunidades', 'admin.view.publishedOpportunities': 'Oportunidades publicadas', 'admin.view.applications': 'Solicitudes a oportunidades',
     'admin.view.pendingWork': 'Tareas pendientes', 'admin.view.reviewQueue': 'Revisar solicitudes de asesoría', 'admin.view.manageOpportunities': 'Gestionar oportunidades', 'admin.view.recent': 'Solicitudes recientes', 'admin.view.noRecent': 'Todavía no se han registrado solicitudes.', 'admin.view.noConsultations': 'No hay solicitudes de asesoría pendientes de revisión.', 'admin.view.noOpportunities': 'Todavía no se han añadido oportunidades.', 'admin.view.noApplications': 'Todavía no se han enviado solicitudes a oportunidades.',
     'admin.view.consultationActivity': 'Solicitud de asesoría', 'admin.view.applicationActivity': 'Solicitud a una oportunidad', 'admin.view.open': 'Abrir', 'admin.view.retry': 'Volver a cargar los datos', 'admin.view.loading': 'Cargando el espacio de administración…', 'admin.view.count': '{count} registros', 'admin.view.opportunityForm': 'Crear o editar oportunidades',
   },
   ar: {
     'admin.nav.overview': 'نظرة عامة للإدارة', 'admin.nav.workspace': 'مساحة العمل', 'admin.nav.management': 'الإدارة', 'admin.nav.learning': 'مصادر التعلّم',
     'admin.nav.consultations': 'طلبات الاستشارة', 'admin.nav.opportunities': 'الفرص', 'admin.nav.essay': 'دليل المقالات', 'admin.nav.sat': 'تدريب SAT', 'admin.nav.commonApp': 'دليل Common App', 'admin.nav.back': 'العودة إلى نظرة عامة للإدارة',
-    'admin.view.title': 'نظرة عامة على العمليات', 'admin.view.description': 'تابع طلبات دعم الطلاب والفرص المنشورة.', 'admin.view.pending': 'طلبات استشارة بانتظار المراجعة', 'admin.view.totalOpportunities': 'إجمالي الفرص', 'admin.view.publishedOpportunities': 'الفرص المنشورة', 'admin.view.applications': 'طلبات التقديم للفرص',
+    'admin.view.title': 'نظرة عامة على العمليات', 'admin.view.description': 'تابع طلبات الاستشارة وجدولتها.', 'admin.view.pending': 'طلبات استشارة بانتظار المراجعة', 'admin.view.totalOpportunities': 'إجمالي الفرص', 'admin.view.publishedOpportunities': 'الفرص المنشورة', 'admin.view.applications': 'طلبات التقديم للفرص',
     'admin.view.pendingWork': 'مهام معلّقة', 'admin.view.reviewQueue': 'مراجعة طلبات الاستشارة', 'admin.view.manageOpportunities': 'إدارة الفرص', 'admin.view.recent': 'أحدث الطلبات', 'admin.view.noRecent': 'لم تُسجّل أي طلبات بعد.', 'admin.view.noConsultations': 'لا توجد طلبات استشارة لمراجعتها.', 'admin.view.noOpportunities': 'لم تُضف أي فرص بعد.', 'admin.view.noApplications': 'لم تُقدّم أي طلبات للفرص بعد.',
     'admin.view.consultationActivity': 'طلب استشارة', 'admin.view.applicationActivity': 'طلب فرصة', 'admin.view.open': 'فتح', 'admin.view.retry': 'إعادة محاولة تحميل البيانات', 'admin.view.loading': 'جارٍ تحميل مساحة الإدارة…', 'admin.view.count': '{count} سجلات', 'admin.view.opportunityForm': 'إنشاء الفرص أو تعديلها',
   },
@@ -161,6 +162,7 @@ export function translate(language, key, values = {}) {
     ?? sessionTranslations[language]?.[key]
     ?? consultantPortalTranslations[language]?.[key]
     ?? accountMenuTranslations[language]?.[key]
+    ?? backendApiTranslations[language]?.[key]
     ?? authVisibilityTranslations[language]?.[key]
     ?? satDateTranslations[language]?.[key]
     ?? translations[language]?.[key]

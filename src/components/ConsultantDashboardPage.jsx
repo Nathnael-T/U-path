@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { getAuthenticatedUserRole } from '../lib/roles'
-import { supabase } from '../lib/supabase'
-import { formatSessionDateTime } from '../lib/sessionTime'
+import { apiRequest, fetchAllPages } from '../lib/api'
+import { formatSessionDateTime, localDateTimeToIso } from '../lib/sessionTime'
 import { groupConsultantSessions, getConsultantSessionNextActionKey } from '../lib/consultantSessionGroups'
 import { Button, Card, EmptyState, Feedback, LoadingState } from './UiPrimitives'
 
@@ -22,17 +22,15 @@ function ConsultantDashboardPage() {
       return () => { active = false }
     }
     setAccess({ userId: user.id, status: 'loading' })
-    getAuthenticatedUserRole(user.id).then(async ({ role, error }) => {
-      if (!active) return
-      if (error) setAccess({ userId: user.id, status: 'error' })
-      else if (role !== 'consultant') setAccess({ userId: user.id, status: 'denied' })
-      else {
-        const { data: profile, error: profileError } = await supabase.from('consultant_profiles').select('user_id').eq('user_id', user.id).eq('active', true).maybeSingle()
-        if (!active) return
-        setAccess({ userId: user.id, status: profileError ? 'error' : profile ? 'allowed' : 'denied' })
-      }
-    }).catch(() => {
-      if (active) setAccess({ userId: user.id, status: 'error' })
+    const { role, error } = getAuthenticatedUserRole(user)
+    if (error || role !== 'consultant') {
+      setAccess({ userId: user.id, status: 'denied' })
+      return () => { active = false }
+    }
+    apiRequest('/api/consultations/consultant/schedule').then(() => {
+      if (active) setAccess({ userId: user.id, status: 'allowed' })
+    }).catch((scheduleError) => {
+      if (active) setAccess({ userId: user.id, status: scheduleError.status === 403 || scheduleError.status === 404 ? 'denied' : 'error' })
     })
     return () => { active = false }
   }, [user?.id])
@@ -45,19 +43,40 @@ function ConsultantDashboardPage() {
   }, [])
 
   const loadSessions = async () => {
-    if (!supabase || !user?.id) {
+    if (!user?.id) {
       setSessionData({ status: 'error', sessions: [] })
       return
     }
     setSessionData((current) => ({ ...current, status: 'loading' }))
     try {
-      const { data, error } = await supabase.from('consultation_sessions')
-        .select('id, consultation_request_id, assigned_consultant_id, starts_at, ends_at, time_zone, status, meeting_url, location, rescheduled_from, consultation_requests(id,topic,consultation_request_subjects(subject_id)), consultation_schedule_conflicts(id,status), consultation_cancellation_requests(id,status,requested_by)')
-        .order('starts_at', { ascending: true })
-      if (error) throw error
-      const sessions = data ?? []
+      const [sessionRows, conflicts] = await Promise.all([
+        fetchAllPages('/api/consultations/sessions', 'sessions'),
+        fetchAllPages('/api/consultations/consultant/schedule-conflicts', 'conflicts', { status: 'needs_replacement' }),
+      ])
+      const scheduledSessions = sessionRows.filter((session) => session.status === 'scheduled')
+      const cancellations = await Promise.all(scheduledSessions.map(async (session) => [
+        session.id,
+        await fetchAllPages(`/api/consultations/sessions/${session.id}/cancellations`, 'cancellations', { status: 'pending' }),
+      ]))
+      const conflictBySession = new Map()
+      conflicts.forEach((conflict) => {
+        const rows = conflictBySession.get(conflict.session_id) || []
+        rows.push({ id: conflict.id, status: conflict.status })
+        conflictBySession.set(conflict.session_id, rows)
+      })
+      const cancellationBySession = new Map(cancellations)
+      const sessions = sessionRows.map((session) => ({
+        ...session,
+        consultation_requests: {
+          ...session.request,
+          consultation_request_subjects: session.request?.subjects || [],
+        },
+        consultation_schedule_conflicts: conflictBySession.get(session.id) || [],
+        consultation_cancellation_requests: cancellationBySession.get(session.id) || [],
+      }))
       setSessionData({ status: 'ready', sessions })
-    } catch {
+    } catch (loadError) {
+      setActionError(loadError.message)
       setSessionData((current) => ({ ...current, status: 'error' }))
     }
   }
@@ -73,24 +92,19 @@ function ConsultantDashboardPage() {
   const onSessionAction = async (session, name, values = {}) => {
     setActionError(''); setActionMessage('')
     try {
-      let result
-      if (name === 'decision') result = await supabase.rpc('consultant_decide_booking', { p_session_id: session.id, p_decision: values.decision, p_proposed_starts_at: values.starts_at || null, p_proposed_ends_at: values.ends_at || null, p_time_zone: values.time_zone || null })
-      else if (name === 'cancel') result = await supabase.rpc('request_consultation_cancellation', { p_session_id: session.id, p_reason: null })
-      else if (name === 'cancellation-response') result = await supabase.rpc('respond_to_consultation_cancellation', { p_cancellation_id: values.id, p_approve: values.approve })
-      else if (name === 'conflict') result = await supabase.rpc('consultant_resolve_schedule_conflict', { p_conflict_id: values.id, p_proposed_starts_at: values.starts_at, p_proposed_ends_at: values.ends_at, p_time_zone: values.time_zone })
-      else if (name === 'complete') result = await supabase.rpc('consultant_complete_consultation_session', { p_session_id: session.id })
-      if (result?.error) {
-        setActionError('action.error')
-        return
-      }
+      if (name === 'decision') await apiRequest(`/api/consultations/sessions/${session.id}/consultant-decision`, { method: 'POST', body: values })
+      else if (name === 'cancel') await apiRequest(`/api/consultations/sessions/${session.id}/cancellations`, { method: 'POST', body: { reason: null } })
+      else if (name === 'cancellation-response') await apiRequest(`/api/consultations/cancellations/${values.id}/decision`, { method: 'POST', body: { approve: values.approve } })
+      else if (name === 'conflict') await apiRequest(`/api/consultations/consultant/schedule-conflicts/${values.id}/resolve`, { method: 'POST', body: { starts_at: values.starts_at, ends_at: values.ends_at, time_zone: values.time_zone } })
+      else if (name === 'complete') await apiRequest(`/api/consultations/sessions/${session.id}/complete`, { method: 'POST' })
       setActionMessage('action.success')
       await loadSessions()
-    } catch {
-      setActionError('action.error')
+    } catch (actionError) {
+      setActionError(actionError.message || 'action.error')
     }
   }
 
-  const feedbackError = actionError ? t(`consultant.workflow.${actionError}`) : ''
+  const feedbackError = actionError || ''
   const feedbackMessage = actionMessage ? t(`consultant.workflow.${actionMessage}`) : ''
 
   return <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
@@ -204,10 +218,21 @@ function SessionCard({ session, language, t, onAction, now }) {
       <Field label={t('consultant.workflow.action.timeZone')} value={propose.timeZone} onChange={(value) => setPropose((current) => ({ ...current, timeZone: value }))} />
       <Button type="button" disabled={busy || !propose.starts || !propose.ends} className="min-h-10 w-fit px-4 py-2 text-sm" onClick={() => {
         try {
-          const values = { starts_at: new Date(propose.starts).toISOString(), ends_at: new Date(propose.ends).toISOString(), time_zone: propose.timeZone }
+          const startsAt = localDateTimeToIso(propose.starts, propose.timeZone)
+          const endsAt = localDateTimeToIso(propose.ends, propose.timeZone)
+          if (Date.parse(endsAt) <= Date.parse(startsAt)) {
+            setError('consultant.workflow.action.invalidInterval')
+            return
+          }
+          const values = { starts_at: startsAt, ends_at: endsAt, time_zone: propose.timeZone }
           const conflict = session.consultation_schedule_conflicts?.find((item) => item.status === 'needs_replacement')
           perform(conflict ? 'conflict' : 'decision', conflict ? { id: conflict.id, ...values } : { decision: 'propose', ...values })
-        } catch { setError('consultant.workflow.action.error') }
+        } catch (conversionError) {
+          if (conversionError.message === 'invalid-time-zone') setError('consultant.workflow.action.invalidTimeZone')
+          else if (conversionError.message === 'ambiguous-local-time') setError('consultant.workflow.action.ambiguousLocalTime')
+          else if (conversionError.message === 'invalid-local-time') setError('consultant.workflow.action.invalidLocalTime')
+          else setError('consultant.workflow.action.error')
+        }
       }}>{hasConflict ? t('consultant.workflow.action.proposeConflict') : t('consultant.workflow.action.propose')}</Button>
     </div>}
 
