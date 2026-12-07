@@ -33,9 +33,9 @@ The browser uses only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Never pu
 
 In Supabase Dashboard:
 
-- Under Authentication ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ Providers ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ Email, keep email verification enabled.
+- Under Authentication Email, keep email verification enabled.
 - Under Authentication ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ URL Configuration, add your local site URL (usually `http://localhost:5173`) to the allowed redirect URLs.
-- Under Authentication ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ Providers ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ Google, enable Google and enter the Google OAuth client ID and client secret in Supabase Dashboard only. Add the Supabase callback URL shown there to the Google Cloud OAuth client configuration.
+- Under Authentication Google, enable Google and enter the Google OAuth client ID and client secret in Supabase Dashboard only. Add the Supabase callback URL shown there to the Google Cloud OAuth client configuration.
 
 Google sign-in will not work until both Google Cloud and Supabase OAuth settings are configured. The app does not create or store OAuth secrets.
 

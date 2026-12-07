@@ -25,8 +25,7 @@ export function createConsultationsController(service) {
     submitScheduleChange: async (request, response) => {
       const scheduleRequest = await service.submitScheduleChange(
         request.auth.user,
-        request.validatedBody.week_start,
-        request.validatedBody.schedule,
+        request.validatedBody,
       )
       response.status(201).json({ schedule_request: scheduleRequest })
     },

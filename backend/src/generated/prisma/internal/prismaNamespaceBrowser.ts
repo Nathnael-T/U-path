@@ -79,6 +79,7 @@ export const ModelName = {
   ConsultationBookingSettings: 'ConsultationBookingSettings',
   ConsultationRequestSubjects: 'ConsultationRequestSubjects',
   ConsultationScheduleConflicts: 'ConsultationScheduleConflicts',
+  ConsultationReminderJobs: 'ConsultationReminderJobs',
   ConsultationScheduleConflictPreferences: 'ConsultationScheduleConflictPreferences',
   InAppNotifications: 'InAppNotifications',
   ConsultationCancellationRequests: 'ConsultationCancellationRequests',
@@ -335,7 +336,8 @@ export const ConsultationSessionsScalarFieldEnum = {
   updated_at: 'updated_at',
   assigned_at: 'assigned_at',
   consultant_responded_at: 'consultant_responded_at',
-  reschedule_offer_expires_at: 'reschedule_offer_expires_at'
+  reschedule_offer_expires_at: 'reschedule_offer_expires_at',
+  reschedule_response_hours: 'reschedule_response_hours'
 } as const
 
 export type ConsultationSessionsScalarFieldEnum = (typeof ConsultationSessionsScalarFieldEnum)[keyof typeof ConsultationSessionsScalarFieldEnum]
@@ -433,13 +435,17 @@ export const ConsultantScheduleChangeRequestsScalarFieldEnum = {
   id: 'id',
   consultant_id: 'consultant_id',
   schedule_period_id: 'schedule_period_id',
+  scope: 'scope',
+  week_start: 'week_start',
   proposed_schedule: 'proposed_schedule',
   base_schedule_revision: 'base_schedule_revision',
   status: 'status',
   rejection_reason: 'rejection_reason',
   requested_at: 'requested_at',
   reviewed_by: 'reviewed_by',
-  reviewed_at: 'reviewed_at'
+  reviewed_at: 'reviewed_at',
+  approved_at: 'approved_at',
+  activated_at: 'activated_at'
 } as const
 
 export type ConsultantScheduleChangeRequestsScalarFieldEnum = (typeof ConsultantScheduleChangeRequestsScalarFieldEnum)[keyof typeof ConsultantScheduleChangeRequestsScalarFieldEnum]
@@ -464,6 +470,7 @@ export const ConsultationBookingSettingsScalarFieldEnum = {
   singleton: 'singleton',
   booking_window_days: 'booking_window_days',
   break_minutes: 'break_minutes',
+  reschedule_response_hours: 'reschedule_response_hours',
   updated_at: 'updated_at'
 } as const
 
@@ -482,13 +489,35 @@ export const ConsultationScheduleConflictsScalarFieldEnum = {
   id: 'id',
   consultant_id: 'consultant_id',
   session_id: 'session_id',
+  original_session_id: 'original_session_id',
+  original_booking_at: 'original_booking_at',
   schedule_change_request_id: 'schedule_change_request_id',
   status: 'status',
+  resolution: 'resolution',
   created_at: 'created_at',
   resolved_at: 'resolved_at'
 } as const
 
 export type ConsultationScheduleConflictsScalarFieldEnum = (typeof ConsultationScheduleConflictsScalarFieldEnum)[keyof typeof ConsultationScheduleConflictsScalarFieldEnum]
+
+
+export const ConsultationReminderJobsScalarFieldEnum = {
+  id: 'id',
+  session_id: 'session_id',
+  reminder_type: 'reminder_type',
+  status: 'status',
+  due_at: 'due_at',
+  deadline_at: 'deadline_at',
+  attempts: 'attempts',
+  claimed_at: 'claimed_at',
+  sent_at: 'sent_at',
+  skipped_at: 'skipped_at',
+  last_error: 'last_error',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type ConsultationReminderJobsScalarFieldEnum = (typeof ConsultationReminderJobsScalarFieldEnum)[keyof typeof ConsultationReminderJobsScalarFieldEnum]
 
 
 export const ConsultationScheduleConflictPreferencesScalarFieldEnum = {

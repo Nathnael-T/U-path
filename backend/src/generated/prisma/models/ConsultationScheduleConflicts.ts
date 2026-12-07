@@ -28,8 +28,11 @@ export type ConsultationScheduleConflictsMinAggregateOutputType = {
   id: string | null
   consultant_id: string | null
   session_id: string | null
+  original_session_id: string | null
+  original_booking_at: Date | null
   schedule_change_request_id: string | null
   status: string | null
+  resolution: string | null
   created_at: Date | null
   resolved_at: Date | null
 }
@@ -38,8 +41,11 @@ export type ConsultationScheduleConflictsMaxAggregateOutputType = {
   id: string | null
   consultant_id: string | null
   session_id: string | null
+  original_session_id: string | null
+  original_booking_at: Date | null
   schedule_change_request_id: string | null
   status: string | null
+  resolution: string | null
   created_at: Date | null
   resolved_at: Date | null
 }
@@ -48,8 +54,11 @@ export type ConsultationScheduleConflictsCountAggregateOutputType = {
   id: number
   consultant_id: number
   session_id: number
+  original_session_id: number
+  original_booking_at: number
   schedule_change_request_id: number
   status: number
+  resolution: number
   created_at: number
   resolved_at: number
   _all: number
@@ -60,8 +69,11 @@ export type ConsultationScheduleConflictsMinAggregateInputType = {
   id?: true
   consultant_id?: true
   session_id?: true
+  original_session_id?: true
+  original_booking_at?: true
   schedule_change_request_id?: true
   status?: true
+  resolution?: true
   created_at?: true
   resolved_at?: true
 }
@@ -70,8 +82,11 @@ export type ConsultationScheduleConflictsMaxAggregateInputType = {
   id?: true
   consultant_id?: true
   session_id?: true
+  original_session_id?: true
+  original_booking_at?: true
   schedule_change_request_id?: true
   status?: true
+  resolution?: true
   created_at?: true
   resolved_at?: true
 }
@@ -80,8 +95,11 @@ export type ConsultationScheduleConflictsCountAggregateInputType = {
   id?: true
   consultant_id?: true
   session_id?: true
+  original_session_id?: true
+  original_booking_at?: true
   schedule_change_request_id?: true
   status?: true
+  resolution?: true
   created_at?: true
   resolved_at?: true
   _all?: true
@@ -163,8 +181,11 @@ export type ConsultationScheduleConflictsGroupByOutputType = {
   id: string
   consultant_id: string
   session_id: string
+  original_session_id: string
+  original_booking_at: Date
   schedule_change_request_id: string
   status: string
+  resolution: string | null
   created_at: Date
   resolved_at: Date | null
   _count: ConsultationScheduleConflictsCountAggregateOutputType | null
@@ -194,12 +215,16 @@ export type ConsultationScheduleConflictsWhereInput = {
   id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
   consultant_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
   session_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
+  original_session_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
+  original_booking_at?: Prisma.DateTimeFilter<"ConsultationScheduleConflicts"> | Date | string
   schedule_change_request_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
   status?: Prisma.StringFilter<"ConsultationScheduleConflicts"> | string
+  resolution?: Prisma.StringNullableFilter<"ConsultationScheduleConflicts"> | string | null
   created_at?: Prisma.DateTimeFilter<"ConsultationScheduleConflicts"> | Date | string
   resolved_at?: Prisma.DateTimeNullableFilter<"ConsultationScheduleConflicts"> | Date | string | null
   consultant?: Prisma.XOR<Prisma.ConsultantProfilesScalarRelationFilter, Prisma.ConsultantProfilesWhereInput>
   session?: Prisma.XOR<Prisma.ConsultationSessionsScalarRelationFilter, Prisma.ConsultationSessionsWhereInput>
+  original_session?: Prisma.XOR<Prisma.ConsultationSessionsScalarRelationFilter, Prisma.ConsultationSessionsWhereInput>
   schedule_change_request?: Prisma.XOR<Prisma.ConsultantScheduleChangeRequestsScalarRelationFilter, Prisma.ConsultantScheduleChangeRequestsWhereInput>
   placement_preference?: Prisma.XOR<Prisma.ConsultationScheduleConflictPreferencesNullableScalarRelationFilter, Prisma.ConsultationScheduleConflictPreferencesWhereInput> | null
 }
@@ -208,12 +233,16 @@ export type ConsultationScheduleConflictsOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   consultant_id?: Prisma.SortOrder
   session_id?: Prisma.SortOrder
+  original_session_id?: Prisma.SortOrder
+  original_booking_at?: Prisma.SortOrder
   schedule_change_request_id?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  resolution?: Prisma.SortOrderInput | Prisma.SortOrder
   created_at?: Prisma.SortOrder
   resolved_at?: Prisma.SortOrderInput | Prisma.SortOrder
   consultant?: Prisma.ConsultantProfilesOrderByWithRelationInput
   session?: Prisma.ConsultationSessionsOrderByWithRelationInput
+  original_session?: Prisma.ConsultationSessionsOrderByWithRelationInput
   schedule_change_request?: Prisma.ConsultantScheduleChangeRequestsOrderByWithRelationInput
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesOrderByWithRelationInput
 }
@@ -226,12 +255,16 @@ export type ConsultationScheduleConflictsWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.ConsultationScheduleConflictsWhereInput | Prisma.ConsultationScheduleConflictsWhereInput[]
   consultant_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
   session_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
+  original_session_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
+  original_booking_at?: Prisma.DateTimeFilter<"ConsultationScheduleConflicts"> | Date | string
   schedule_change_request_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
   status?: Prisma.StringFilter<"ConsultationScheduleConflicts"> | string
+  resolution?: Prisma.StringNullableFilter<"ConsultationScheduleConflicts"> | string | null
   created_at?: Prisma.DateTimeFilter<"ConsultationScheduleConflicts"> | Date | string
   resolved_at?: Prisma.DateTimeNullableFilter<"ConsultationScheduleConflicts"> | Date | string | null
   consultant?: Prisma.XOR<Prisma.ConsultantProfilesScalarRelationFilter, Prisma.ConsultantProfilesWhereInput>
   session?: Prisma.XOR<Prisma.ConsultationSessionsScalarRelationFilter, Prisma.ConsultationSessionsWhereInput>
+  original_session?: Prisma.XOR<Prisma.ConsultationSessionsScalarRelationFilter, Prisma.ConsultationSessionsWhereInput>
   schedule_change_request?: Prisma.XOR<Prisma.ConsultantScheduleChangeRequestsScalarRelationFilter, Prisma.ConsultantScheduleChangeRequestsWhereInput>
   placement_preference?: Prisma.XOR<Prisma.ConsultationScheduleConflictPreferencesNullableScalarRelationFilter, Prisma.ConsultationScheduleConflictPreferencesWhereInput> | null
 }, "id" | "session_id_schedule_change_request_id">
@@ -240,8 +273,11 @@ export type ConsultationScheduleConflictsOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   consultant_id?: Prisma.SortOrder
   session_id?: Prisma.SortOrder
+  original_session_id?: Prisma.SortOrder
+  original_booking_at?: Prisma.SortOrder
   schedule_change_request_id?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  resolution?: Prisma.SortOrderInput | Prisma.SortOrder
   created_at?: Prisma.SortOrder
   resolved_at?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.ConsultationScheduleConflictsCountOrderByAggregateInput
@@ -256,19 +292,25 @@ export type ConsultationScheduleConflictsScalarWhereWithAggregatesInput = {
   id?: Prisma.UuidWithAggregatesFilter<"ConsultationScheduleConflicts"> | string
   consultant_id?: Prisma.UuidWithAggregatesFilter<"ConsultationScheduleConflicts"> | string
   session_id?: Prisma.UuidWithAggregatesFilter<"ConsultationScheduleConflicts"> | string
+  original_session_id?: Prisma.UuidWithAggregatesFilter<"ConsultationScheduleConflicts"> | string
+  original_booking_at?: Prisma.DateTimeWithAggregatesFilter<"ConsultationScheduleConflicts"> | Date | string
   schedule_change_request_id?: Prisma.UuidWithAggregatesFilter<"ConsultationScheduleConflicts"> | string
   status?: Prisma.StringWithAggregatesFilter<"ConsultationScheduleConflicts"> | string
+  resolution?: Prisma.StringNullableWithAggregatesFilter<"ConsultationScheduleConflicts"> | string | null
   created_at?: Prisma.DateTimeWithAggregatesFilter<"ConsultationScheduleConflicts"> | Date | string
   resolved_at?: Prisma.DateTimeNullableWithAggregatesFilter<"ConsultationScheduleConflicts"> | Date | string | null
 }
 
 export type ConsultationScheduleConflictsCreateInput = {
   id?: string
+  original_booking_at: Date | string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
   consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutConflictsInput
   session: Prisma.ConsultationSessionsCreateNestedOneWithoutConflictsInput
+  original_session: Prisma.ConsultationSessionsCreateNestedOneWithoutOriginal_conflictsInput
   schedule_change_request: Prisma.ConsultantScheduleChangeRequestsCreateNestedOneWithoutConflictsInput
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesCreateNestedOneWithoutConflictInput
 }
@@ -277,8 +319,11 @@ export type ConsultationScheduleConflictsUncheckedCreateInput = {
   id?: string
   consultant_id: string
   session_id: string
+  original_session_id: string
+  original_booking_at: Date | string
   schedule_change_request_id: string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUncheckedCreateNestedOneWithoutConflictInput
@@ -286,11 +331,14 @@ export type ConsultationScheduleConflictsUncheckedCreateInput = {
 
 export type ConsultationScheduleConflictsUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutConflictsNestedInput
   session?: Prisma.ConsultationSessionsUpdateOneRequiredWithoutConflictsNestedInput
+  original_session?: Prisma.ConsultationSessionsUpdateOneRequiredWithoutOriginal_conflictsNestedInput
   schedule_change_request?: Prisma.ConsultantScheduleChangeRequestsUpdateOneRequiredWithoutConflictsNestedInput
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUpdateOneWithoutConflictNestedInput
 }
@@ -299,8 +347,11 @@ export type ConsultationScheduleConflictsUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
   session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   schedule_change_request_id?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUncheckedUpdateOneWithoutConflictNestedInput
@@ -310,15 +361,20 @@ export type ConsultationScheduleConflictsCreateManyInput = {
   id?: string
   consultant_id: string
   session_id: string
+  original_session_id: string
+  original_booking_at: Date | string
   schedule_change_request_id: string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
 }
 
 export type ConsultationScheduleConflictsUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -327,8 +383,11 @@ export type ConsultationScheduleConflictsUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
   session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   schedule_change_request_id?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -352,8 +411,11 @@ export type ConsultationScheduleConflictsCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   consultant_id?: Prisma.SortOrder
   session_id?: Prisma.SortOrder
+  original_session_id?: Prisma.SortOrder
+  original_booking_at?: Prisma.SortOrder
   schedule_change_request_id?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  resolution?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   resolved_at?: Prisma.SortOrder
 }
@@ -362,8 +424,11 @@ export type ConsultationScheduleConflictsMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   consultant_id?: Prisma.SortOrder
   session_id?: Prisma.SortOrder
+  original_session_id?: Prisma.SortOrder
+  original_booking_at?: Prisma.SortOrder
   schedule_change_request_id?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  resolution?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   resolved_at?: Prisma.SortOrder
 }
@@ -372,8 +437,11 @@ export type ConsultationScheduleConflictsMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   consultant_id?: Prisma.SortOrder
   session_id?: Prisma.SortOrder
+  original_session_id?: Prisma.SortOrder
+  original_booking_at?: Prisma.SortOrder
   schedule_change_request_id?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  resolution?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   resolved_at?: Prisma.SortOrder
 }
@@ -383,10 +451,24 @@ export type ConsultationScheduleConflictsScalarRelationFilter = {
   isNot?: Prisma.ConsultationScheduleConflictsWhereInput
 }
 
+export type ConsultationScheduleConflictsCreateNestedManyWithoutOriginal_sessionInput = {
+  create?: Prisma.XOR<Prisma.ConsultationScheduleConflictsCreateWithoutOriginal_sessionInput, Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutOriginal_sessionInput> | Prisma.ConsultationScheduleConflictsCreateWithoutOriginal_sessionInput[] | Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutOriginal_sessionInput[]
+  connectOrCreate?: Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutOriginal_sessionInput | Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutOriginal_sessionInput[]
+  createMany?: Prisma.ConsultationScheduleConflictsCreateManyOriginal_sessionInputEnvelope
+  connect?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
+}
+
 export type ConsultationScheduleConflictsCreateNestedManyWithoutSessionInput = {
   create?: Prisma.XOR<Prisma.ConsultationScheduleConflictsCreateWithoutSessionInput, Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutSessionInput> | Prisma.ConsultationScheduleConflictsCreateWithoutSessionInput[] | Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutSessionInput[]
   connectOrCreate?: Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutSessionInput | Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutSessionInput[]
   createMany?: Prisma.ConsultationScheduleConflictsCreateManySessionInputEnvelope
+  connect?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
+}
+
+export type ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutOriginal_sessionInput = {
+  create?: Prisma.XOR<Prisma.ConsultationScheduleConflictsCreateWithoutOriginal_sessionInput, Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutOriginal_sessionInput> | Prisma.ConsultationScheduleConflictsCreateWithoutOriginal_sessionInput[] | Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutOriginal_sessionInput[]
+  connectOrCreate?: Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutOriginal_sessionInput | Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutOriginal_sessionInput[]
+  createMany?: Prisma.ConsultationScheduleConflictsCreateManyOriginal_sessionInputEnvelope
   connect?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
 }
 
@@ -395,6 +477,20 @@ export type ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutSession
   connectOrCreate?: Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutSessionInput | Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutSessionInput[]
   createMany?: Prisma.ConsultationScheduleConflictsCreateManySessionInputEnvelope
   connect?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
+}
+
+export type ConsultationScheduleConflictsUpdateManyWithoutOriginal_sessionNestedInput = {
+  create?: Prisma.XOR<Prisma.ConsultationScheduleConflictsCreateWithoutOriginal_sessionInput, Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutOriginal_sessionInput> | Prisma.ConsultationScheduleConflictsCreateWithoutOriginal_sessionInput[] | Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutOriginal_sessionInput[]
+  connectOrCreate?: Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutOriginal_sessionInput | Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutOriginal_sessionInput[]
+  upsert?: Prisma.ConsultationScheduleConflictsUpsertWithWhereUniqueWithoutOriginal_sessionInput | Prisma.ConsultationScheduleConflictsUpsertWithWhereUniqueWithoutOriginal_sessionInput[]
+  createMany?: Prisma.ConsultationScheduleConflictsCreateManyOriginal_sessionInputEnvelope
+  set?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
+  disconnect?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
+  delete?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
+  connect?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
+  update?: Prisma.ConsultationScheduleConflictsUpdateWithWhereUniqueWithoutOriginal_sessionInput | Prisma.ConsultationScheduleConflictsUpdateWithWhereUniqueWithoutOriginal_sessionInput[]
+  updateMany?: Prisma.ConsultationScheduleConflictsUpdateManyWithWhereWithoutOriginal_sessionInput | Prisma.ConsultationScheduleConflictsUpdateManyWithWhereWithoutOriginal_sessionInput[]
+  deleteMany?: Prisma.ConsultationScheduleConflictsScalarWhereInput | Prisma.ConsultationScheduleConflictsScalarWhereInput[]
 }
 
 export type ConsultationScheduleConflictsUpdateManyWithoutSessionNestedInput = {
@@ -408,6 +504,20 @@ export type ConsultationScheduleConflictsUpdateManyWithoutSessionNestedInput = {
   connect?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
   update?: Prisma.ConsultationScheduleConflictsUpdateWithWhereUniqueWithoutSessionInput | Prisma.ConsultationScheduleConflictsUpdateWithWhereUniqueWithoutSessionInput[]
   updateMany?: Prisma.ConsultationScheduleConflictsUpdateManyWithWhereWithoutSessionInput | Prisma.ConsultationScheduleConflictsUpdateManyWithWhereWithoutSessionInput[]
+  deleteMany?: Prisma.ConsultationScheduleConflictsScalarWhereInput | Prisma.ConsultationScheduleConflictsScalarWhereInput[]
+}
+
+export type ConsultationScheduleConflictsUncheckedUpdateManyWithoutOriginal_sessionNestedInput = {
+  create?: Prisma.XOR<Prisma.ConsultationScheduleConflictsCreateWithoutOriginal_sessionInput, Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutOriginal_sessionInput> | Prisma.ConsultationScheduleConflictsCreateWithoutOriginal_sessionInput[] | Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutOriginal_sessionInput[]
+  connectOrCreate?: Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutOriginal_sessionInput | Prisma.ConsultationScheduleConflictsCreateOrConnectWithoutOriginal_sessionInput[]
+  upsert?: Prisma.ConsultationScheduleConflictsUpsertWithWhereUniqueWithoutOriginal_sessionInput | Prisma.ConsultationScheduleConflictsUpsertWithWhereUniqueWithoutOriginal_sessionInput[]
+  createMany?: Prisma.ConsultationScheduleConflictsCreateManyOriginal_sessionInputEnvelope
+  set?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
+  disconnect?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
+  delete?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
+  connect?: Prisma.ConsultationScheduleConflictsWhereUniqueInput | Prisma.ConsultationScheduleConflictsWhereUniqueInput[]
+  update?: Prisma.ConsultationScheduleConflictsUpdateWithWhereUniqueWithoutOriginal_sessionInput | Prisma.ConsultationScheduleConflictsUpdateWithWhereUniqueWithoutOriginal_sessionInput[]
+  updateMany?: Prisma.ConsultationScheduleConflictsUpdateManyWithWhereWithoutOriginal_sessionInput | Prisma.ConsultationScheduleConflictsUpdateManyWithWhereWithoutOriginal_sessionInput[]
   deleteMany?: Prisma.ConsultationScheduleConflictsScalarWhereInput | Prisma.ConsultationScheduleConflictsScalarWhereInput[]
 }
 
@@ -523,12 +633,51 @@ export type ConsultationScheduleConflictsUpdateOneRequiredWithoutPlacement_prefe
   update?: Prisma.XOR<Prisma.XOR<Prisma.ConsultationScheduleConflictsUpdateToOneWithWhereWithoutPlacement_preferenceInput, Prisma.ConsultationScheduleConflictsUpdateWithoutPlacement_preferenceInput>, Prisma.ConsultationScheduleConflictsUncheckedUpdateWithoutPlacement_preferenceInput>
 }
 
-export type ConsultationScheduleConflictsCreateWithoutSessionInput = {
+export type ConsultationScheduleConflictsCreateWithoutOriginal_sessionInput = {
   id?: string
+  original_booking_at: Date | string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
   consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutConflictsInput
+  session: Prisma.ConsultationSessionsCreateNestedOneWithoutConflictsInput
+  schedule_change_request: Prisma.ConsultantScheduleChangeRequestsCreateNestedOneWithoutConflictsInput
+  placement_preference?: Prisma.ConsultationScheduleConflictPreferencesCreateNestedOneWithoutConflictInput
+}
+
+export type ConsultationScheduleConflictsUncheckedCreateWithoutOriginal_sessionInput = {
+  id?: string
+  consultant_id: string
+  session_id: string
+  original_booking_at: Date | string
+  schedule_change_request_id: string
+  status?: string
+  resolution?: string | null
+  created_at?: Date | string
+  resolved_at?: Date | string | null
+  placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUncheckedCreateNestedOneWithoutConflictInput
+}
+
+export type ConsultationScheduleConflictsCreateOrConnectWithoutOriginal_sessionInput = {
+  where: Prisma.ConsultationScheduleConflictsWhereUniqueInput
+  create: Prisma.XOR<Prisma.ConsultationScheduleConflictsCreateWithoutOriginal_sessionInput, Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutOriginal_sessionInput>
+}
+
+export type ConsultationScheduleConflictsCreateManyOriginal_sessionInputEnvelope = {
+  data: Prisma.ConsultationScheduleConflictsCreateManyOriginal_sessionInput | Prisma.ConsultationScheduleConflictsCreateManyOriginal_sessionInput[]
+  skipDuplicates?: boolean
+}
+
+export type ConsultationScheduleConflictsCreateWithoutSessionInput = {
+  id?: string
+  original_booking_at: Date | string
+  status?: string
+  resolution?: string | null
+  created_at?: Date | string
+  resolved_at?: Date | string | null
+  consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutConflictsInput
+  original_session: Prisma.ConsultationSessionsCreateNestedOneWithoutOriginal_conflictsInput
   schedule_change_request: Prisma.ConsultantScheduleChangeRequestsCreateNestedOneWithoutConflictsInput
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesCreateNestedOneWithoutConflictInput
 }
@@ -536,8 +685,11 @@ export type ConsultationScheduleConflictsCreateWithoutSessionInput = {
 export type ConsultationScheduleConflictsUncheckedCreateWithoutSessionInput = {
   id?: string
   consultant_id: string
+  original_session_id: string
+  original_booking_at: Date | string
   schedule_change_request_id: string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUncheckedCreateNestedOneWithoutConflictInput
@@ -551,6 +703,38 @@ export type ConsultationScheduleConflictsCreateOrConnectWithoutSessionInput = {
 export type ConsultationScheduleConflictsCreateManySessionInputEnvelope = {
   data: Prisma.ConsultationScheduleConflictsCreateManySessionInput | Prisma.ConsultationScheduleConflictsCreateManySessionInput[]
   skipDuplicates?: boolean
+}
+
+export type ConsultationScheduleConflictsUpsertWithWhereUniqueWithoutOriginal_sessionInput = {
+  where: Prisma.ConsultationScheduleConflictsWhereUniqueInput
+  update: Prisma.XOR<Prisma.ConsultationScheduleConflictsUpdateWithoutOriginal_sessionInput, Prisma.ConsultationScheduleConflictsUncheckedUpdateWithoutOriginal_sessionInput>
+  create: Prisma.XOR<Prisma.ConsultationScheduleConflictsCreateWithoutOriginal_sessionInput, Prisma.ConsultationScheduleConflictsUncheckedCreateWithoutOriginal_sessionInput>
+}
+
+export type ConsultationScheduleConflictsUpdateWithWhereUniqueWithoutOriginal_sessionInput = {
+  where: Prisma.ConsultationScheduleConflictsWhereUniqueInput
+  data: Prisma.XOR<Prisma.ConsultationScheduleConflictsUpdateWithoutOriginal_sessionInput, Prisma.ConsultationScheduleConflictsUncheckedUpdateWithoutOriginal_sessionInput>
+}
+
+export type ConsultationScheduleConflictsUpdateManyWithWhereWithoutOriginal_sessionInput = {
+  where: Prisma.ConsultationScheduleConflictsScalarWhereInput
+  data: Prisma.XOR<Prisma.ConsultationScheduleConflictsUpdateManyMutationInput, Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutOriginal_sessionInput>
+}
+
+export type ConsultationScheduleConflictsScalarWhereInput = {
+  AND?: Prisma.ConsultationScheduleConflictsScalarWhereInput | Prisma.ConsultationScheduleConflictsScalarWhereInput[]
+  OR?: Prisma.ConsultationScheduleConflictsScalarWhereInput[]
+  NOT?: Prisma.ConsultationScheduleConflictsScalarWhereInput | Prisma.ConsultationScheduleConflictsScalarWhereInput[]
+  id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
+  consultant_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
+  session_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
+  original_session_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
+  original_booking_at?: Prisma.DateTimeFilter<"ConsultationScheduleConflicts"> | Date | string
+  schedule_change_request_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
+  status?: Prisma.StringFilter<"ConsultationScheduleConflicts"> | string
+  resolution?: Prisma.StringNullableFilter<"ConsultationScheduleConflicts"> | string | null
+  created_at?: Prisma.DateTimeFilter<"ConsultationScheduleConflicts"> | Date | string
+  resolved_at?: Prisma.DateTimeNullableFilter<"ConsultationScheduleConflicts"> | Date | string | null
 }
 
 export type ConsultationScheduleConflictsUpsertWithWhereUniqueWithoutSessionInput = {
@@ -569,25 +753,15 @@ export type ConsultationScheduleConflictsUpdateManyWithWhereWithoutSessionInput 
   data: Prisma.XOR<Prisma.ConsultationScheduleConflictsUpdateManyMutationInput, Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutSessionInput>
 }
 
-export type ConsultationScheduleConflictsScalarWhereInput = {
-  AND?: Prisma.ConsultationScheduleConflictsScalarWhereInput | Prisma.ConsultationScheduleConflictsScalarWhereInput[]
-  OR?: Prisma.ConsultationScheduleConflictsScalarWhereInput[]
-  NOT?: Prisma.ConsultationScheduleConflictsScalarWhereInput | Prisma.ConsultationScheduleConflictsScalarWhereInput[]
-  id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
-  consultant_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
-  session_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
-  schedule_change_request_id?: Prisma.UuidFilter<"ConsultationScheduleConflicts"> | string
-  status?: Prisma.StringFilter<"ConsultationScheduleConflicts"> | string
-  created_at?: Prisma.DateTimeFilter<"ConsultationScheduleConflicts"> | Date | string
-  resolved_at?: Prisma.DateTimeNullableFilter<"ConsultationScheduleConflicts"> | Date | string | null
-}
-
 export type ConsultationScheduleConflictsCreateWithoutConsultantInput = {
   id?: string
+  original_booking_at: Date | string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
   session: Prisma.ConsultationSessionsCreateNestedOneWithoutConflictsInput
+  original_session: Prisma.ConsultationSessionsCreateNestedOneWithoutOriginal_conflictsInput
   schedule_change_request: Prisma.ConsultantScheduleChangeRequestsCreateNestedOneWithoutConflictsInput
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesCreateNestedOneWithoutConflictInput
 }
@@ -595,8 +769,11 @@ export type ConsultationScheduleConflictsCreateWithoutConsultantInput = {
 export type ConsultationScheduleConflictsUncheckedCreateWithoutConsultantInput = {
   id?: string
   session_id: string
+  original_session_id: string
+  original_booking_at: Date | string
   schedule_change_request_id: string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUncheckedCreateNestedOneWithoutConflictInput
@@ -630,11 +807,14 @@ export type ConsultationScheduleConflictsUpdateManyWithWhereWithoutConsultantInp
 
 export type ConsultationScheduleConflictsCreateWithoutSchedule_change_requestInput = {
   id?: string
+  original_booking_at: Date | string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
   consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutConflictsInput
   session: Prisma.ConsultationSessionsCreateNestedOneWithoutConflictsInput
+  original_session: Prisma.ConsultationSessionsCreateNestedOneWithoutOriginal_conflictsInput
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesCreateNestedOneWithoutConflictInput
 }
 
@@ -642,7 +822,10 @@ export type ConsultationScheduleConflictsUncheckedCreateWithoutSchedule_change_r
   id?: string
   consultant_id: string
   session_id: string
+  original_session_id: string
+  original_booking_at: Date | string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUncheckedCreateNestedOneWithoutConflictInput
@@ -676,11 +859,14 @@ export type ConsultationScheduleConflictsUpdateManyWithWhereWithoutSchedule_chan
 
 export type ConsultationScheduleConflictsCreateWithoutPlacement_preferenceInput = {
   id?: string
+  original_booking_at: Date | string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
   consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutConflictsInput
   session: Prisma.ConsultationSessionsCreateNestedOneWithoutConflictsInput
+  original_session: Prisma.ConsultationSessionsCreateNestedOneWithoutOriginal_conflictsInput
   schedule_change_request: Prisma.ConsultantScheduleChangeRequestsCreateNestedOneWithoutConflictsInput
 }
 
@@ -688,8 +874,11 @@ export type ConsultationScheduleConflictsUncheckedCreateWithoutPlacement_prefere
   id?: string
   consultant_id: string
   session_id: string
+  original_session_id: string
+  original_booking_at: Date | string
   schedule_change_request_id: string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
 }
@@ -712,11 +901,14 @@ export type ConsultationScheduleConflictsUpdateToOneWithWhereWithoutPlacement_pr
 
 export type ConsultationScheduleConflictsUpdateWithoutPlacement_preferenceInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutConflictsNestedInput
   session?: Prisma.ConsultationSessionsUpdateOneRequiredWithoutConflictsNestedInput
+  original_session?: Prisma.ConsultationSessionsUpdateOneRequiredWithoutOriginal_conflictsNestedInput
   schedule_change_request?: Prisma.ConsultantScheduleChangeRequestsUpdateOneRequiredWithoutConflictsNestedInput
 }
 
@@ -724,27 +916,86 @@ export type ConsultationScheduleConflictsUncheckedUpdateWithoutPlacement_prefere
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
   session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   schedule_change_request_id?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+}
+
+export type ConsultationScheduleConflictsCreateManyOriginal_sessionInput = {
+  id?: string
+  consultant_id: string
+  session_id: string
+  original_booking_at: Date | string
+  schedule_change_request_id: string
+  status?: string
+  resolution?: string | null
+  created_at?: Date | string
+  resolved_at?: Date | string | null
 }
 
 export type ConsultationScheduleConflictsCreateManySessionInput = {
   id?: string
   consultant_id: string
+  original_session_id: string
+  original_booking_at: Date | string
   schedule_change_request_id: string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
 }
 
-export type ConsultationScheduleConflictsUpdateWithoutSessionInput = {
+export type ConsultationScheduleConflictsUpdateWithoutOriginal_sessionInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutConflictsNestedInput
+  session?: Prisma.ConsultationSessionsUpdateOneRequiredWithoutConflictsNestedInput
+  schedule_change_request?: Prisma.ConsultantScheduleChangeRequestsUpdateOneRequiredWithoutConflictsNestedInput
+  placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUpdateOneWithoutConflictNestedInput
+}
+
+export type ConsultationScheduleConflictsUncheckedUpdateWithoutOriginal_sessionInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
+  session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  schedule_change_request_id?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUncheckedUpdateOneWithoutConflictNestedInput
+}
+
+export type ConsultationScheduleConflictsUncheckedUpdateManyWithoutOriginal_sessionInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
+  session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  schedule_change_request_id?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+}
+
+export type ConsultationScheduleConflictsUpdateWithoutSessionInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutConflictsNestedInput
+  original_session?: Prisma.ConsultationSessionsUpdateOneRequiredWithoutOriginal_conflictsNestedInput
   schedule_change_request?: Prisma.ConsultantScheduleChangeRequestsUpdateOneRequiredWithoutConflictsNestedInput
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUpdateOneWithoutConflictNestedInput
 }
@@ -752,8 +1003,11 @@ export type ConsultationScheduleConflictsUpdateWithoutSessionInput = {
 export type ConsultationScheduleConflictsUncheckedUpdateWithoutSessionInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   schedule_change_request_id?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUncheckedUpdateOneWithoutConflictNestedInput
@@ -762,8 +1016,11 @@ export type ConsultationScheduleConflictsUncheckedUpdateWithoutSessionInput = {
 export type ConsultationScheduleConflictsUncheckedUpdateManyWithoutSessionInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   schedule_change_request_id?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -771,18 +1028,24 @@ export type ConsultationScheduleConflictsUncheckedUpdateManyWithoutSessionInput 
 export type ConsultationScheduleConflictsCreateManyConsultantInput = {
   id?: string
   session_id: string
+  original_session_id: string
+  original_booking_at: Date | string
   schedule_change_request_id: string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
 }
 
 export type ConsultationScheduleConflictsUpdateWithoutConsultantInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   session?: Prisma.ConsultationSessionsUpdateOneRequiredWithoutConflictsNestedInput
+  original_session?: Prisma.ConsultationSessionsUpdateOneRequiredWithoutOriginal_conflictsNestedInput
   schedule_change_request?: Prisma.ConsultantScheduleChangeRequestsUpdateOneRequiredWithoutConflictsNestedInput
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUpdateOneWithoutConflictNestedInput
 }
@@ -790,8 +1053,11 @@ export type ConsultationScheduleConflictsUpdateWithoutConsultantInput = {
 export type ConsultationScheduleConflictsUncheckedUpdateWithoutConsultantInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   schedule_change_request_id?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUncheckedUpdateOneWithoutConflictNestedInput
@@ -800,8 +1066,11 @@ export type ConsultationScheduleConflictsUncheckedUpdateWithoutConsultantInput =
 export type ConsultationScheduleConflictsUncheckedUpdateManyWithoutConsultantInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   schedule_change_request_id?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -810,18 +1079,24 @@ export type ConsultationScheduleConflictsCreateManySchedule_change_requestInput 
   id?: string
   consultant_id: string
   session_id: string
+  original_session_id: string
+  original_booking_at: Date | string
   status?: string
+  resolution?: string | null
   created_at?: Date | string
   resolved_at?: Date | string | null
 }
 
 export type ConsultationScheduleConflictsUpdateWithoutSchedule_change_requestInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutConflictsNestedInput
   session?: Prisma.ConsultationSessionsUpdateOneRequiredWithoutConflictsNestedInput
+  original_session?: Prisma.ConsultationSessionsUpdateOneRequiredWithoutOriginal_conflictsNestedInput
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUpdateOneWithoutConflictNestedInput
 }
 
@@ -829,7 +1104,10 @@ export type ConsultationScheduleConflictsUncheckedUpdateWithoutSchedule_change_r
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
   session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   placement_preference?: Prisma.ConsultationScheduleConflictPreferencesUncheckedUpdateOneWithoutConflictNestedInput
@@ -839,7 +1117,10 @@ export type ConsultationScheduleConflictsUncheckedUpdateManyWithoutSchedule_chan
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
   session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_session_id?: Prisma.StringFieldUpdateOperationsInput | string
+  original_booking_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  resolution?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   resolved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
@@ -850,12 +1131,16 @@ export type ConsultationScheduleConflictsSelect<ExtArgs extends runtime.Types.Ex
   id?: boolean
   consultant_id?: boolean
   session_id?: boolean
+  original_session_id?: boolean
+  original_booking_at?: boolean
   schedule_change_request_id?: boolean
   status?: boolean
+  resolution?: boolean
   created_at?: boolean
   resolved_at?: boolean
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
+  original_session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
   schedule_change_request?: boolean | Prisma.ConsultantScheduleChangeRequestsDefaultArgs<ExtArgs>
   placement_preference?: boolean | Prisma.ConsultationScheduleConflicts$placement_preferenceArgs<ExtArgs>
 }, ExtArgs["result"]["consultationScheduleConflicts"]>
@@ -864,12 +1149,16 @@ export type ConsultationScheduleConflictsSelectCreateManyAndReturn<ExtArgs exten
   id?: boolean
   consultant_id?: boolean
   session_id?: boolean
+  original_session_id?: boolean
+  original_booking_at?: boolean
   schedule_change_request_id?: boolean
   status?: boolean
+  resolution?: boolean
   created_at?: boolean
   resolved_at?: boolean
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
+  original_session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
   schedule_change_request?: boolean | Prisma.ConsultantScheduleChangeRequestsDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["consultationScheduleConflicts"]>
 
@@ -877,12 +1166,16 @@ export type ConsultationScheduleConflictsSelectUpdateManyAndReturn<ExtArgs exten
   id?: boolean
   consultant_id?: boolean
   session_id?: boolean
+  original_session_id?: boolean
+  original_booking_at?: boolean
   schedule_change_request_id?: boolean
   status?: boolean
+  resolution?: boolean
   created_at?: boolean
   resolved_at?: boolean
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
+  original_session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
   schedule_change_request?: boolean | Prisma.ConsultantScheduleChangeRequestsDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["consultationScheduleConflicts"]>
 
@@ -890,27 +1183,33 @@ export type ConsultationScheduleConflictsSelectScalar = {
   id?: boolean
   consultant_id?: boolean
   session_id?: boolean
+  original_session_id?: boolean
+  original_booking_at?: boolean
   schedule_change_request_id?: boolean
   status?: boolean
+  resolution?: boolean
   created_at?: boolean
   resolved_at?: boolean
 }
 
-export type ConsultationScheduleConflictsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "consultant_id" | "session_id" | "schedule_change_request_id" | "status" | "created_at" | "resolved_at", ExtArgs["result"]["consultationScheduleConflicts"]>
+export type ConsultationScheduleConflictsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "consultant_id" | "session_id" | "original_session_id" | "original_booking_at" | "schedule_change_request_id" | "status" | "resolution" | "created_at" | "resolved_at", ExtArgs["result"]["consultationScheduleConflicts"]>
 export type ConsultationScheduleConflictsInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
+  original_session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
   schedule_change_request?: boolean | Prisma.ConsultantScheduleChangeRequestsDefaultArgs<ExtArgs>
   placement_preference?: boolean | Prisma.ConsultationScheduleConflicts$placement_preferenceArgs<ExtArgs>
 }
 export type ConsultationScheduleConflictsIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
+  original_session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
   schedule_change_request?: boolean | Prisma.ConsultantScheduleChangeRequestsDefaultArgs<ExtArgs>
 }
 export type ConsultationScheduleConflictsIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
+  original_session?: boolean | Prisma.ConsultationSessionsDefaultArgs<ExtArgs>
   schedule_change_request?: boolean | Prisma.ConsultantScheduleChangeRequestsDefaultArgs<ExtArgs>
 }
 
@@ -919,6 +1218,7 @@ export type $ConsultationScheduleConflictsPayload<ExtArgs extends runtime.Types.
   objects: {
     consultant: Prisma.$ConsultantProfilesPayload<ExtArgs>
     session: Prisma.$ConsultationSessionsPayload<ExtArgs>
+    original_session: Prisma.$ConsultationSessionsPayload<ExtArgs>
     schedule_change_request: Prisma.$ConsultantScheduleChangeRequestsPayload<ExtArgs>
     placement_preference: Prisma.$ConsultationScheduleConflictPreferencesPayload<ExtArgs> | null
   }
@@ -926,8 +1226,11 @@ export type $ConsultationScheduleConflictsPayload<ExtArgs extends runtime.Types.
     id: string
     consultant_id: string
     session_id: string
+    original_session_id: string
+    original_booking_at: Date
     schedule_change_request_id: string
     status: string
+    resolution: string | null
     created_at: Date
     resolved_at: Date | null
   }, ExtArgs["result"]["consultationScheduleConflicts"]>
@@ -1326,6 +1629,7 @@ export interface Prisma__ConsultationScheduleConflictsClient<T, Null = never, Ex
   readonly [Symbol.toStringTag]: "PrismaPromise"
   consultant<T extends Prisma.ConsultantProfilesDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultantProfilesDefaultArgs<ExtArgs>>): Prisma.Prisma__ConsultantProfilesClient<runtime.Types.Result.GetResult<Prisma.$ConsultantProfilesPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   session<T extends Prisma.ConsultationSessionsDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultationSessionsDefaultArgs<ExtArgs>>): Prisma.Prisma__ConsultationSessionsClient<runtime.Types.Result.GetResult<Prisma.$ConsultationSessionsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  original_session<T extends Prisma.ConsultationSessionsDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultationSessionsDefaultArgs<ExtArgs>>): Prisma.Prisma__ConsultationSessionsClient<runtime.Types.Result.GetResult<Prisma.$ConsultationSessionsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   schedule_change_request<T extends Prisma.ConsultantScheduleChangeRequestsDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultantScheduleChangeRequestsDefaultArgs<ExtArgs>>): Prisma.Prisma__ConsultantScheduleChangeRequestsClient<runtime.Types.Result.GetResult<Prisma.$ConsultantScheduleChangeRequestsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   placement_preference<T extends Prisma.ConsultationScheduleConflicts$placement_preferenceArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConsultationScheduleConflicts$placement_preferenceArgs<ExtArgs>>): Prisma.Prisma__ConsultationScheduleConflictPreferencesClient<runtime.Types.Result.GetResult<Prisma.$ConsultationScheduleConflictPreferencesPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
@@ -1360,8 +1664,11 @@ export interface ConsultationScheduleConflictsFieldRefs {
   readonly id: Prisma.FieldRef<"ConsultationScheduleConflicts", 'String'>
   readonly consultant_id: Prisma.FieldRef<"ConsultationScheduleConflicts", 'String'>
   readonly session_id: Prisma.FieldRef<"ConsultationScheduleConflicts", 'String'>
+  readonly original_session_id: Prisma.FieldRef<"ConsultationScheduleConflicts", 'String'>
+  readonly original_booking_at: Prisma.FieldRef<"ConsultationScheduleConflicts", 'DateTime'>
   readonly schedule_change_request_id: Prisma.FieldRef<"ConsultationScheduleConflicts", 'String'>
   readonly status: Prisma.FieldRef<"ConsultationScheduleConflicts", 'String'>
+  readonly resolution: Prisma.FieldRef<"ConsultationScheduleConflicts", 'String'>
   readonly created_at: Prisma.FieldRef<"ConsultationScheduleConflicts", 'DateTime'>
   readonly resolved_at: Prisma.FieldRef<"ConsultationScheduleConflicts", 'DateTime'>
 }

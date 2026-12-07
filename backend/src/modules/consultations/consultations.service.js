@@ -38,10 +38,13 @@ export default class ConsultationsService {
     return schedule
   }
 
-  async submitScheduleChange(user, weekStart, schedule) {
+  async submitScheduleChange(user, data) {
     assertRole(user, 'consultant', 'Consultant access is required.')
-    const request = await this.repository.submitScheduleChange(user.id, weekStart, schedule)
+    const request = await this.repository.submitScheduleChange(user.id, data)
     if (!request) throw consultationError(403, 'Active consultant access is required.')
+    if (request.conflict) {
+      throw consultationError(409, 'You already have an unresolved schedule-change request.')
+    }
     return request
   }
 
@@ -58,8 +61,13 @@ export default class ConsultationsService {
       data.rejection_reason,
     )
     if (result.missing) return null
-    if (result.conflict) throw consultationError(409, 'This schedule request is no longer pending.')
-    return { status: result.stale ? 'stale' : data.approve ? 'approved' : 'rejected' }
+    if (result.conflict) throw consultationError(409, 'This schedule request is no longer awaiting admin review.')
+    return {
+      request_id: id,
+      status: result.stale ? 'stale' : result.status,
+      reviewed_at: result.reviewed_at ?? null,
+      approved_at: result.approved_at ?? null,
+    }
   }
 
   getBookingSettings() {

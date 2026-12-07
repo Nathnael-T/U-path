@@ -4,6 +4,7 @@ import ConsultationsRepository from '../src/modules/consultations/consultations.
 import ConsultationsService from '../src/modules/consultations/consultations.service.js'
 import { createApp } from '../src/app.js'
 import errorHandler from '../src/middleware/errorHandler.js'
+import { createConsultationsController } from '../src/modules/consultations/consultations.controller.js'
 import {
   authenticatedHeaders,
   config,
@@ -15,6 +16,7 @@ import {
   bookingSchema,
   bookingSettingsSchema,
   consultantDecisionSchema,
+  scheduleChangeListSchema,
   scheduleChangeSchema,
   scheduleConflictPreferenceSchema,
   studentRescheduleSchema,
@@ -446,16 +448,580 @@ test('availability endpoints share the 31-day range limit and allow the boundary
   assert.equal(calls.length, 2)
 })
 
-test('schedule changes require a Monday start for one calendar week', () => {
+test('schedule changes distinguish recurring schedules from Monday-start weekly exceptions', () => {
   const schedule = [{
     iso_weekday: 1,
     starts_local: '09:00',
     ends_local: '12:00',
     time_zone: 'Africa/Addis_Ababa',
   }]
-  assert.equal(scheduleChangeSchema.safeParse({ week_start: '2026-11-09', schedule }).success, true)
-  assert.equal(scheduleChangeSchema.safeParse({ week_start: '2026-11-08', schedule }).success, false)
-  assert.equal(scheduleChangeSchema.safeParse({ week_start: '2026-02-30', schedule }).success, false)
+  assert.equal(scheduleChangeSchema.safeParse({ scope: 'recurring', schedule }).success, true)
+  assert.equal(scheduleChangeSchema.safeParse({ scope: 'recurring', week_start: undefined, schedule }).success, true)
+  assert.equal(
+    scheduleChangeSchema.safeParse({ scope: 'recurring', week_start: '2026-11-09', schedule }).success,
+    false,
+  )
+  assert.equal(
+    scheduleChangeSchema.safeParse({
+      scope: 'weekly_exception',
+      week_start: '2026-11-09',
+      schedule,
+    }).success,
+    true,
+  )
+  assert.equal(
+    scheduleChangeSchema.safeParse({
+      scope: 'weekly_exception',
+      week_start: '2026-11-08',
+      schedule,
+    }).success,
+    false,
+  )
+  assert.equal(
+    scheduleChangeSchema.safeParse({
+      scope: 'weekly_exception',
+      week_start: '2026-02-30',
+      schedule,
+    }).success,
+    false,
+  )
+  assert.equal(
+    scheduleChangeSchema.safeParse({
+      scope: 'weekly_exception',
+      schedule,
+    }).success,
+    false,
+  )
+})
+
+function createScheduleChangePrisma({
+  unresolvedRequest = null,
+  scheduleRevision = 0n,
+  periodRevision = null,
+  createError = null,
+  changeScope = 'recurring',
+  changeWeekStart = null,
+  changeBaseRevision = 0n,
+  missingRequest = false,
+  alreadyDecided = false,
+} = {}) {
+  const calls = {
+    createdRequests: [],
+    unresolvedQueries: [],
+    requestUpdates: [],
+    history: [],
+    notifications: [],
+    periodsCreated: 0,
+    workingHoursMutations: 0,
+    periodsMutated: 0,
+    periodQueries: [],
+  }
+  const transaction = {
+    async $queryRaw() {},
+    consultantProfiles: {
+      async findUnique() {
+        return { active: true, schedule_revision: scheduleRevision }
+      },
+    },
+    consultantScheduleChangeRequests: {
+      async findFirst(args) {
+        calls.unresolvedQueries.push(args)
+        return unresolvedRequest ? { id: unresolvedRequest } : null
+      },
+      async findUnique({ select }) {
+        if (missingRequest) return null
+        if (select?.consultant_id) return { consultant_id: consultantId }
+        return {
+          id: requestId,
+          consultant_id: consultantId,
+          scope: changeScope,
+          week_start: changeWeekStart ? new Date(`${changeWeekStart}T00:00:00.000Z`) : null,
+          schedule_period_id: null,
+          base_schedule_revision: changeBaseRevision,
+          proposed_schedule: [],
+          status: alreadyDecided ? 'approved_pending_resolution' : 'pending_admin',
+        }
+      },
+      async create({ data }) {
+        if (createError) throw createError
+        calls.createdRequests.push(data)
+        return {
+          ...data,
+          id: requestId,
+          requested_at: new Date('2026-11-01T10:00:00.000Z'),
+        }
+      },
+      async updateMany(args) {
+        calls.requestUpdates.push(args)
+        return { count: 1 }
+      },
+    },
+    consultantSchedulePeriods: {
+      async findUnique(args) {
+        calls.periodQueries.push(args)
+        return periodRevision === null ? null : { revision: periodRevision, schedule: [] }
+      },
+      async create() {
+        calls.periodsCreated += 1
+        throw new Error('Schedule periods must not be created before activation.')
+      },
+      async update() {
+        calls.periodsMutated += 1
+        throw new Error('Active schedule periods must not be changed during review.')
+      },
+    },
+    consultantWorkingHours: {
+      async findMany() {
+        return []
+      },
+      async createMany() {
+        calls.workingHoursMutations += 1
+        throw new Error('Active recurring hours must not be changed during review.')
+      },
+      async deleteMany() {
+        calls.workingHoursMutations += 1
+        throw new Error('Active recurring hours must not be changed during review.')
+      },
+    },
+    consultantScheduleHistory: {
+      async create({ data }) {
+        calls.history.push(data)
+      },
+    },
+    userRoles: {
+      async findMany() {
+        return [{ user_id: 'admin-id' }]
+      },
+    },
+    inAppNotifications: {
+      async createMany({ data }) {
+        calls.notifications.push(...data)
+      },
+    },
+  }
+  return {
+    calls,
+    prisma: {
+      async $transaction(callback) {
+        return callback(transaction)
+      },
+    },
+  }
+}
+
+test('schedule-change submission creates a pending recurring request without touching active schedules', async () => {
+  const { calls, prisma } = createScheduleChangePrisma({ scheduleRevision: 3n })
+  const schedule = [{
+    iso_weekday: 2,
+    starts_local: '10:00',
+    ends_local: '13:00',
+    time_zone: 'Africa/Addis_Ababa',
+  }]
+
+  const result = await new ConsultationsRepository(prisma).submitScheduleChange(
+    consultantId,
+    scheduleChangeSchema.parse({ scope: 'recurring', schedule }),
+  )
+
+  assert.equal(result.scope, 'recurring')
+  assert.equal(result.week_start, null)
+  assert.equal(result.status, 'pending_admin')
+  assert.equal(calls.createdRequests[0].base_schedule_revision, 3n)
+  assert.equal(calls.createdRequests[0].schedule_period_id, null)
+  assert.equal(calls.periodsCreated, 0)
+  assert.equal(calls.workingHoursMutations, 0)
+  assert.equal(calls.periodsMutated, 0)
+})
+
+test('weekly-exception submission records its Monday without creating a schedule period', async () => {
+  const { calls, prisma } = createScheduleChangePrisma({ periodRevision: 4n })
+  const schedule = [{
+    iso_weekday: 3,
+    starts_local: '11:00',
+    ends_local: '14:00',
+    time_zone: 'Africa/Addis_Ababa',
+  }]
+
+  const result = await new ConsultationsRepository(prisma).submitScheduleChange(
+    consultantId,
+    scheduleChangeSchema.parse({
+      scope: 'weekly_exception',
+      week_start: '2026-11-09',
+      schedule,
+    }),
+  )
+
+  assert.equal(result.scope, 'weekly_exception')
+  assert.equal(result.week_start, '2026-11-09')
+  assert.equal(result.status, 'pending_admin')
+  assert.equal(calls.createdRequests[0].base_schedule_revision, 4n)
+  assert.equal(calls.createdRequests[0].schedule_period_id, null)
+  assert.equal(calls.periodsCreated, 0)
+})
+
+test('schedule-change submission rejects an existing unresolved request', async () => {
+  const { calls, prisma } = createScheduleChangePrisma({ unresolvedRequest: requestId })
+  const service = new ConsultationsService(new ConsultationsRepository(prisma))
+  const schedule = [{
+    iso_weekday: 1,
+    starts_local: '09:00',
+    ends_local: '12:00',
+    time_zone: 'Africa/Addis_Ababa',
+  }]
+
+  await assert.rejects(
+    service.submitScheduleChange(
+      { id: consultantId, roles: ['consultant'] },
+      { scope: 'recurring', schedule },
+    ),
+    { status: 409 },
+  )
+  assert.equal(calls.createdRequests.length, 0)
+  assert.deepEqual(calls.unresolvedQueries[0].where.status.in, [
+    'pending_admin',
+    'approved_pending_resolution',
+  ])
+})
+
+test('schedule-change submission maps only the unresolved-request P2002 constraint', async () => {
+  const namedIndexError = Object.assign(new Error('Unique constraint failed'), {
+    code: 'P2002',
+    meta: { target: 'consultant_schedule_one_unresolved_idx' },
+  })
+  const namedIndexFixture = createScheduleChangePrisma({ createError: namedIndexError })
+  const namedIndexResult = await new ConsultationsRepository(namedIndexFixture.prisma)
+    .submitScheduleChange(consultantId, {
+      scope: 'recurring',
+      schedule: [{
+        iso_weekday: 1,
+        starts_local: '09:00',
+        ends_local: '12:00',
+        time_zone: 'Africa/Addis_Ababa',
+      }],
+    })
+  assert.deepEqual(namedIndexResult, { conflict: true })
+
+  const unrelatedError = Object.assign(new Error('Unique constraint failed'), {
+    code: 'P2002',
+    meta: { target: ['consultant_id', 'week_start'] },
+  })
+  const unrelatedFixture = createScheduleChangePrisma({ createError: unrelatedError })
+  await assert.rejects(
+    new ConsultationsRepository(unrelatedFixture.prisma).submitScheduleChange(consultantId, {
+      scope: 'recurring',
+      schedule: [{
+        iso_weekday: 1,
+        starts_local: '09:00',
+        ends_local: '12:00',
+        time_zone: 'Africa/Addis_Ababa',
+      }],
+    }),
+    (error) => error.code === 'P2002',
+  )
+})
+
+test('weekly-exception submission uses a zero revision when no period exists', async () => {
+  const { calls, prisma } = createScheduleChangePrisma({ periodRevision: null })
+  const result = await new ConsultationsRepository(prisma).submitScheduleChange(
+    consultantId,
+    {
+      scope: 'weekly_exception',
+      week_start: '2026-11-09',
+      schedule: [{
+        iso_weekday: 4,
+        starts_local: '09:30',
+        ends_local: '12:30',
+        time_zone: 'Africa/Addis_Ababa',
+      }],
+    },
+  )
+
+  assert.equal(result.status, 'pending_admin')
+  assert.equal(result.base_schedule_revision, '0')
+  assert.equal(calls.createdRequests[0].schedule_period_id, null)
+  assert.equal(calls.periodQueries[0].where.consultant_id_week_start.consultant_id, consultantId)
+  assert.equal(calls.periodsCreated, 0)
+})
+
+test('schedule-change submission requires an active consultant role', async () => {
+  const service = new ConsultationsService({
+    async submitScheduleChange() {
+      throw new Error('Repository must not be called.')
+    },
+  })
+
+  await assert.rejects(
+    service.submitScheduleChange(
+      { id: consultantId, roles: ['student'] },
+      {
+        scope: 'recurring',
+        schedule: [{
+          iso_weekday: 1,
+          starts_local: '09:00',
+          ends_local: '12:00',
+          time_zone: 'Africa/Addis_Ababa',
+        }],
+      },
+    ),
+    { status: 403 },
+  )
+})
+
+test('admin schedule decisions stage approval and reject without changing active schedules', async (context) => {
+  for (const decision of [
+    { approve: true, expected: 'approved_pending_resolution', approved: true },
+    { approve: false, rejection_reason: '  Coverage needs to remain unchanged.  ', expected: 'rejected', approved: false },
+  ]) {
+    await context.test(decision.expected, async () => {
+      const { calls, prisma } = createScheduleChangePrisma({ scheduleRevision: 0n })
+      const service = new ConsultationsService(new ConsultationsRepository(prisma))
+
+      const result = await service.decideScheduleChange(
+        { id: 'admin-id', roles: ['admin'] },
+        requestId,
+        decision,
+      )
+
+      assert.equal(result.status, decision.expected)
+      assert.equal(result.request_id, requestId)
+      assert.equal(result.reviewed_at instanceof Date, true)
+      assert.equal(
+        result.approved_at instanceof Date,
+        decision.approved,
+      )
+      assert.equal(calls.requestUpdates[0].data.status, decision.expected)
+      assert.equal(calls.requestUpdates[0].data.reviewed_by, 'admin-id')
+      assert.equal(calls.requestUpdates[0].data.reviewed_at instanceof Date, true)
+      assert.equal(
+        calls.requestUpdates[0].data.approved_at instanceof Date,
+        decision.approved,
+      )
+      if (!decision.approved) {
+        assert.equal(calls.requestUpdates[0].data.rejection_reason, 'Coverage needs to remain unchanged.')
+      }
+      assert.equal(calls.history[0].action, decision.expected)
+      assert.equal(calls.notifications[0].recipient_user_id, consultantId)
+      assert.equal(calls.notifications[0].event_key, `schedule-change-decision:${requestId}`)
+      assert.deepEqual(calls.notifications[0].payload, {
+        request_id: requestId,
+        decision: decision.expected,
+      })
+      assert.equal(calls.workingHoursMutations, 0)
+      assert.equal(calls.periodsMutated, 0)
+    })
+  }
+})
+
+test('stale recurring revisions stop before approval and notify the consultant', async () => {
+  const { calls, prisma } = createScheduleChangePrisma({
+    scheduleRevision: 2n,
+    changeScope: 'recurring',
+    changeBaseRevision: 1n,
+  })
+  const service = new ConsultationsService(new ConsultationsRepository(prisma))
+
+  const result = await service.decideScheduleChange(
+    { id: 'admin-id', roles: ['admin'] },
+    requestId,
+    { approve: true },
+  )
+
+  assert.equal(result.status, 'stale')
+  assert.equal(result.request_id, requestId)
+  assert.equal(result.approved_at, null)
+  assert.equal(result.reviewed_at instanceof Date, true)
+  assert.equal(calls.requestUpdates.length, 1)
+  assert.equal(calls.requestUpdates[0].data.status, 'stale')
+  assert.equal(calls.history[0].action, 'stale')
+  assert.equal(calls.notifications[0].recipient_user_id, consultantId)
+  assert.deepEqual(calls.notifications[0].payload, {
+    request_id: requestId,
+    decision: 'stale',
+  })
+  assert.equal(calls.workingHoursMutations, 0)
+  assert.equal(calls.periodsMutated, 0)
+})
+
+test('stale weekly-period revisions stop before approval or period activation', async () => {
+  const { calls, prisma } = createScheduleChangePrisma({
+    periodRevision: 5n,
+    changeScope: 'weekly_exception',
+    changeWeekStart: '2026-11-09',
+    changeBaseRevision: 4n,
+  })
+  const service = new ConsultationsService(new ConsultationsRepository(prisma))
+
+  const result = await service.decideScheduleChange(
+    { id: 'admin-id', roles: ['admin'] },
+    requestId,
+    { approve: true },
+  )
+
+  assert.equal(result.status, 'stale')
+  assert.equal(result.approved_at, null)
+  assert.equal(calls.requestUpdates.length, 1)
+  assert.equal(calls.requestUpdates[0].data.status, 'stale')
+  assert.equal(calls.history[0].action, 'stale')
+  assert.equal(calls.notifications[0].recipient_user_id, consultantId)
+  assert.equal(calls.periodQueries.length, 1)
+  assert.equal(calls.workingHoursMutations, 0)
+  assert.equal(calls.periodsMutated, 0)
+  assert.equal(calls.periodsCreated, 0)
+})
+
+test('admin decision returns missing and already-decided request behavior', async () => {
+  const missingFixture = createScheduleChangePrisma({ missingRequest: true })
+  const missingService = new ConsultationsService(new ConsultationsRepository(missingFixture.prisma))
+  assert.equal(await missingService.decideScheduleChange(
+    { id: 'admin-id', roles: ['admin'] },
+    requestId,
+    { approve: true },
+  ), null)
+
+  const decidedFixture = createScheduleChangePrisma({ alreadyDecided: true })
+  const decidedService = new ConsultationsService(new ConsultationsRepository(decidedFixture.prisma))
+  await assert.rejects(
+    decidedService.decideScheduleChange(
+      { id: 'admin-id', roles: ['admin'] },
+      requestId,
+      { approve: true },
+    ),
+    { status: 409 },
+  )
+})
+
+test('schedule-change decisions require an administrator role', async () => {
+  let repositoryCalls = 0
+  const service = new ConsultationsService({
+    async decideScheduleChange() {
+      repositoryCalls += 1
+    },
+  })
+
+  await assert.rejects(
+    service.decideScheduleChange(
+      { id: 'consultant-id', roles: ['consultant'] },
+      requestId,
+      { approve: true },
+    ),
+    { status: 403 },
+  )
+  assert.equal(repositoryCalls, 0)
+})
+
+test('schedule-change status filters accept every lifecycle status and reject legacy statuses', () => {
+  for (const status of [
+    'pending_admin',
+    'approved_pending_resolution',
+    'rejected',
+    'stale',
+    'activated',
+  ]) {
+    assert.equal(scheduleChangeListSchema.safeParse({ status }).success, true)
+  }
+  assert.equal(scheduleChangeListSchema.safeParse({ status: 'pending' }).success, false)
+  assert.equal(scheduleChangeListSchema.safeParse({ status: 'approved' }).success, false)
+})
+
+test('schedule-change repository filters by the exact lifecycle status', async () => {
+  const whereQueries = []
+  const countQueries = []
+  const prisma = {
+    async $transaction(operations) {
+      assert.equal(Array.isArray(operations), true)
+      return Promise.all(operations)
+    },
+    consultantScheduleChangeRequests: {
+      async findMany(args) {
+        whereQueries.push(args.where)
+        return []
+      },
+      async count(args) {
+        countQueries.push(args.where)
+        return 0
+      },
+    },
+  }
+
+  for (const status of [
+    'pending_admin',
+    'approved_pending_resolution',
+    'rejected',
+    'stale',
+    'activated',
+  ]) {
+    const result = await new ConsultationsRepository(prisma).listScheduleChanges({
+      status,
+      page: 1,
+      limit: 20,
+    })
+    assert.equal(result.data.length, 0)
+  }
+  const unfiltered = await new ConsultationsRepository(prisma).listScheduleChanges({
+    page: 1,
+    limit: 20,
+  })
+  assert.equal(unfiltered.data.length, 0)
+  assert.deepEqual(whereQueries, [
+    { status: 'pending_admin' },
+    { status: 'approved_pending_resolution' },
+    { status: 'rejected' },
+    { status: 'stale' },
+    { status: 'activated' },
+    {},
+  ])
+  assert.deepEqual(countQueries, whereQueries)
+})
+
+test('schedule-change controller preserves submission and missing-request HTTP contracts', async () => {
+  const submitted = createConsultationsController({
+    async submitScheduleChange(_user, body) {
+      return { id: requestId, scope: body.scope, status: 'pending_admin' }
+    },
+  })
+  const submissionResponse = {
+    statusCode: null,
+    body: null,
+    status(code) {
+      this.statusCode = code
+      return this
+    },
+    json(body) {
+      this.body = body
+      return this
+    },
+  }
+  await submitted.submitScheduleChange({
+    auth: { user: { id: consultantId, roles: ['consultant'] } },
+    validatedBody: { scope: 'recurring', schedule: [] },
+  }, submissionResponse)
+  assert.equal(submissionResponse.statusCode, 201)
+  assert.equal(submissionResponse.body.schedule_request.status, 'pending_admin')
+
+  const missing = createConsultationsController({
+    async decideScheduleChange() {
+      return null
+    },
+  })
+  const missingResponse = {
+    statusCode: null,
+    body: null,
+    status(code) {
+      this.statusCode = code
+      return this
+    },
+    json(body) {
+      this.body = body
+      return this
+    },
+  }
+  await missing.decideScheduleChange({
+    auth: { user: { id: 'admin-id', roles: ['admin'] } },
+    validatedParams: { id: requestId },
+    validatedBody: { approve: true },
+  }, missingResponse)
+  assert.equal(missingResponse.statusCode, 404)
+  assert.deepEqual(missingResponse.body, { error: 'Schedule request not found.' })
 })
 
 test('schedule-conflict placement requires explicit willingness and non-overlapping availability', () => {

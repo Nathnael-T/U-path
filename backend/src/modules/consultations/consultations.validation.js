@@ -121,15 +121,24 @@ export const availabilityQuerySchema = z.object({
   message: 'The end of the range must be after its start.',
 })
 
-export const scheduleChangeSchema = z.object({
-  week_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
-    const date = new Date(`${value}T00:00:00.000Z`)
-    return !Number.isNaN(date.getTime())
-      && date.toISOString().slice(0, 10) === value
-      && date.getUTCDay() === 1
-  }, 'Choose a Monday as the start of the schedule week.'),
-  schedule: scheduleSchema,
-}).strict()
+const mondayWeekStart = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const date = new Date(`${value}T00:00:00.000Z`)
+  return !Number.isNaN(date.getTime())
+    && date.toISOString().slice(0, 10) === value
+    && date.getUTCDay() === 1
+}, 'Choose a Monday as the start of the schedule week.')
+
+export const scheduleChangeSchema = z.discriminatedUnion('scope', [
+  z.object({
+    scope: z.literal('recurring'),
+    schedule: scheduleSchema,
+  }).strict(),
+  z.object({
+    scope: z.literal('weekly_exception'),
+    week_start: mondayWeekStart,
+    schedule: scheduleSchema,
+  }).strict(),
+])
 
 const availabilityWindowSchema = z.object({
   starts_at: timestamp,
@@ -278,7 +287,13 @@ export const requestListSchema = paginationSchema.extend({
 }).strict()
 
 export const scheduleChangeListSchema = paginationSchema.extend({
-  status: z.enum(['pending', 'approved', 'rejected', 'stale']).optional(),
+  status: z.enum([
+    'pending_admin',
+    'approved_pending_resolution',
+    'rejected',
+    'stale',
+    'activated',
+  ]).optional(),
 }).strict()
 
 export const cancellationListSchema = paginationSchema.extend({

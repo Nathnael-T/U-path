@@ -38,30 +38,40 @@ export type ConsultantScheduleChangeRequestsMinAggregateOutputType = {
   id: string | null
   consultant_id: string | null
   schedule_period_id: string | null
+  scope: string | null
+  week_start: Date | null
   base_schedule_revision: bigint | null
   status: string | null
   rejection_reason: string | null
   requested_at: Date | null
   reviewed_by: string | null
   reviewed_at: Date | null
+  approved_at: Date | null
+  activated_at: Date | null
 }
 
 export type ConsultantScheduleChangeRequestsMaxAggregateOutputType = {
   id: string | null
   consultant_id: string | null
   schedule_period_id: string | null
+  scope: string | null
+  week_start: Date | null
   base_schedule_revision: bigint | null
   status: string | null
   rejection_reason: string | null
   requested_at: Date | null
   reviewed_by: string | null
   reviewed_at: Date | null
+  approved_at: Date | null
+  activated_at: Date | null
 }
 
 export type ConsultantScheduleChangeRequestsCountAggregateOutputType = {
   id: number
   consultant_id: number
   schedule_period_id: number
+  scope: number
+  week_start: number
   proposed_schedule: number
   base_schedule_revision: number
   status: number
@@ -69,6 +79,8 @@ export type ConsultantScheduleChangeRequestsCountAggregateOutputType = {
   requested_at: number
   reviewed_by: number
   reviewed_at: number
+  approved_at: number
+  activated_at: number
   _all: number
 }
 
@@ -85,30 +97,40 @@ export type ConsultantScheduleChangeRequestsMinAggregateInputType = {
   id?: true
   consultant_id?: true
   schedule_period_id?: true
+  scope?: true
+  week_start?: true
   base_schedule_revision?: true
   status?: true
   rejection_reason?: true
   requested_at?: true
   reviewed_by?: true
   reviewed_at?: true
+  approved_at?: true
+  activated_at?: true
 }
 
 export type ConsultantScheduleChangeRequestsMaxAggregateInputType = {
   id?: true
   consultant_id?: true
   schedule_period_id?: true
+  scope?: true
+  week_start?: true
   base_schedule_revision?: true
   status?: true
   rejection_reason?: true
   requested_at?: true
   reviewed_by?: true
   reviewed_at?: true
+  approved_at?: true
+  activated_at?: true
 }
 
 export type ConsultantScheduleChangeRequestsCountAggregateInputType = {
   id?: true
   consultant_id?: true
   schedule_period_id?: true
+  scope?: true
+  week_start?: true
   proposed_schedule?: true
   base_schedule_revision?: true
   status?: true
@@ -116,6 +138,8 @@ export type ConsultantScheduleChangeRequestsCountAggregateInputType = {
   requested_at?: true
   reviewed_by?: true
   reviewed_at?: true
+  approved_at?: true
+  activated_at?: true
   _all?: true
 }
 
@@ -209,6 +233,8 @@ export type ConsultantScheduleChangeRequestsGroupByOutputType = {
   id: string
   consultant_id: string
   schedule_period_id: string | null
+  scope: string
+  week_start: Date | null
   proposed_schedule: runtime.JsonValue
   base_schedule_revision: bigint
   status: string
@@ -216,6 +242,8 @@ export type ConsultantScheduleChangeRequestsGroupByOutputType = {
   requested_at: Date
   reviewed_by: string | null
   reviewed_at: Date | null
+  approved_at: Date | null
+  activated_at: Date | null
   _count: ConsultantScheduleChangeRequestsCountAggregateOutputType | null
   _avg: ConsultantScheduleChangeRequestsAvgAggregateOutputType | null
   _sum: ConsultantScheduleChangeRequestsSumAggregateOutputType | null
@@ -245,6 +273,8 @@ export type ConsultantScheduleChangeRequestsWhereInput = {
   id?: Prisma.UuidFilter<"ConsultantScheduleChangeRequests"> | string
   consultant_id?: Prisma.UuidFilter<"ConsultantScheduleChangeRequests"> | string
   schedule_period_id?: Prisma.UuidNullableFilter<"ConsultantScheduleChangeRequests"> | string | null
+  scope?: Prisma.StringFilter<"ConsultantScheduleChangeRequests"> | string
+  week_start?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
   proposed_schedule?: Prisma.JsonFilter<"ConsultantScheduleChangeRequests">
   base_schedule_revision?: Prisma.BigIntFilter<"ConsultantScheduleChangeRequests"> | bigint | number
   status?: Prisma.StringFilter<"ConsultantScheduleChangeRequests"> | string
@@ -252,6 +282,8 @@ export type ConsultantScheduleChangeRequestsWhereInput = {
   requested_at?: Prisma.DateTimeFilter<"ConsultantScheduleChangeRequests"> | Date | string
   reviewed_by?: Prisma.UuidNullableFilter<"ConsultantScheduleChangeRequests"> | string | null
   reviewed_at?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
+  approved_at?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
+  activated_at?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
   consultant?: Prisma.XOR<Prisma.ConsultantProfilesScalarRelationFilter, Prisma.ConsultantProfilesWhereInput>
   schedule_period?: Prisma.XOR<Prisma.ConsultantSchedulePeriodsNullableScalarRelationFilter, Prisma.ConsultantSchedulePeriodsWhereInput> | null
   reviewer?: Prisma.XOR<Prisma.AppUsersNullableScalarRelationFilter, Prisma.AppUsersWhereInput> | null
@@ -263,6 +295,8 @@ export type ConsultantScheduleChangeRequestsOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   consultant_id?: Prisma.SortOrder
   schedule_period_id?: Prisma.SortOrderInput | Prisma.SortOrder
+  scope?: Prisma.SortOrder
+  week_start?: Prisma.SortOrderInput | Prisma.SortOrder
   proposed_schedule?: Prisma.SortOrder
   base_schedule_revision?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -270,6 +304,8 @@ export type ConsultantScheduleChangeRequestsOrderByWithRelationInput = {
   requested_at?: Prisma.SortOrder
   reviewed_by?: Prisma.SortOrderInput | Prisma.SortOrder
   reviewed_at?: Prisma.SortOrderInput | Prisma.SortOrder
+  approved_at?: Prisma.SortOrderInput | Prisma.SortOrder
+  activated_at?: Prisma.SortOrderInput | Prisma.SortOrder
   consultant?: Prisma.ConsultantProfilesOrderByWithRelationInput
   schedule_period?: Prisma.ConsultantSchedulePeriodsOrderByWithRelationInput
   reviewer?: Prisma.AppUsersOrderByWithRelationInput
@@ -284,6 +320,8 @@ export type ConsultantScheduleChangeRequestsWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.ConsultantScheduleChangeRequestsWhereInput | Prisma.ConsultantScheduleChangeRequestsWhereInput[]
   consultant_id?: Prisma.UuidFilter<"ConsultantScheduleChangeRequests"> | string
   schedule_period_id?: Prisma.UuidNullableFilter<"ConsultantScheduleChangeRequests"> | string | null
+  scope?: Prisma.StringFilter<"ConsultantScheduleChangeRequests"> | string
+  week_start?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
   proposed_schedule?: Prisma.JsonFilter<"ConsultantScheduleChangeRequests">
   base_schedule_revision?: Prisma.BigIntFilter<"ConsultantScheduleChangeRequests"> | bigint | number
   status?: Prisma.StringFilter<"ConsultantScheduleChangeRequests"> | string
@@ -291,6 +329,8 @@ export type ConsultantScheduleChangeRequestsWhereUniqueInput = Prisma.AtLeast<{
   requested_at?: Prisma.DateTimeFilter<"ConsultantScheduleChangeRequests"> | Date | string
   reviewed_by?: Prisma.UuidNullableFilter<"ConsultantScheduleChangeRequests"> | string | null
   reviewed_at?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
+  approved_at?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
+  activated_at?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
   consultant?: Prisma.XOR<Prisma.ConsultantProfilesScalarRelationFilter, Prisma.ConsultantProfilesWhereInput>
   schedule_period?: Prisma.XOR<Prisma.ConsultantSchedulePeriodsNullableScalarRelationFilter, Prisma.ConsultantSchedulePeriodsWhereInput> | null
   reviewer?: Prisma.XOR<Prisma.AppUsersNullableScalarRelationFilter, Prisma.AppUsersWhereInput> | null
@@ -302,6 +342,8 @@ export type ConsultantScheduleChangeRequestsOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   consultant_id?: Prisma.SortOrder
   schedule_period_id?: Prisma.SortOrderInput | Prisma.SortOrder
+  scope?: Prisma.SortOrder
+  week_start?: Prisma.SortOrderInput | Prisma.SortOrder
   proposed_schedule?: Prisma.SortOrder
   base_schedule_revision?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -309,6 +351,8 @@ export type ConsultantScheduleChangeRequestsOrderByWithAggregationInput = {
   requested_at?: Prisma.SortOrder
   reviewed_by?: Prisma.SortOrderInput | Prisma.SortOrder
   reviewed_at?: Prisma.SortOrderInput | Prisma.SortOrder
+  approved_at?: Prisma.SortOrderInput | Prisma.SortOrder
+  activated_at?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.ConsultantScheduleChangeRequestsCountOrderByAggregateInput
   _avg?: Prisma.ConsultantScheduleChangeRequestsAvgOrderByAggregateInput
   _max?: Prisma.ConsultantScheduleChangeRequestsMaxOrderByAggregateInput
@@ -323,6 +367,8 @@ export type ConsultantScheduleChangeRequestsScalarWhereWithAggregatesInput = {
   id?: Prisma.UuidWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | string
   consultant_id?: Prisma.UuidWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | string
   schedule_period_id?: Prisma.UuidNullableWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | string | null
+  scope?: Prisma.StringWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | string
+  week_start?: Prisma.DateTimeNullableWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
   proposed_schedule?: Prisma.JsonWithAggregatesFilter<"ConsultantScheduleChangeRequests">
   base_schedule_revision?: Prisma.BigIntWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | bigint | number
   status?: Prisma.StringWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | string
@@ -330,16 +376,22 @@ export type ConsultantScheduleChangeRequestsScalarWhereWithAggregatesInput = {
   requested_at?: Prisma.DateTimeWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | Date | string
   reviewed_by?: Prisma.UuidNullableWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | string | null
   reviewed_at?: Prisma.DateTimeNullableWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
+  approved_at?: Prisma.DateTimeNullableWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
+  activated_at?: Prisma.DateTimeNullableWithAggregatesFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
 }
 
 export type ConsultantScheduleChangeRequestsCreateInput = {
   id?: string
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
   rejection_reason?: string | null
   requested_at?: Date | string
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutSchedule_requestsInput
   schedule_period?: Prisma.ConsultantSchedulePeriodsCreateNestedOneWithoutChange_requestsInput
   reviewer?: Prisma.AppUsersCreateNestedOneWithoutReviewedScheduleChangesInput
@@ -351,6 +403,8 @@ export type ConsultantScheduleChangeRequestsUncheckedCreateInput = {
   id?: string
   consultant_id: string
   schedule_period_id?: string | null
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
@@ -358,18 +412,24 @@ export type ConsultantScheduleChangeRequestsUncheckedCreateInput = {
   requested_at?: Date | string
   reviewed_by?: string | null
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutRequestInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutSchedule_change_requestInput
 }
 
 export type ConsultantScheduleChangeRequestsUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutSchedule_requestsNestedInput
   schedule_period?: Prisma.ConsultantSchedulePeriodsUpdateOneWithoutChange_requestsNestedInput
   reviewer?: Prisma.AppUsersUpdateOneWithoutReviewedScheduleChangesNestedInput
@@ -381,6 +441,8 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
   schedule_period_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -388,6 +450,8 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateInput = {
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutRequestNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutSchedule_change_requestNestedInput
 }
@@ -396,6 +460,8 @@ export type ConsultantScheduleChangeRequestsCreateManyInput = {
   id?: string
   consultant_id: string
   schedule_period_id?: string | null
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
@@ -403,22 +469,30 @@ export type ConsultantScheduleChangeRequestsCreateManyInput = {
   requested_at?: Date | string
   reviewed_by?: string | null
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
 }
 
 export type ConsultantScheduleChangeRequestsUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type ConsultantScheduleChangeRequestsUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
   schedule_period_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -426,6 +500,8 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateManyInput = {
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type ConsultantScheduleChangeRequestsListRelationFilter = {
@@ -442,6 +518,8 @@ export type ConsultantScheduleChangeRequestsCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   consultant_id?: Prisma.SortOrder
   schedule_period_id?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
+  week_start?: Prisma.SortOrder
   proposed_schedule?: Prisma.SortOrder
   base_schedule_revision?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -449,6 +527,8 @@ export type ConsultantScheduleChangeRequestsCountOrderByAggregateInput = {
   requested_at?: Prisma.SortOrder
   reviewed_by?: Prisma.SortOrder
   reviewed_at?: Prisma.SortOrder
+  approved_at?: Prisma.SortOrder
+  activated_at?: Prisma.SortOrder
 }
 
 export type ConsultantScheduleChangeRequestsAvgOrderByAggregateInput = {
@@ -459,24 +539,32 @@ export type ConsultantScheduleChangeRequestsMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   consultant_id?: Prisma.SortOrder
   schedule_period_id?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
+  week_start?: Prisma.SortOrder
   base_schedule_revision?: Prisma.SortOrder
   status?: Prisma.SortOrder
   rejection_reason?: Prisma.SortOrder
   requested_at?: Prisma.SortOrder
   reviewed_by?: Prisma.SortOrder
   reviewed_at?: Prisma.SortOrder
+  approved_at?: Prisma.SortOrder
+  activated_at?: Prisma.SortOrder
 }
 
 export type ConsultantScheduleChangeRequestsMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   consultant_id?: Prisma.SortOrder
   schedule_period_id?: Prisma.SortOrder
+  scope?: Prisma.SortOrder
+  week_start?: Prisma.SortOrder
   base_schedule_revision?: Prisma.SortOrder
   status?: Prisma.SortOrder
   rejection_reason?: Prisma.SortOrder
   requested_at?: Prisma.SortOrder
   reviewed_by?: Prisma.SortOrder
   reviewed_at?: Prisma.SortOrder
+  approved_at?: Prisma.SortOrder
+  activated_at?: Prisma.SortOrder
 }
 
 export type ConsultantScheduleChangeRequestsSumOrderByAggregateInput = {
@@ -651,12 +739,16 @@ export type ConsultantScheduleChangeRequestsUpdateOneRequiredWithoutConflictsNes
 
 export type ConsultantScheduleChangeRequestsCreateWithoutReviewerInput = {
   id?: string
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
   rejection_reason?: string | null
   requested_at?: Date | string
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutSchedule_requestsInput
   schedule_period?: Prisma.ConsultantSchedulePeriodsCreateNestedOneWithoutChange_requestsInput
   history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutRequestInput
@@ -667,12 +759,16 @@ export type ConsultantScheduleChangeRequestsUncheckedCreateWithoutReviewerInput 
   id?: string
   consultant_id: string
   schedule_period_id?: string | null
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
   rejection_reason?: string | null
   requested_at?: Date | string
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutRequestInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutSchedule_change_requestInput
 }
@@ -710,6 +806,8 @@ export type ConsultantScheduleChangeRequestsScalarWhereInput = {
   id?: Prisma.UuidFilter<"ConsultantScheduleChangeRequests"> | string
   consultant_id?: Prisma.UuidFilter<"ConsultantScheduleChangeRequests"> | string
   schedule_period_id?: Prisma.UuidNullableFilter<"ConsultantScheduleChangeRequests"> | string | null
+  scope?: Prisma.StringFilter<"ConsultantScheduleChangeRequests"> | string
+  week_start?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
   proposed_schedule?: Prisma.JsonFilter<"ConsultantScheduleChangeRequests">
   base_schedule_revision?: Prisma.BigIntFilter<"ConsultantScheduleChangeRequests"> | bigint | number
   status?: Prisma.StringFilter<"ConsultantScheduleChangeRequests"> | string
@@ -717,16 +815,22 @@ export type ConsultantScheduleChangeRequestsScalarWhereInput = {
   requested_at?: Prisma.DateTimeFilter<"ConsultantScheduleChangeRequests"> | Date | string
   reviewed_by?: Prisma.UuidNullableFilter<"ConsultantScheduleChangeRequests"> | string | null
   reviewed_at?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
+  approved_at?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
+  activated_at?: Prisma.DateTimeNullableFilter<"ConsultantScheduleChangeRequests"> | Date | string | null
 }
 
 export type ConsultantScheduleChangeRequestsCreateWithoutConsultantInput = {
   id?: string
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
   rejection_reason?: string | null
   requested_at?: Date | string
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   schedule_period?: Prisma.ConsultantSchedulePeriodsCreateNestedOneWithoutChange_requestsInput
   reviewer?: Prisma.AppUsersCreateNestedOneWithoutReviewedScheduleChangesInput
   history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutRequestInput
@@ -736,6 +840,8 @@ export type ConsultantScheduleChangeRequestsCreateWithoutConsultantInput = {
 export type ConsultantScheduleChangeRequestsUncheckedCreateWithoutConsultantInput = {
   id?: string
   schedule_period_id?: string | null
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
@@ -743,6 +849,8 @@ export type ConsultantScheduleChangeRequestsUncheckedCreateWithoutConsultantInpu
   requested_at?: Date | string
   reviewed_by?: string | null
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutRequestInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutSchedule_change_requestInput
 }
@@ -775,12 +883,16 @@ export type ConsultantScheduleChangeRequestsUpdateManyWithWhereWithoutConsultant
 
 export type ConsultantScheduleChangeRequestsCreateWithoutSchedule_periodInput = {
   id?: string
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
   rejection_reason?: string | null
   requested_at?: Date | string
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutSchedule_requestsInput
   reviewer?: Prisma.AppUsersCreateNestedOneWithoutReviewedScheduleChangesInput
   history?: Prisma.ConsultantScheduleHistoryCreateNestedManyWithoutRequestInput
@@ -790,6 +902,8 @@ export type ConsultantScheduleChangeRequestsCreateWithoutSchedule_periodInput = 
 export type ConsultantScheduleChangeRequestsUncheckedCreateWithoutSchedule_periodInput = {
   id?: string
   consultant_id: string
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
@@ -797,6 +911,8 @@ export type ConsultantScheduleChangeRequestsUncheckedCreateWithoutSchedule_perio
   requested_at?: Date | string
   reviewed_by?: string | null
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutRequestInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutSchedule_change_requestInput
 }
@@ -829,12 +945,16 @@ export type ConsultantScheduleChangeRequestsUpdateManyWithWhereWithoutSchedule_p
 
 export type ConsultantScheduleChangeRequestsCreateWithoutHistoryInput = {
   id?: string
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
   rejection_reason?: string | null
   requested_at?: Date | string
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutSchedule_requestsInput
   schedule_period?: Prisma.ConsultantSchedulePeriodsCreateNestedOneWithoutChange_requestsInput
   reviewer?: Prisma.AppUsersCreateNestedOneWithoutReviewedScheduleChangesInput
@@ -845,6 +965,8 @@ export type ConsultantScheduleChangeRequestsUncheckedCreateWithoutHistoryInput =
   id?: string
   consultant_id: string
   schedule_period_id?: string | null
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
@@ -852,6 +974,8 @@ export type ConsultantScheduleChangeRequestsUncheckedCreateWithoutHistoryInput =
   requested_at?: Date | string
   reviewed_by?: string | null
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedCreateNestedManyWithoutSchedule_change_requestInput
 }
 
@@ -873,12 +997,16 @@ export type ConsultantScheduleChangeRequestsUpdateToOneWithWhereWithoutHistoryIn
 
 export type ConsultantScheduleChangeRequestsUpdateWithoutHistoryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutSchedule_requestsNestedInput
   schedule_period?: Prisma.ConsultantSchedulePeriodsUpdateOneWithoutChange_requestsNestedInput
   reviewer?: Prisma.AppUsersUpdateOneWithoutReviewedScheduleChangesNestedInput
@@ -889,6 +1017,8 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateWithoutHistoryInput =
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
   schedule_period_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -896,17 +1026,23 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateWithoutHistoryInput =
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutSchedule_change_requestNestedInput
 }
 
 export type ConsultantScheduleChangeRequestsCreateWithoutConflictsInput = {
   id?: string
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
   rejection_reason?: string | null
   requested_at?: Date | string
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   consultant: Prisma.ConsultantProfilesCreateNestedOneWithoutSchedule_requestsInput
   schedule_period?: Prisma.ConsultantSchedulePeriodsCreateNestedOneWithoutChange_requestsInput
   reviewer?: Prisma.AppUsersCreateNestedOneWithoutReviewedScheduleChangesInput
@@ -917,6 +1053,8 @@ export type ConsultantScheduleChangeRequestsUncheckedCreateWithoutConflictsInput
   id?: string
   consultant_id: string
   schedule_period_id?: string | null
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
@@ -924,6 +1062,8 @@ export type ConsultantScheduleChangeRequestsUncheckedCreateWithoutConflictsInput
   requested_at?: Date | string
   reviewed_by?: string | null
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
   history?: Prisma.ConsultantScheduleHistoryUncheckedCreateNestedManyWithoutRequestInput
 }
 
@@ -945,12 +1085,16 @@ export type ConsultantScheduleChangeRequestsUpdateToOneWithWhereWithoutConflicts
 
 export type ConsultantScheduleChangeRequestsUpdateWithoutConflictsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutSchedule_requestsNestedInput
   schedule_period?: Prisma.ConsultantSchedulePeriodsUpdateOneWithoutChange_requestsNestedInput
   reviewer?: Prisma.AppUsersUpdateOneWithoutReviewedScheduleChangesNestedInput
@@ -961,6 +1105,8 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateWithoutConflictsInput
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
   schedule_period_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -968,6 +1114,8 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateWithoutConflictsInput
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutRequestNestedInput
 }
 
@@ -975,22 +1123,30 @@ export type ConsultantScheduleChangeRequestsCreateManyReviewerInput = {
   id?: string
   consultant_id: string
   schedule_period_id?: string | null
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
   rejection_reason?: string | null
   requested_at?: Date | string
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
 }
 
 export type ConsultantScheduleChangeRequestsUpdateWithoutReviewerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutSchedule_requestsNestedInput
   schedule_period?: Prisma.ConsultantSchedulePeriodsUpdateOneWithoutChange_requestsNestedInput
   history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutRequestNestedInput
@@ -1001,12 +1157,16 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateWithoutReviewerInput 
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
   schedule_period_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutRequestNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutSchedule_change_requestNestedInput
 }
@@ -1015,17 +1175,23 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutReviewerIn
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
   schedule_period_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type ConsultantScheduleChangeRequestsCreateManyConsultantInput = {
   id?: string
   schedule_period_id?: string | null
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
@@ -1033,16 +1199,22 @@ export type ConsultantScheduleChangeRequestsCreateManyConsultantInput = {
   requested_at?: Date | string
   reviewed_by?: string | null
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
 }
 
 export type ConsultantScheduleChangeRequestsUpdateWithoutConsultantInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   schedule_period?: Prisma.ConsultantSchedulePeriodsUpdateOneWithoutChange_requestsNestedInput
   reviewer?: Prisma.AppUsersUpdateOneWithoutReviewedScheduleChangesNestedInput
   history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutRequestNestedInput
@@ -1052,6 +1224,8 @@ export type ConsultantScheduleChangeRequestsUpdateWithoutConsultantInput = {
 export type ConsultantScheduleChangeRequestsUncheckedUpdateWithoutConsultantInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   schedule_period_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1059,6 +1233,8 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateWithoutConsultantInpu
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutRequestNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutSchedule_change_requestNestedInput
 }
@@ -1066,6 +1242,8 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateWithoutConsultantInpu
 export type ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutConsultantInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   schedule_period_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1073,11 +1251,15 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutConsultant
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type ConsultantScheduleChangeRequestsCreateManySchedule_periodInput = {
   id?: string
   consultant_id: string
+  scope?: string
+  week_start?: Date | string | null
   proposed_schedule: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision: bigint | number
   status?: string
@@ -1085,16 +1267,22 @@ export type ConsultantScheduleChangeRequestsCreateManySchedule_periodInput = {
   requested_at?: Date | string
   reviewed_by?: string | null
   reviewed_at?: Date | string | null
+  approved_at?: Date | string | null
+  activated_at?: Date | string | null
 }
 
 export type ConsultantScheduleChangeRequestsUpdateWithoutSchedule_periodInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   consultant?: Prisma.ConsultantProfilesUpdateOneRequiredWithoutSchedule_requestsNestedInput
   reviewer?: Prisma.AppUsersUpdateOneWithoutReviewedScheduleChangesNestedInput
   history?: Prisma.ConsultantScheduleHistoryUpdateManyWithoutRequestNestedInput
@@ -1104,6 +1292,8 @@ export type ConsultantScheduleChangeRequestsUpdateWithoutSchedule_periodInput = 
 export type ConsultantScheduleChangeRequestsUncheckedUpdateWithoutSchedule_periodInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1111,6 +1301,8 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateWithoutSchedule_perio
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   history?: Prisma.ConsultantScheduleHistoryUncheckedUpdateManyWithoutRequestNestedInput
   conflicts?: Prisma.ConsultationScheduleConflictsUncheckedUpdateManyWithoutSchedule_change_requestNestedInput
 }
@@ -1118,6 +1310,8 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateWithoutSchedule_perio
 export type ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutSchedule_periodInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   consultant_id?: Prisma.StringFieldUpdateOperationsInput | string
+  scope?: Prisma.StringFieldUpdateOperationsInput | string
+  week_start?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   proposed_schedule?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   base_schedule_revision?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1125,6 +1319,8 @@ export type ConsultantScheduleChangeRequestsUncheckedUpdateManyWithoutSchedule_p
   requested_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviewed_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reviewed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  approved_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  activated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 
@@ -1171,6 +1367,8 @@ export type ConsultantScheduleChangeRequestsSelect<ExtArgs extends runtime.Types
   id?: boolean
   consultant_id?: boolean
   schedule_period_id?: boolean
+  scope?: boolean
+  week_start?: boolean
   proposed_schedule?: boolean
   base_schedule_revision?: boolean
   status?: boolean
@@ -1178,6 +1376,8 @@ export type ConsultantScheduleChangeRequestsSelect<ExtArgs extends runtime.Types
   requested_at?: boolean
   reviewed_by?: boolean
   reviewed_at?: boolean
+  approved_at?: boolean
+  activated_at?: boolean
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   schedule_period?: boolean | Prisma.ConsultantScheduleChangeRequests$schedule_periodArgs<ExtArgs>
   reviewer?: boolean | Prisma.ConsultantScheduleChangeRequests$reviewerArgs<ExtArgs>
@@ -1190,6 +1390,8 @@ export type ConsultantScheduleChangeRequestsSelectCreateManyAndReturn<ExtArgs ex
   id?: boolean
   consultant_id?: boolean
   schedule_period_id?: boolean
+  scope?: boolean
+  week_start?: boolean
   proposed_schedule?: boolean
   base_schedule_revision?: boolean
   status?: boolean
@@ -1197,6 +1399,8 @@ export type ConsultantScheduleChangeRequestsSelectCreateManyAndReturn<ExtArgs ex
   requested_at?: boolean
   reviewed_by?: boolean
   reviewed_at?: boolean
+  approved_at?: boolean
+  activated_at?: boolean
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   schedule_period?: boolean | Prisma.ConsultantScheduleChangeRequests$schedule_periodArgs<ExtArgs>
   reviewer?: boolean | Prisma.ConsultantScheduleChangeRequests$reviewerArgs<ExtArgs>
@@ -1206,6 +1410,8 @@ export type ConsultantScheduleChangeRequestsSelectUpdateManyAndReturn<ExtArgs ex
   id?: boolean
   consultant_id?: boolean
   schedule_period_id?: boolean
+  scope?: boolean
+  week_start?: boolean
   proposed_schedule?: boolean
   base_schedule_revision?: boolean
   status?: boolean
@@ -1213,6 +1419,8 @@ export type ConsultantScheduleChangeRequestsSelectUpdateManyAndReturn<ExtArgs ex
   requested_at?: boolean
   reviewed_by?: boolean
   reviewed_at?: boolean
+  approved_at?: boolean
+  activated_at?: boolean
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   schedule_period?: boolean | Prisma.ConsultantScheduleChangeRequests$schedule_periodArgs<ExtArgs>
   reviewer?: boolean | Prisma.ConsultantScheduleChangeRequests$reviewerArgs<ExtArgs>
@@ -1222,6 +1430,8 @@ export type ConsultantScheduleChangeRequestsSelectScalar = {
   id?: boolean
   consultant_id?: boolean
   schedule_period_id?: boolean
+  scope?: boolean
+  week_start?: boolean
   proposed_schedule?: boolean
   base_schedule_revision?: boolean
   status?: boolean
@@ -1229,9 +1439,11 @@ export type ConsultantScheduleChangeRequestsSelectScalar = {
   requested_at?: boolean
   reviewed_by?: boolean
   reviewed_at?: boolean
+  approved_at?: boolean
+  activated_at?: boolean
 }
 
-export type ConsultantScheduleChangeRequestsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "consultant_id" | "schedule_period_id" | "proposed_schedule" | "base_schedule_revision" | "status" | "rejection_reason" | "requested_at" | "reviewed_by" | "reviewed_at", ExtArgs["result"]["consultantScheduleChangeRequests"]>
+export type ConsultantScheduleChangeRequestsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "consultant_id" | "schedule_period_id" | "scope" | "week_start" | "proposed_schedule" | "base_schedule_revision" | "status" | "rejection_reason" | "requested_at" | "reviewed_by" | "reviewed_at" | "approved_at" | "activated_at", ExtArgs["result"]["consultantScheduleChangeRequests"]>
 export type ConsultantScheduleChangeRequestsInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   consultant?: boolean | Prisma.ConsultantProfilesDefaultArgs<ExtArgs>
   schedule_period?: boolean | Prisma.ConsultantScheduleChangeRequests$schedule_periodArgs<ExtArgs>
@@ -1264,6 +1476,8 @@ export type $ConsultantScheduleChangeRequestsPayload<ExtArgs extends runtime.Typ
     id: string
     consultant_id: string
     schedule_period_id: string | null
+    scope: string
+    week_start: Date | null
     proposed_schedule: runtime.JsonValue
     base_schedule_revision: bigint
     status: string
@@ -1271,6 +1485,8 @@ export type $ConsultantScheduleChangeRequestsPayload<ExtArgs extends runtime.Typ
     requested_at: Date
     reviewed_by: string | null
     reviewed_at: Date | null
+    approved_at: Date | null
+    activated_at: Date | null
   }, ExtArgs["result"]["consultantScheduleChangeRequests"]>
   composites: {}
 }
@@ -1702,6 +1918,8 @@ export interface ConsultantScheduleChangeRequestsFieldRefs {
   readonly id: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'String'>
   readonly consultant_id: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'String'>
   readonly schedule_period_id: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'String'>
+  readonly scope: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'String'>
+  readonly week_start: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'DateTime'>
   readonly proposed_schedule: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'Json'>
   readonly base_schedule_revision: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'BigInt'>
   readonly status: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'String'>
@@ -1709,6 +1927,8 @@ export interface ConsultantScheduleChangeRequestsFieldRefs {
   readonly requested_at: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'DateTime'>
   readonly reviewed_by: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'String'>
   readonly reviewed_at: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'DateTime'>
+  readonly approved_at: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'DateTime'>
+  readonly activated_at: Prisma.FieldRef<"ConsultantScheduleChangeRequests", 'DateTime'>
 }
     
 

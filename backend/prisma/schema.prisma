@@ -390,31 +390,34 @@ model ConsultantInvitations {
 }
 
 model ConsultationSessions {
-  id                      String                             @id(map: "consultation_sessions_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  consultation_request_id String                             @db.Uuid
-  assigned_consultant_id  String                             @db.Uuid
-  rescheduled_from        String?                            @unique(map: "consultation_sessions_rescheduled_from_key") @db.Uuid
-  starts_at               DateTime                           @db.Timestamptz(6)
-  ends_at                 DateTime                           @db.Timestamptz(6)
-  time_zone               String                             @db.Text
-  meeting_url             String?                            @db.Text
-  location                String?                            @db.Text
-  status                  ConsultationSessionStatus          @default(scheduled)
-  created_at              DateTime                           @default(now()) @db.Timestamptz(6)
-  updated_at              DateTime                           @default(now()) @db.Timestamptz(6)
-  assigned_at             DateTime?                          @default(now()) @db.Timestamptz(6)
-  consultant_responded_at DateTime?                          @db.Timestamptz(6)
-  reschedule_offer_expires_at DateTime?                       @db.Timestamptz(6)
-  request                 ConsultationRequests               @relation(fields: [consultation_request_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  assigned_consultant     ConsultantProfiles                 @relation("AssignedConsultantSessions", fields: [assigned_consultant_id], references: [user_id], onDelete: Restrict, onUpdate: NoAction)
-  prior_session           ConsultationSessions?              @relation("SessionReschedule", fields: [rescheduled_from], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  rescheduled_sessions    ConsultationSessions[]             @relation("SessionReschedule")
-  events                  ConsultationSessionEvents[]
-  related_events          ConsultationSessionEvents[]        @relation("RelatedSession")
-  notifications           InAppNotifications[]
-  conflicts               ConsultationScheduleConflicts[]
-  cancellation_requests   ConsultationCancellationRequests[]
-  messages                ConsultationMessages[]
+  id                          String                             @id(map: "consultation_sessions_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  consultation_request_id     String                             @db.Uuid
+  assigned_consultant_id      String                             @db.Uuid
+  rescheduled_from            String?                            @unique(map: "consultation_sessions_rescheduled_from_key") @db.Uuid
+  starts_at                   DateTime                           @db.Timestamptz(6)
+  ends_at                     DateTime                           @db.Timestamptz(6)
+  time_zone                   String                             @db.Text
+  meeting_url                 String?                            @db.Text
+  location                    String?                            @db.Text
+  status                      ConsultationSessionStatus          @default(scheduled)
+  created_at                  DateTime                           @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime                           @default(now()) @db.Timestamptz(6)
+  assigned_at                 DateTime?                          @default(now()) @db.Timestamptz(6)
+  consultant_responded_at     DateTime?                          @db.Timestamptz(6)
+  reschedule_offer_expires_at DateTime?                          @db.Timestamptz(6)
+  reschedule_response_hours   Int?                               @db.SmallInt
+  request                     ConsultationRequests               @relation(fields: [consultation_request_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  assigned_consultant         ConsultantProfiles                 @relation("AssignedConsultantSessions", fields: [assigned_consultant_id], references: [user_id], onDelete: Restrict, onUpdate: NoAction)
+  prior_session               ConsultationSessions?              @relation("SessionReschedule", fields: [rescheduled_from], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  rescheduled_sessions        ConsultationSessions[]             @relation("SessionReschedule")
+  original_conflicts          ConsultationScheduleConflicts[]    @relation("ConflictOriginalSession")
+  reminder_jobs               ConsultationReminderJobs[]
+  events                      ConsultationSessionEvents[]
+  related_events              ConsultationSessionEvents[]        @relation("RelatedSession")
+  notifications               InAppNotifications[]
+  conflicts                   ConsultationScheduleConflicts[]
+  cancellation_requests       ConsultationCancellationRequests[]
+  messages                    ConsultationMessages[]
 
   @@index([consultation_request_id, starts_at], map: "consultation_sessions_request_idx")
   @@index([assigned_consultant_id, status, created_at], map: "consultation_sessions_workflow_idx")
@@ -516,15 +519,15 @@ model ConsultantWorkingHours {
 }
 
 model ConsultantSchedulePeriods {
-  id              String                @id(map: "consultant_schedule_periods_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  consultant_id   String                @db.Uuid
-  week_start      DateTime              @db.Date
-  time_zone       String                @db.Text
-  schedule        Json                  @db.JsonB
-  revision        BigInt                @default(0)
-  created_at      DateTime              @default(now()) @db.Timestamptz(6)
-  updated_at      DateTime              @default(now()) @db.Timestamptz(6)
-  consultant      ConsultantProfiles    @relation(fields: [consultant_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  id              String                             @id(map: "consultant_schedule_periods_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  consultant_id   String                             @db.Uuid
+  week_start      DateTime                           @db.Date
+  time_zone       String                             @db.Text
+  schedule        Json                               @db.JsonB
+  revision        BigInt                             @default(0)
+  created_at      DateTime                           @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime                           @default(now()) @db.Timestamptz(6)
+  consultant      ConsultantProfiles                 @relation(fields: [consultant_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
   change_requests ConsultantScheduleChangeRequests[]
 
   @@unique([consultant_id, week_start], map: "consultant_schedule_periods_consultant_week_key")
@@ -536,13 +539,17 @@ model ConsultantScheduleChangeRequests {
   id                     String                          @id(map: "consultant_schedule_change_requests_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   consultant_id          String                          @db.Uuid
   schedule_period_id     String?                         @db.Uuid
+  scope                  String                          @default("recurring") @db.Text
+  week_start             DateTime?                       @db.Date
   proposed_schedule      Json                            @db.JsonB
   base_schedule_revision BigInt
-  status                 String                          @default("pending") @db.Text
+  status                 String                          @default("pending_admin") @db.Text
   rejection_reason       String?                         @db.Text
   requested_at           DateTime                        @default(now()) @db.Timestamptz(6)
   reviewed_by            String?                         @db.Uuid
   reviewed_at            DateTime?                       @db.Timestamptz(6)
+  approved_at            DateTime?                       @db.Timestamptz(6)
+  activated_at           DateTime?                       @db.Timestamptz(6)
   consultant             ConsultantProfiles              @relation(fields: [consultant_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
   schedule_period        ConsultantSchedulePeriods?      @relation(fields: [schedule_period_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
   reviewer               AppUsers?                       @relation("ScheduleChangeReviewer", fields: [reviewed_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
@@ -571,11 +578,12 @@ model ConsultantScheduleHistory {
 }
 
 model ConsultationBookingSettings {
-  singleton           Boolean                 @id(map: "consultation_booking_settings_pkey") @default(true)
-  booking_window_days Int                     @default(30)
-  minimum_notice      Unsupported("interval") @default(dbgenerated("interval '12 hours'"))
-  break_minutes       Int                     @default(15)
-  updated_at          DateTime                @default(now()) @db.Timestamptz(6)
+  singleton                 Boolean                 @id(map: "consultation_booking_settings_pkey") @default(true)
+  booking_window_days       Int                     @default(30)
+  minimum_notice            Unsupported("interval") @default(dbgenerated("interval '12 hours'"))
+  break_minutes             Int                     @default(15)
+  reschedule_response_hours Int                     @default(48) @db.SmallInt
+  updated_at                DateTime                @default(now()) @db.Timestamptz(6)
 
   @@map("consultation_booking_settings")
 }
@@ -591,29 +599,54 @@ model ConsultationRequestSubjects {
 }
 
 model ConsultationScheduleConflicts {
-  id                         String                           @id(map: "consultation_schedule_conflicts_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  consultant_id              String                           @db.Uuid
-  session_id                 String                           @db.Uuid
-  schedule_change_request_id String                           @db.Uuid
-  status                     String                           @default("needs_replacement") @db.Text
-  created_at                 DateTime                         @default(now()) @db.Timestamptz(6)
-  resolved_at                DateTime?                        @db.Timestamptz(6)
-  consultant                 ConsultantProfiles               @relation(fields: [consultant_id], references: [user_id], onDelete: Restrict, onUpdate: NoAction)
-  session                    ConsultationSessions             @relation(fields: [session_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  schedule_change_request    ConsultantScheduleChangeRequests @relation(fields: [schedule_change_request_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  id                         String                                   @id(map: "consultation_schedule_conflicts_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  consultant_id              String                                   @db.Uuid
+  session_id                 String                                   @db.Uuid
+  original_session_id        String                                   @db.Uuid
+  original_booking_at        DateTime                                 @db.Timestamptz(6)
+  schedule_change_request_id String                                   @db.Uuid
+  status                     String                                   @default("needs_replacement") @db.Text
+  resolution                 String?                                  @db.Text
+  created_at                 DateTime                                 @default(now()) @db.Timestamptz(6)
+  resolved_at                DateTime?                                @db.Timestamptz(6)
+  consultant                 ConsultantProfiles                       @relation(fields: [consultant_id], references: [user_id], onDelete: Restrict, onUpdate: NoAction)
+  session                    ConsultationSessions                     @relation(fields: [session_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  original_session           ConsultationSessions                     @relation("ConflictOriginalSession", fields: [original_session_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  schedule_change_request    ConsultantScheduleChangeRequests         @relation(fields: [schedule_change_request_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
   placement_preference       ConsultationScheduleConflictPreferences?
 
   @@unique([session_id, schedule_change_request_id], map: "consultation_schedule_conflicts_session_id_schedule_change_requ")
-  @@index([consultant_id, status, created_at], map: "consultation_schedule_conflicts_queue_idx")
+  @@index([consultant_id, status, original_booking_at, created_at, id], map: "consultation_schedule_conflicts_queue_idx")
   @@map("consultation_schedule_conflicts")
 }
 
+model ConsultationReminderJobs {
+  id            String               @id(map: "consultation_reminder_jobs_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id    String               @db.Uuid
+  reminder_type String               @db.Text
+  status        String               @default("pending") @db.Text
+  due_at        DateTime             @db.Timestamptz(6)
+  deadline_at   DateTime             @db.Timestamptz(6)
+  attempts      Int                  @default(0)
+  claimed_at    DateTime?            @db.Timestamptz(6)
+  sent_at       DateTime?            @db.Timestamptz(6)
+  skipped_at    DateTime?            @db.Timestamptz(6)
+  last_error    String?              @db.Text
+  created_at    DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime             @default(now()) @db.Timestamptz(6)
+  session       ConsultationSessions @relation(fields: [session_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([session_id, reminder_type], map: "consultation_reminder_jobs_session_type_key")
+  @@index([status, due_at, id], map: "consultation_reminder_jobs_due_idx")
+  @@map("consultation_reminder_jobs")
+}
+
 model ConsultationScheduleConflictPreferences {
-  conflict_id   String                       @id(map: "consultation_schedule_conflict_preferences_pkey") @db.Uuid
-  willing       Boolean
-  availability  Json                         @db.JsonB
-  updated_at    DateTime                     @default(now()) @db.Timestamptz(6)
-  conflict      ConsultationScheduleConflicts @relation(fields: [conflict_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  conflict_id  String                        @id(map: "consultation_schedule_conflict_preferences_pkey") @db.Uuid
+  willing      Boolean
+  availability Json                          @db.JsonB
+  updated_at   DateTime                      @default(now()) @db.Timestamptz(6)
+  conflict     ConsultationScheduleConflicts @relation(fields: [conflict_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@map("consultation_schedule_conflict_preferences")
 }

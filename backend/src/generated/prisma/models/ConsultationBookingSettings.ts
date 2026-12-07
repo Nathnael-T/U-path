@@ -29,17 +29,20 @@ export type AggregateConsultationBookingSettings = {
 export type ConsultationBookingSettingsAvgAggregateOutputType = {
   booking_window_days: number | null
   break_minutes: number | null
+  reschedule_response_hours: number | null
 }
 
 export type ConsultationBookingSettingsSumAggregateOutputType = {
   booking_window_days: number | null
   break_minutes: number | null
+  reschedule_response_hours: number | null
 }
 
 export type ConsultationBookingSettingsMinAggregateOutputType = {
   singleton: boolean | null
   booking_window_days: number | null
   break_minutes: number | null
+  reschedule_response_hours: number | null
   updated_at: Date | null
 }
 
@@ -47,6 +50,7 @@ export type ConsultationBookingSettingsMaxAggregateOutputType = {
   singleton: boolean | null
   booking_window_days: number | null
   break_minutes: number | null
+  reschedule_response_hours: number | null
   updated_at: Date | null
 }
 
@@ -54,6 +58,7 @@ export type ConsultationBookingSettingsCountAggregateOutputType = {
   singleton: number
   booking_window_days: number
   break_minutes: number
+  reschedule_response_hours: number
   updated_at: number
   _all: number
 }
@@ -62,17 +67,20 @@ export type ConsultationBookingSettingsCountAggregateOutputType = {
 export type ConsultationBookingSettingsAvgAggregateInputType = {
   booking_window_days?: true
   break_minutes?: true
+  reschedule_response_hours?: true
 }
 
 export type ConsultationBookingSettingsSumAggregateInputType = {
   booking_window_days?: true
   break_minutes?: true
+  reschedule_response_hours?: true
 }
 
 export type ConsultationBookingSettingsMinAggregateInputType = {
   singleton?: true
   booking_window_days?: true
   break_minutes?: true
+  reschedule_response_hours?: true
   updated_at?: true
 }
 
@@ -80,6 +88,7 @@ export type ConsultationBookingSettingsMaxAggregateInputType = {
   singleton?: true
   booking_window_days?: true
   break_minutes?: true
+  reschedule_response_hours?: true
   updated_at?: true
 }
 
@@ -87,6 +96,7 @@ export type ConsultationBookingSettingsCountAggregateInputType = {
   singleton?: true
   booking_window_days?: true
   break_minutes?: true
+  reschedule_response_hours?: true
   updated_at?: true
   _all?: true
 }
@@ -181,6 +191,7 @@ export type ConsultationBookingSettingsGroupByOutputType = {
   singleton: boolean
   booking_window_days: number
   break_minutes: number
+  reschedule_response_hours: number
   updated_at: Date
   _count: ConsultationBookingSettingsCountAggregateOutputType | null
   _avg: ConsultationBookingSettingsAvgAggregateOutputType | null
@@ -211,6 +222,7 @@ export type ConsultationBookingSettingsWhereInput = {
   singleton?: Prisma.BoolFilter<"ConsultationBookingSettings"> | boolean
   booking_window_days?: Prisma.IntFilter<"ConsultationBookingSettings"> | number
   break_minutes?: Prisma.IntFilter<"ConsultationBookingSettings"> | number
+  reschedule_response_hours?: Prisma.IntFilter<"ConsultationBookingSettings"> | number
   updated_at?: Prisma.DateTimeFilter<"ConsultationBookingSettings"> | Date | string
 }
 
@@ -218,6 +230,7 @@ export type ConsultationBookingSettingsOrderByWithRelationInput = {
   singleton?: Prisma.SortOrder
   booking_window_days?: Prisma.SortOrder
   break_minutes?: Prisma.SortOrder
+  reschedule_response_hours?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
 }
 
@@ -228,6 +241,7 @@ export type ConsultationBookingSettingsWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.ConsultationBookingSettingsWhereInput | Prisma.ConsultationBookingSettingsWhereInput[]
   booking_window_days?: Prisma.IntFilter<"ConsultationBookingSettings"> | number
   break_minutes?: Prisma.IntFilter<"ConsultationBookingSettings"> | number
+  reschedule_response_hours?: Prisma.IntFilter<"ConsultationBookingSettings"> | number
   updated_at?: Prisma.DateTimeFilter<"ConsultationBookingSettings"> | Date | string
 }, "singleton">
 
@@ -235,6 +249,7 @@ export type ConsultationBookingSettingsOrderByWithAggregationInput = {
   singleton?: Prisma.SortOrder
   booking_window_days?: Prisma.SortOrder
   break_minutes?: Prisma.SortOrder
+  reschedule_response_hours?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
   _count?: Prisma.ConsultationBookingSettingsCountOrderByAggregateInput
   _avg?: Prisma.ConsultationBookingSettingsAvgOrderByAggregateInput
@@ -250,6 +265,7 @@ export type ConsultationBookingSettingsScalarWhereWithAggregatesInput = {
   singleton?: Prisma.BoolWithAggregatesFilter<"ConsultationBookingSettings"> | boolean
   booking_window_days?: Prisma.IntWithAggregatesFilter<"ConsultationBookingSettings"> | number
   break_minutes?: Prisma.IntWithAggregatesFilter<"ConsultationBookingSettings"> | number
+  reschedule_response_hours?: Prisma.IntWithAggregatesFilter<"ConsultationBookingSettings"> | number
   updated_at?: Prisma.DateTimeWithAggregatesFilter<"ConsultationBookingSettings"> | Date | string
 }
 
@@ -257,6 +273,7 @@ export type ConsultationBookingSettingsCreateInput = {
   singleton?: boolean
   booking_window_days?: number
   break_minutes?: number
+  reschedule_response_hours?: number
   updated_at?: Date | string
 }
 
@@ -264,6 +281,7 @@ export type ConsultationBookingSettingsUncheckedCreateInput = {
   singleton?: boolean
   booking_window_days?: number
   break_minutes?: number
+  reschedule_response_hours?: number
   updated_at?: Date | string
 }
 
@@ -271,6 +289,7 @@ export type ConsultationBookingSettingsUpdateInput = {
   singleton?: Prisma.BoolFieldUpdateOperationsInput | boolean
   booking_window_days?: Prisma.IntFieldUpdateOperationsInput | number
   break_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  reschedule_response_hours?: Prisma.IntFieldUpdateOperationsInput | number
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -278,6 +297,7 @@ export type ConsultationBookingSettingsUncheckedUpdateInput = {
   singleton?: Prisma.BoolFieldUpdateOperationsInput | boolean
   booking_window_days?: Prisma.IntFieldUpdateOperationsInput | number
   break_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  reschedule_response_hours?: Prisma.IntFieldUpdateOperationsInput | number
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -285,6 +305,7 @@ export type ConsultationBookingSettingsCreateManyInput = {
   singleton?: boolean
   booking_window_days?: number
   break_minutes?: number
+  reschedule_response_hours?: number
   updated_at?: Date | string
 }
 
@@ -292,6 +313,7 @@ export type ConsultationBookingSettingsUpdateManyMutationInput = {
   singleton?: Prisma.BoolFieldUpdateOperationsInput | boolean
   booking_window_days?: Prisma.IntFieldUpdateOperationsInput | number
   break_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  reschedule_response_hours?: Prisma.IntFieldUpdateOperationsInput | number
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -299,6 +321,7 @@ export type ConsultationBookingSettingsUncheckedUpdateManyInput = {
   singleton?: Prisma.BoolFieldUpdateOperationsInput | boolean
   booking_window_days?: Prisma.IntFieldUpdateOperationsInput | number
   break_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  reschedule_response_hours?: Prisma.IntFieldUpdateOperationsInput | number
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -306,18 +329,21 @@ export type ConsultationBookingSettingsCountOrderByAggregateInput = {
   singleton?: Prisma.SortOrder
   booking_window_days?: Prisma.SortOrder
   break_minutes?: Prisma.SortOrder
+  reschedule_response_hours?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
 }
 
 export type ConsultationBookingSettingsAvgOrderByAggregateInput = {
   booking_window_days?: Prisma.SortOrder
   break_minutes?: Prisma.SortOrder
+  reschedule_response_hours?: Prisma.SortOrder
 }
 
 export type ConsultationBookingSettingsMaxOrderByAggregateInput = {
   singleton?: Prisma.SortOrder
   booking_window_days?: Prisma.SortOrder
   break_minutes?: Prisma.SortOrder
+  reschedule_response_hours?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
 }
 
@@ -325,12 +351,14 @@ export type ConsultationBookingSettingsMinOrderByAggregateInput = {
   singleton?: Prisma.SortOrder
   booking_window_days?: Prisma.SortOrder
   break_minutes?: Prisma.SortOrder
+  reschedule_response_hours?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
 }
 
 export type ConsultationBookingSettingsSumOrderByAggregateInput = {
   booking_window_days?: Prisma.SortOrder
   break_minutes?: Prisma.SortOrder
+  reschedule_response_hours?: Prisma.SortOrder
 }
 
 
@@ -339,6 +367,7 @@ export type ConsultationBookingSettingsSelect<ExtArgs extends runtime.Types.Exte
   singleton?: boolean
   booking_window_days?: boolean
   break_minutes?: boolean
+  reschedule_response_hours?: boolean
   updated_at?: boolean
 }, ExtArgs["result"]["consultationBookingSettings"]>
 
@@ -346,6 +375,7 @@ export type ConsultationBookingSettingsSelectCreateManyAndReturn<ExtArgs extends
   singleton?: boolean
   booking_window_days?: boolean
   break_minutes?: boolean
+  reschedule_response_hours?: boolean
   updated_at?: boolean
 }, ExtArgs["result"]["consultationBookingSettings"]>
 
@@ -353,6 +383,7 @@ export type ConsultationBookingSettingsSelectUpdateManyAndReturn<ExtArgs extends
   singleton?: boolean
   booking_window_days?: boolean
   break_minutes?: boolean
+  reschedule_response_hours?: boolean
   updated_at?: boolean
 }, ExtArgs["result"]["consultationBookingSettings"]>
 
@@ -360,10 +391,11 @@ export type ConsultationBookingSettingsSelectScalar = {
   singleton?: boolean
   booking_window_days?: boolean
   break_minutes?: boolean
+  reschedule_response_hours?: boolean
   updated_at?: boolean
 }
 
-export type ConsultationBookingSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"singleton" | "booking_window_days" | "break_minutes" | "updated_at", ExtArgs["result"]["consultationBookingSettings"]>
+export type ConsultationBookingSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"singleton" | "booking_window_days" | "break_minutes" | "reschedule_response_hours" | "updated_at", ExtArgs["result"]["consultationBookingSettings"]>
 
 export type $ConsultationBookingSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "ConsultationBookingSettings"
@@ -372,6 +404,7 @@ export type $ConsultationBookingSettingsPayload<ExtArgs extends runtime.Types.Ex
     singleton: boolean
     booking_window_days: number
     break_minutes: number
+    reschedule_response_hours: number
     updated_at: Date
   }, ExtArgs["result"]["consultationBookingSettings"]>
   composites: {}
@@ -799,6 +832,7 @@ export interface ConsultationBookingSettingsFieldRefs {
   readonly singleton: Prisma.FieldRef<"ConsultationBookingSettings", 'Boolean'>
   readonly booking_window_days: Prisma.FieldRef<"ConsultationBookingSettings", 'Int'>
   readonly break_minutes: Prisma.FieldRef<"ConsultationBookingSettings", 'Int'>
+  readonly reschedule_response_hours: Prisma.FieldRef<"ConsultationBookingSettings", 'Int'>
   readonly updated_at: Prisma.FieldRef<"ConsultationBookingSettings", 'DateTime'>
 }
     
