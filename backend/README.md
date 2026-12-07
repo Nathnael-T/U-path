@@ -14,6 +14,20 @@ npm install
 
 Configure the required `DATABASE_URL` (PostgreSQL connection URL), `FRONTEND_ORIGIN` (origin without a path), and `SESSION_SECRET` (at least 32 characters) through your deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator; do not commit it. Keep credentials private and never expose them in logs, chat, source control, or client configuration. The session cookie is HTTP-only, scoped to `/api`, and secure in production. Unsafe requests require the configured Origin and `X-CSRF-Protection: 1`.
 
+The consultation reminder worker also accepts `SMTP_HOST`, `SMTP_PORT` (default `587`), `SMTP_SECURE` (`true` or `false`, default `false`), `SMTP_FROM`, and optionally `SMTP_USER` plus `SMTP_PASSWORD` together. SMTP settings are optional so the worker can still expire offers without a mail provider. If SMTP is missing or invalid, email jobs record a retryable failure and use bounded backoff; after the attempt limit or offer deadline they become terminal `skipped` jobs with `last_error` populated. Configure these values only in the deployment's secret/environment settings.
+
+## Consultation reminder background worker
+
+Run reminders and offer expiry as a separate process from the HTTP API. For a Render Background Worker, set the Root Directory to `backend` and the Start Command to:
+
+```sh
+npm run worker:consultation-reminders
+```
+
+The worker uses the backend's `DATABASE_URL` and Prisma PostgreSQL adapter. It polls in batches of 10, claims due work with PostgreSQL `FOR UPDATE SKIP LOCKED`, and leases claims for 120 seconds. Retries use exponential backoff with jitter, start at 30 seconds, cap at 6 hours, and stop after 8 attempts or the offer deadline. It rechecks the offer status and snapshotted deadline before sending or inserting a reminder. Offer expiry is processed independently of reminder-job timing, uses the consultant advisory lock shared with acceptance, and atomically declines the offer, releases its reserved slot, closes the related conflict/source appointment, and records the existing `offer_expired` resolution.
+
+In-app reminders use a unique event key and are idempotent across retries. SMTP cannot guarantee exactly-once delivery if the process crashes after the mail server accepts a message but before the job completion is recorded. The worker therefore uses a stable `Message-ID`; SMTP may still deliver a duplicate after that crash window. Jobs retain their attempt count and sanitized last error, and terminal delivery failures use the existing `skipped` status. Monitor worker logs and investigate skipped email jobs when SMTP configuration or provider availability is restored. The API server does not start a reminder worker.
+
 ## Database initialization
 
 The checked-in Prisma migration history is the starting schema: first `prisma/migrations/20261108124751_init`, then `prisma/migrations/20261108142300_consultation_database_features`, then `prisma/migrations/20261108180000_weekly_schedule_placement`. The supplemental consultation DDL is already integrated in the second migration. Do not manually apply `sql/consultations-target-schema.sql` in addition to this migration history.
@@ -115,7 +129,7 @@ Paginated list responses use `{ "data": [], "pagination": { "page": 1, "limit": 
 
 Application limits follow the checked-in recruitment migrations: age 18–120; phone number character/digit bounds; essay 1–400 words and at most 12,000 characters; at least one unique active subject; and 1–21 preferred schedule entries, one valid IANA timezone, valid weekday/time intervals, and no same-day overlap. A keyed HMAC of the socket network address is used as the persisted rate-limit fingerprint; forwarded IP headers are not trusted. PostgreSQL atomically limits a fingerprint to five attempts in 24 hours and removes records older than 30 days during a subsequent attempt. The email uniqueness lock and transaction prevent simultaneous pending/approved submissions for a normalized email.
 
-Email delivery is **not implemented**. The invitation preparation endpoint only returns a token to the authorized administrator; it does not send an email. Do not mark an invitation sent until an approved email-delivery integration has delivered the token to the application email. The token possession plus account-email match is the acceptance proof; a separate email-verification workflow remains unimplemented.
+Consultant invitation email delivery is **not implemented**. The invitation preparation endpoint only returns a token to the authorized administrator; the consultation reminder SMTP worker does not send invitation messages. Do not mark an invitation sent until an approved invitation-delivery process has delivered the token to the application email. The token possession plus account-email match is the acceptance proof; a separate email-verification workflow remains unimplemented.
 
 Historical implementation note: this section was written before the Phase 9 migrations were checked in. The Phase 9 migration history now includes the `consultant_invitations.token_hash` column, its unique index, and the custom-auth foreign-key targets. The migrations have not been verified against a live database. The legacy Supabase schema still requires a separately approved data-preserving cutover before this backend can use it; never apply the target migrations blindly to that database. The previous cutover considerations are:
 

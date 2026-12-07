@@ -42,7 +42,7 @@ function scheduleFromWorkingHours(workingHours) {
   }))
 }
 
-async function lockConsultants(transaction, consultantIds) {
+export async function lockConsultants(transaction, consultantIds) {
   for (const consultantId of orderedUnique(consultantIds)) {
     await transaction.$queryRaw`
       SELECT pg_catalog.pg_advisory_xact_lock(
@@ -65,14 +65,8 @@ function isUnresolvedScheduleRequestUniqueError(error) {
   if (typeof target === 'string') {
     return target === 'consultant_schedule_one_unresolved_idx'
   }
-  if (Array.isArray(target)) {
-    return target.length === 1 && target[0] === 'consultant_id'
-  }
   if (target && typeof target === 'object') {
-    if (target.constraint === 'consultant_schedule_one_unresolved_idx') return true
-    return Array.isArray(target.fields)
-      && target.fields.length === 1
-      && target.fields[0] === 'consultant_id'
+    return target.constraint === 'consultant_schedule_one_unresolved_idx'
   }
   return false
 }
@@ -173,6 +167,7 @@ async function validateSlot(transaction, {
   excludeSessionId = null,
   additionalExcludedSessionIds = [],
   allowedDurations = false,
+  applyStagedSchedule = false,
 }) {
   const settings = await loadBookingSettings(transaction)
   const [zone] = await transaction.$queryRaw`
@@ -222,44 +217,15 @@ async function validateSlot(transaction, {
             AND eligibility.subject_id = requested.value
           WHERE catalog.id IS NULL OR eligibility.subject_id IS NULL
         )
-        AND (
-            EXISTS (
-              SELECT 1
-              FROM public.consultant_schedule_periods AS period
-              CROSS JOIN LATERAL jsonb_array_elements(period.schedule) AS entry(value)
-              WHERE period.consultant_id = ${consultantId}::uuid
-                AND period.time_zone = ${timeZone}::text
-                AND ((${startsAt}::timestamptz AT TIME ZONE period.time_zone)::date) = period.week_start
-                  + (extract(isodow FROM ${startsAt}::timestamptz AT TIME ZONE period.time_zone)::integer - 1)
-                AND (entry.value->>'iso_weekday')::integer
-                  = extract(isodow FROM ${startsAt}::timestamptz AT TIME ZONE period.time_zone)::integer
-                AND ${startsAt}::timestamptz AT TIME ZONE period.time_zone
-                  >= ((${startsAt}::timestamptz AT TIME ZONE period.time_zone)::date + (entry.value->>'starts_local')::time)
-                AND ${endsAt}::timestamptz AT TIME ZONE period.time_zone
-                  <= ((${startsAt}::timestamptz AT TIME ZONE period.time_zone)::date + (entry.value->>'ends_local')::time)
-                AND ${endsAt}::timestamptz AT TIME ZONE period.time_zone
-                  >= ${startsAt}::timestamptz AT TIME ZONE period.time_zone
-            )
-            OR (
-              NOT EXISTS (
-                SELECT 1 FROM public.consultant_schedule_periods AS period
-                WHERE period.consultant_id = ${consultantId}::uuid
-                  AND ((${startsAt}::timestamptz AT TIME ZONE period.time_zone)::date) = period.week_start
-                    + (extract(isodow FROM ${startsAt}::timestamptz AT TIME ZONE period.time_zone)::integer - 1)
-              )
-              AND EXISTS (
-                SELECT 1 FROM public.consultant_working_hours AS hours
-                WHERE hours.consultant_id = ${consultantId}::uuid
-                  AND hours.time_zone = ${timeZone}::text
-                  AND extract(isodow FROM ${startsAt}::timestamptz AT TIME ZONE hours.time_zone) = hours.iso_weekday
-                  AND ${startsAt}::timestamptz AT TIME ZONE hours.time_zone
-                    >= (${startsAt}::timestamptz AT TIME ZONE hours.time_zone)::date + hours.starts_local
-                  AND ${endsAt}::timestamptz AT TIME ZONE hours.time_zone
-                    <= (${startsAt}::timestamptz AT TIME ZONE hours.time_zone)::date + hours.ends_local
-                  AND ${endsAt}::timestamptz AT TIME ZONE hours.time_zone
-                    >= ${startsAt}::timestamptz AT TIME ZONE hours.time_zone
-              )
-          )
+        AND EXISTS (
+          SELECT 1
+          FROM public.consultation_effective_schedule_time_zones(
+            ${consultantId}::uuid,
+            ${startsAt}::timestamptz,
+            ${endsAt}::timestamptz,
+            ${applyStagedSchedule}::boolean
+          ) AS effective_schedule
+          WHERE effective_schedule.time_zone = ${timeZone}::text
         )
         AND NOT EXISTS (
           SELECT 1 FROM public.consultation_sessions AS existing
@@ -357,11 +323,16 @@ async function syncSessionState(transaction, sessionId, previousStatus, newStatu
     WHERE id = ${sessionId}::uuid
   `
   const requestId = rows[0]?.consultation_request_id
-  if (previousStatus !== newStatus && ['cancelled', 'completed', 'rescheduled'].includes(newStatus)) {
+  if (previousStatus !== newStatus && ['cancelled', 'completed'].includes(newStatus)) {
+    const resolution = {
+      cancelled: 'appointment_cancelled',
+      completed: 'appointment_completed',
+    }[newStatus]
     await transaction.consultationScheduleConflicts.updateMany({
       where: { session_id: sessionId, status: 'needs_replacement' },
       data: {
-        status: newStatus === 'rescheduled' ? 'resolved' : 'cancelled',
+        status: 'cancelled',
+        resolution,
         resolved_at: new Date(),
       },
     })
@@ -380,17 +351,51 @@ async function findPendingConflictSource(transaction, sessionId) {
       FROM public.consultation_sessions AS parent
       JOIN lineage AS child ON parent.id = child.rescheduled_from
     )
-    SELECT conflict.session_id
+    SELECT
+      conflict.id,
+      conflict.session_id,
+      conflict.schedule_change_request_id
     FROM public.consultation_schedule_conflicts AS conflict
     JOIN lineage ON lineage.session_id = conflict.session_id
     WHERE conflict.status = 'needs_replacement'
-    ORDER BY conflict.created_at
+    ORDER BY conflict.created_at, conflict.id
     LIMIT 1
   `
-  return rows[0]?.session_id ?? null
+  return rows[0] ?? null
 }
 
-async function findScheduleConflictSources(transaction, sessionId) {
+async function removeConflictFromQueue(transaction, conflict, resolution, actorId, offerSessionId) {
+  const updated = await transaction.consultationScheduleConflicts.updateMany({
+    where: { id: conflict.id, status: 'needs_replacement' },
+    data: {
+      status: 'cancelled',
+      resolution,
+      resolved_at: new Date(),
+    },
+  })
+  if (!updated.count) return false
+
+  const source = await getSessionRow(transaction, conflict.session_id)
+  if (source && source.id !== offerSessionId && activeStatuses.includes(source.status)) {
+    const closed = await transaction.consultationSessions.updateMany({
+      where: { id: source.id, status: { in: activeStatuses } },
+      data: { status: 'cancelled' },
+    })
+    if (!closed.count) throw new Error('The active conflict source could not be closed.')
+    await syncSessionState(transaction, source.id, source.status, 'cancelled')
+    await addSessionEvent(transaction, {
+      sessionId: source.id,
+      actorId,
+      eventType: 'status_changed',
+      previousStatus: source.status,
+      newStatus: 'cancelled',
+      relatedSessionId: offerSessionId,
+    })
+  }
+  return true
+}
+
+async function findScheduleConflictRecords(transaction, sessionId) {
   const rows = await transaction.$queryRaw`
     WITH RECURSIVE lineage(session_id, rescheduled_from) AS (
       SELECT session.id, session.rescheduled_from
@@ -400,16 +405,43 @@ async function findScheduleConflictSources(transaction, sessionId) {
       SELECT parent.id, parent.rescheduled_from
       FROM public.consultation_sessions AS parent
       JOIN lineage AS child ON parent.id = child.rescheduled_from
+    ),
+    root AS (
+      SELECT lineage.session_id AS original_session_id
+      FROM lineage
+      WHERE lineage.rescheduled_from IS NULL
+      LIMIT 1
     )
-    SELECT conflict.session_id, conflict.status, source.status AS session_status
+    SELECT
+      conflict.id,
+      conflict.session_id,
+      conflict.original_session_id,
+      conflict.schedule_change_request_id,
+      conflict.status,
+      source.status AS session_status,
+      request.status AS schedule_change_request_status,
+      request.consultant_id AS schedule_change_consultant_id,
+      root.original_session_id AS lineage_original_session_id
     FROM public.consultation_schedule_conflicts AS conflict
     JOIN lineage ON lineage.session_id = conflict.session_id
     JOIN public.consultation_sessions AS source ON source.id = conflict.session_id
-    WHERE conflict.status = 'needs_replacement'
+    JOIN public.consultant_schedule_change_requests AS request
+      ON request.id = conflict.schedule_change_request_id
+    CROSS JOIN root
     ORDER BY conflict.created_at DESC, conflict.id
-    FOR UPDATE OF conflict, source
+    FOR UPDATE OF conflict, source, request
   `
   return rows
+}
+
+async function findApprovedScheduleChangeRequests(transaction, consultantId) {
+  return transaction.$queryRaw`
+    SELECT request.id, request.status
+    FROM public.consultant_schedule_change_requests AS request
+    WHERE request.consultant_id = ${consultantId}::uuid
+      AND request.status = 'approved_pending_resolution'
+    FOR UPDATE
+  `
 }
 
 async function findActiveRescheduleAncestors(transaction, sessionId) {
@@ -431,6 +463,35 @@ async function findActiveRescheduleAncestors(transaction, sessionId) {
     FOR UPDATE OF ancestor
   `
   return rows
+}
+
+async function isScheduleConflictExpected(transaction, session) {
+  const rows = await transaction.$queryRaw`
+    SELECT (
+      EXISTS (
+        SELECT 1
+        FROM public.consultation_effective_schedule_time_zones(
+          ${session.assigned_consultant_id}::uuid,
+          ${session.starts_at}::timestamptz,
+          ${session.ends_at}::timestamptz,
+          false
+        ) AS active_schedule
+        WHERE active_schedule.time_zone = ${session.time_zone}::text
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.consultation_effective_schedule_time_zones(
+          ${session.assigned_consultant_id}::uuid,
+          ${session.starts_at}::timestamptz,
+          ${session.ends_at}::timestamptz,
+          true
+        ) AS proposed_schedule
+        WHERE proposed_schedule.time_zone = ${session.time_zone}::text
+      )
+    ) AS schedule_conflict_expected
+  `
+  if (!rows[0]) throw new Error('Schedule conflict validation returned no result.')
+  return Boolean(rows[0].schedule_conflict_expected)
 }
 
 export default class ConsultationsRepository {
@@ -645,7 +706,13 @@ export default class ConsultationsRepository {
         const reviewedAt = new Date()
         const stale = await transaction.consultantScheduleChangeRequests.updateMany({
           where: { id: requestId, status: 'pending_admin' },
-          data: { status: 'stale', reviewed_by: adminId, reviewed_at: reviewedAt },
+          data: {
+            status: 'stale',
+            reviewed_by: adminId,
+            reviewed_at: reviewedAt,
+            approved_at: null,
+            activated_at: null,
+          },
         })
         if (!stale.count) return { conflict: true }
         await transaction.consultantScheduleHistory.create({
@@ -705,14 +772,169 @@ export default class ConsultationsRepository {
         event_type: 'schedule_change_decision',
         payload: { request_id: requestId, decision: status },
       })
+      let decidedStatus = status
+      if (approve) {
+        await this.discoverScheduleConflicts(transaction, change)
+        const activation = await this.activateScheduleChange(transaction, requestId)
+        if (activation) decidedStatus = 'activated'
+      }
       return {
         decided: true,
         request_id: requestId,
-        status,
+        status: decidedStatus,
         reviewed_at: reviewedAt,
         approved_at: approve ? reviewedAt : null,
       }
     })
+  }
+
+  async discoverScheduleConflicts(transaction, change) {
+    const inserted = await transaction.$queryRaw`
+      WITH RECURSIVE candidates AS (
+        SELECT
+          session.id,
+          session.rescheduled_from,
+          session.consultation_request_id,
+          session.assigned_consultant_id,
+          session.starts_at,
+          session.ends_at,
+          session.time_zone,
+          session.status,
+          session.created_at
+        FROM public.consultation_sessions AS session
+        WHERE session.assigned_consultant_id = ${change.consultant_id}::uuid
+          AND session.starts_at > now()
+          AND session.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
+      ),
+      lineage(candidate_id, ancestor_id, parent_id, path) AS (
+        SELECT
+          candidate.id,
+          candidate.id,
+          candidate.rescheduled_from,
+          ARRAY[candidate.id]::uuid[]
+        FROM candidates AS candidate
+        UNION ALL
+        SELECT
+          lineage.candidate_id,
+          parent.id,
+          parent.rescheduled_from,
+          lineage.path || parent.id
+        FROM lineage
+        JOIN public.consultation_sessions AS parent
+          ON parent.id = lineage.parent_id
+        WHERE NOT parent.id = ANY(lineage.path)
+      ),
+      roots AS (
+        SELECT DISTINCT ON (lineage.candidate_id)
+          lineage.candidate_id,
+          lineage.ancestor_id AS original_session_id
+        FROM lineage
+        WHERE lineage.parent_id IS NULL
+        ORDER BY lineage.candidate_id, cardinality(lineage.path) DESC
+      ),
+      active_lineages AS (
+        SELECT DISTINCT ON (roots.original_session_id)
+          roots.original_session_id,
+          root.created_at AS original_booking_at,
+          candidate.id AS session_id,
+          candidate.assigned_consultant_id,
+          candidate.starts_at,
+          candidate.ends_at,
+          candidate.time_zone
+        FROM roots
+        JOIN candidates AS candidate ON candidate.id = roots.candidate_id
+        JOIN public.consultation_sessions AS root
+          ON root.id = roots.original_session_id
+        ORDER BY
+          roots.original_session_id,
+          CASE candidate.status
+            WHEN 'scheduled' THEN 0
+            WHEN 'awaiting_consultant' THEN 1
+            ELSE 2
+          END,
+          candidate.created_at DESC,
+          candidate.id DESC
+      )
+      INSERT INTO public.consultation_schedule_conflicts (
+        consultant_id,
+        session_id,
+        schedule_change_request_id
+      )
+      SELECT
+        active.assigned_consultant_id,
+        active.session_id,
+        ${change.id}::uuid
+      FROM active_lineages AS active
+      WHERE EXISTS (
+        SELECT 1
+        FROM public.consultation_effective_schedule_time_zones(
+          active.assigned_consultant_id,
+          active.starts_at,
+          active.ends_at,
+          false
+        ) AS active_schedule
+        WHERE active_schedule.time_zone = active.time_zone
+      )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM public.consultation_effective_schedule_time_zones(
+            active.assigned_consultant_id,
+            active.starts_at,
+            active.ends_at,
+            true
+          ) AS proposed_schedule
+          WHERE proposed_schedule.time_zone = active.time_zone
+        )
+      ON CONFLICT DO NOTHING
+      RETURNING id, session_id, original_session_id
+    `
+    if (inserted.length === 0) return inserted
+
+    const conflictIds = inserted.map(({ id }) => id)
+    const affectedStudents = await transaction.$queryRaw`
+      SELECT
+        conflict.id,
+        conflict.session_id,
+        conflict.original_session_id,
+        session.consultation_request_id,
+        request.user_id
+      FROM public.consultation_schedule_conflicts AS conflict
+      JOIN public.consultation_sessions AS session ON session.id = conflict.session_id
+      JOIN public.consultation_requests AS request ON request.id = session.consultation_request_id
+      WHERE conflict.id = ANY(${conflictIds}::uuid[])
+    `
+    const notifications = affectedStudents.flatMap((row) => [
+      {
+        recipient_user_id: change.consultant_id,
+        event_key: `schedule-conflict:${change.id}:${row.original_session_id}:${change.consultant_id}`,
+        event_type: 'schedule_conflict',
+        request_id: row.consultation_request_id,
+        session_id: row.session_id,
+        payload: { conflict_id: row.id, session_id: row.session_id },
+      },
+      {
+        recipient_user_id: row.user_id,
+        event_key: `schedule-conflict:${change.id}:${row.original_session_id}:${row.user_id}`,
+        event_type: 'schedule_conflict',
+        request_id: row.consultation_request_id,
+        session_id: row.session_id,
+        payload: { conflict_id: row.id, session_id: row.session_id },
+      },
+    ])
+    if (notifications.length) {
+      await transaction.inAppNotifications.createMany({
+        data: notifications,
+        skipDuplicates: true,
+      })
+    }
+    return inserted
+  }
+
+  async activateScheduleChange(transaction, requestId) {
+    const rows = await transaction.$queryRaw`
+      SELECT public.activate_consultation_schedule_change(${requestId}::uuid) AS activated
+    `
+    return Boolean(rows[0]?.activated)
   }
 
   async getBookingSettings() {
@@ -771,51 +993,32 @@ export default class ConsultationsRepository {
         profile.full_name AS display_name,
         candidates.starts_at,
         candidates.starts_at + make_interval(mins => ${durationMinutes}) AS ends_at,
-        hours.time_zone
+        effective_schedule.time_zone
       FROM candidates
       JOIN public.consultant_profiles AS profile ON profile.active
-      JOIN LATERAL (
-        SELECT period.time_zone,
-          (entry.value->>'iso_weekday')::integer AS iso_weekday,
-          (entry.value->>'starts_local')::time AS starts_local,
-          (entry.value->>'ends_local')::time AS ends_local
-        FROM public.consultant_schedule_periods AS period
-        CROSS JOIN LATERAL jsonb_array_elements(period.schedule) AS entry(value)
-        WHERE period.consultant_id = profile.user_id
-          AND period.week_start = date_trunc('week', candidates.starts_at AT TIME ZONE period.time_zone)::date
-        UNION ALL
-        SELECT legacy.time_zone, legacy.iso_weekday, legacy.starts_local, legacy.ends_local
-        FROM public.consultant_working_hours AS legacy
-        WHERE legacy.consultant_id = profile.user_id
-          AND NOT EXISTS (
-            SELECT 1
-            FROM public.consultant_schedule_periods AS period
-            WHERE period.consultant_id = profile.user_id
-              AND period.week_start = date_trunc('week', candidates.starts_at AT TIME ZONE period.time_zone)::date
-          )
-      ) AS hours ON true
-      WHERE extract(isodow FROM candidates.starts_at AT TIME ZONE hours.time_zone) = hours.iso_weekday
-        AND candidates.starts_at AT TIME ZONE hours.time_zone
-          >= (candidates.starts_at AT TIME ZONE hours.time_zone)::date + hours.starts_local
-        AND (candidates.starts_at + make_interval(mins => ${durationMinutes})) AT TIME ZONE hours.time_zone
-          <= (candidates.starts_at AT TIME ZONE hours.time_zone)::date + hours.ends_local
-        AND cardinality(${subjectIds}::text[]) = (
-          SELECT count(DISTINCT eligibility.subject_id)::integer
-          FROM public.consultant_subjects AS eligibility
-          JOIN public.consultation_subjects AS subject
-            ON subject.id = eligibility.subject_id AND subject.active
-          WHERE eligibility.consultant_id = profile.user_id
-            AND eligibility.subject_id = ANY(${subjectIds}::text[])
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM public.consultation_sessions AS existing
-          WHERE existing.assigned_consultant_id = profile.user_id
-            AND existing.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
-            AND existing.starts_at < candidates.starts_at
-              + make_interval(mins => ${durationMinutes} + candidates.break_minutes)
-            AND existing.ends_at + make_interval(mins => candidates.break_minutes) > candidates.starts_at
-        )
-      ORDER BY candidates.starts_at, profile.full_name, hours.time_zone
+      CROSS JOIN LATERAL public.consultation_effective_schedule_time_zones(
+        profile.user_id,
+        candidates.starts_at,
+        candidates.starts_at + make_interval(mins => ${durationMinutes}),
+        true
+      ) AS effective_schedule
+      WHERE cardinality(${subjectIds}::text[]) = (
+        SELECT count(DISTINCT eligibility.subject_id)::integer
+        FROM public.consultant_subjects AS eligibility
+        JOIN public.consultation_subjects AS subject
+          ON subject.id = eligibility.subject_id AND subject.active
+        WHERE eligibility.consultant_id = profile.user_id
+          AND eligibility.subject_id = ANY(${subjectIds}::text[])
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM public.consultation_sessions AS existing
+        WHERE existing.assigned_consultant_id = profile.user_id
+          AND existing.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
+          AND existing.starts_at < candidates.starts_at
+            + make_interval(mins => ${durationMinutes} + candidates.break_minutes)
+          AND existing.ends_at + make_interval(mins => candidates.break_minutes) > candidates.starts_at
+      )
+      ORDER BY candidates.starts_at, profile.full_name, effective_schedule.time_zone
     `
     return rows
   }
@@ -847,6 +1050,7 @@ export default class ConsultationsRepository {
         subjectIds: data.subject_ids,
         allowedDurations: true,
         timeZone: data.time_zone,
+        applyStagedSchedule: true,
       })
       if (!valid) return { unavailable: true }
 
@@ -1285,7 +1489,7 @@ export default class ConsultationsRepository {
       this.prisma.consultationScheduleConflicts.findMany({
         where,
         ...paginationWindow(query),
-        orderBy: [{ session: { created_at: 'asc' } }, { id: 'asc' }],
+        orderBy: [{ original_booking_at: 'asc' }, { id: 'asc' }],
         select: {
           id: true,
           consultant_id: true,
@@ -1327,7 +1531,7 @@ export default class ConsultationsRepository {
       this.prisma.consultationScheduleConflicts.findMany({
         where,
         ...paginationWindow(query),
-        orderBy: [{ session: { created_at: 'asc' } }, { id: 'asc' }],
+        orderBy: [{ original_booking_at: 'asc' }, { id: 'asc' }],
         select: {
           id: true,
           consultant_id: true,
@@ -1447,6 +1651,10 @@ export default class ConsultationsRepository {
         select: { user_id: true },
       })
       if (!request) return { missing: true }
+      const conflictRecords = await findScheduleConflictRecords(transaction, session.id)
+      const scheduleConflicts = conflictRecords.filter(
+        ({ status }) => status === 'needs_replacement',
+      )
 
       if (decision.decision === 'propose') {
         const subjects = await transaction.consultationRequestSubjects.findMany({
@@ -1461,6 +1669,7 @@ export default class ConsultationsRepository {
           subjectIds: subjects.map(({ subject_id }) => subject_id),
           excludeSessionId: session.id,
           timeZone: decision.time_zone,
+          applyStagedSchedule: scheduleConflicts.length > 0,
         })
         if (!valid) return { unavailable: true }
         const changed = await transaction.consultationSessions.updateMany({
@@ -1509,6 +1718,10 @@ export default class ConsultationsRepository {
       }
 
       if (decision.decision === 'accept') {
+        const approvedScheduleChanges = await findApprovedScheduleChangeRequests(
+          transaction,
+          consultantId,
+        )
         const subjects = await transaction.consultationRequestSubjects.findMany({
           where: { request_id: session.consultation_request_id },
           select: { subject_id: true },
@@ -1516,32 +1729,57 @@ export default class ConsultationsRepository {
         const activeAncestors = session.rescheduled_from
           ? await findActiveRescheduleAncestors(transaction, session.id)
           : []
-        const conflicts = session.rescheduled_from
-          ? await findScheduleConflictSources(transaction, session.id)
-          : []
         let conflictSource = null
-        if (conflicts.length) {
-          const conflictSourceIds = [...new Set(conflicts.map(({ session_id }) => session_id))]
-          const activeConflictSourceIds = [...new Set(conflicts
-            .filter(({ session_status }) => activeStatuses.includes(session_status))
-            .map(({ session_id }) => session_id))]
+        let replacementSource = null
+        if (scheduleConflicts.length) {
           const activeAncestorIds = [...new Set(activeAncestors.map(({ session_id }) => session_id))]
-          if (conflictSourceIds.length !== 1
-            || activeConflictSourceIds.length !== 1
+          if (scheduleConflicts.length !== 1
+            || approvedScheduleChanges.length !== 1
             || activeAncestorIds.length !== 1
-            || conflictSourceIds[0] !== activeConflictSourceIds[0]
-            || conflictSourceIds[0] !== activeAncestorIds[0]) {
+            || scheduleConflicts[0].schedule_change_request_status !== 'approved_pending_resolution'
+            || scheduleConflicts[0].schedule_change_request_id !== approvedScheduleChanges[0].id
+            || scheduleConflicts[0].schedule_change_consultant_id !== consultantId
+            || scheduleConflicts[0].original_session_id
+              !== scheduleConflicts[0].lineage_original_session_id
+            || scheduleConflicts[0].session_id !== activeAncestorIds[0]
+            || !activeStatuses.includes(scheduleConflicts[0].session_status)) {
             return { conflict: true }
           }
-          conflictSource = await getSessionRow(transaction, conflictSourceIds[0])
+          conflictSource = await getSessionRow(transaction, scheduleConflicts[0].session_id)
           if (!conflictSource
             || !activeStatuses.includes(conflictSource.status)
             || conflictSource.assigned_consultant_id !== consultantId
             || conflictSource.consultation_request_id !== session.consultation_request_id) {
             return { conflict: true }
           }
-        } else if (activeAncestors.length) {
-          return { conflict: true }
+          replacementSource = conflictSource
+        } else {
+          const activeAncestorIds = new Set(activeAncestors.map(({ session_id }) => session_id))
+          if (conflictRecords.some(({ session_id, status }) => (
+            status !== 'needs_replacement' && activeAncestorIds.has(session_id)
+          ))) {
+            return { conflict: true }
+          }
+
+          if (session.rescheduled_from) {
+            if (activeAncestors.length !== 1) return { conflict: true }
+            replacementSource = await getSessionRow(
+              transaction,
+              activeAncestors[0].session_id,
+            )
+            if (!replacementSource
+              || !activeStatuses.includes(replacementSource.status)
+              || replacementSource.assigned_consultant_id !== consultantId
+              || replacementSource.consultation_request_id !== session.consultation_request_id
+              || await isScheduleConflictExpected(transaction, replacementSource)) {
+              return { conflict: true }
+            }
+          } else {
+            const candidate = await getSessionRow(transaction, session.id)
+            if (candidate && await isScheduleConflictExpected(transaction, candidate)) {
+              return { conflict: true }
+            }
+          }
         }
         const valid = await validateSlot(transaction, {
           consultantId,
@@ -1549,68 +1787,107 @@ export default class ConsultationsRepository {
           endsAt: session.ends_at,
           subjectIds: subjects.map(({ subject_id }) => subject_id),
           excludeSessionId: session.id,
-          additionalExcludedSessionIds: conflictSource ? [conflictSource.id] : [],
+          additionalExcludedSessionIds: replacementSource ? [replacementSource.id] : [],
           timeZone: (await getSessionRow(transaction, session.id)).time_zone,
+          applyStagedSchedule: Boolean(conflictSource),
         })
         if (!valid) return { unavailable: true }
         if (conflictSource) {
+          const resolved = await transaction.consultationScheduleConflicts.updateMany({
+            where: {
+              id: scheduleConflicts[0].id,
+              session_id: conflictSource.id,
+              original_session_id: scheduleConflicts[0].lineage_original_session_id,
+              schedule_change_request_id: approvedScheduleChanges[0].id,
+              status: 'needs_replacement',
+            },
+            data: {
+              status: 'resolved',
+              resolution: 'replacement_accepted',
+              resolved_at: new Date(),
+            },
+          })
+          if (resolved.count !== 1) return { conflict: true }
+        }
+        if (replacementSource) {
           const retired = await transaction.consultationSessions.updateMany({
-            where: { id: conflictSource.id, status: { in: activeStatuses } },
+            where: { id: replacementSource.id, status: { in: activeStatuses } },
             data: { status: 'rescheduled' },
           })
           if (!retired.count) return { conflict: true }
-
-          const accepted = await transaction.consultationSessions.updateMany({
-            where: { id: session.id, status: 'awaiting_consultant' },
-            data: { status: 'scheduled', consultant_responded_at: new Date() },
-          })
-          if (!accepted.count) throw staleCounterproposalAcceptance
-
           await addSessionEvent(transaction, {
-            sessionId: conflictSource.id,
+            sessionId: replacementSource.id,
             actorId: consultantId,
             eventType: 'rescheduled',
-            previousStatus: conflictSource.status,
+            previousStatus: replacementSource.status,
             newStatus: 'rescheduled',
             relatedSessionId: session.id,
           })
           await syncSessionState(
             transaction,
-            conflictSource.id,
-            conflictSource.status,
+            replacementSource.id,
+            replacementSource.status,
             'rescheduled',
           )
-          await addSessionEvent(transaction, {
-            sessionId: session.id,
-            actorId: consultantId,
-            eventType: 'consultant_decision',
-            previousStatus: 'awaiting_consultant',
-            newStatus: 'scheduled',
-          })
-          await addNotification(transaction, {
-            recipient_user_id: request.user_id,
-            event_key: `consultant-decision:${session.id}`,
-            event_type: 'consultant_decision',
-            request_id: session.consultation_request_id,
-            session_id: session.id,
-            payload: { decision: decision.decision },
-          })
-          return {
-            session: await getSessionForUser(
-              transaction,
-              session.id,
-              { id: consultantId, roles: ['consultant'] },
-            ),
-          }
+        }
+        const accepted = await transaction.consultationSessions.updateMany({
+          where: { id: session.id, status: 'awaiting_consultant' },
+          data: { status: 'scheduled', consultant_responded_at: new Date() },
+        })
+        if (!accepted.count) throw staleCounterproposalAcceptance
+        await syncSessionState(
+          transaction,
+          session.id,
+          'awaiting_consultant',
+          'scheduled',
+        )
+        await addSessionEvent(transaction, {
+          sessionId: session.id,
+          actorId: consultantId,
+          eventType: 'consultant_decision',
+          previousStatus: 'awaiting_consultant',
+          newStatus: 'scheduled',
+        })
+        await addNotification(transaction, {
+          recipient_user_id: request.user_id,
+          event_key: `consultant-decision:${session.id}`,
+          event_type: 'consultant_decision',
+          request_id: session.consultation_request_id,
+          session_id: session.id,
+          payload: { decision: decision.decision },
+        })
+        return {
+          session: await getSessionForUser(
+            transaction,
+            session.id,
+            { id: consultantId, roles: ['consultant'] },
+          ),
         }
       }
 
       const nextStatus = decision.decision === 'accept' ? 'scheduled' : 'declined'
+      const directConflictSources = scheduleConflicts.filter(
+        ({ session_id }) => session_id === session.id,
+      )
+      if (decision.decision === 'decline' && directConflictSources.length) {
+        const closedConflicts = await transaction.consultationScheduleConflicts.updateMany({
+          where: { session_id: session.id, status: 'needs_replacement' },
+          data: {
+            status: 'cancelled',
+            resolution: 'appointment_cancelled',
+            resolved_at: new Date(),
+          },
+        })
+        if (!closedConflicts.count) return { conflict: true }
+      }
       const changed = await transaction.consultationSessions.updateMany({
         where: { id: session.id, status: 'awaiting_consultant' },
         data: { status: nextStatus, consultant_responded_at: new Date() },
       })
-      if (!changed.count) return { conflict: true }
+      if (!changed.count) {
+        if (directConflictSources.length) throw staleCounterproposalAcceptance
+        return { conflict: true }
+      }
       await syncSessionState(transaction, session.id, 'awaiting_consultant', nextStatus)
       await addSessionEvent(transaction, {
         sessionId: session.id,
@@ -1662,7 +1939,18 @@ export default class ConsultationsRepository {
         select: { id: true },
       })
       if (!request) return { missing: true }
+      const conflictSource = await findPendingConflictSource(transaction, session.id)
       if (session.reschedule_offer_expires_at && session.reschedule_offer_expires_at <= new Date()) {
+        if (conflictSource) {
+          const removed = await removeConflictFromQueue(
+            transaction,
+            conflictSource,
+            'offer_expired',
+            studentId,
+            session.id,
+          )
+          if (!removed) return { conflict: true }
+        }
         const expired = await transaction.consultationSessions.updateMany({
           where: {
             id: session.id,
@@ -1679,9 +1967,64 @@ export default class ConsultationsRepository {
           previousStatus: 'awaiting_student',
           newStatus: 'declined',
         })
+        if (conflictSource) {
+          await addNotification(transaction, {
+            recipient_user_id: session.assigned_consultant_id,
+            event_key: `schedule-conflict-response:${conflictSource.id}`,
+            event_type: 'schedule_conflict',
+            request_id: session.consultation_request_id,
+            session_id: conflictSource.session_id,
+            payload: { conflict_id: conflictSource.id, resolution: 'offer_expired' },
+          })
+        }
         return { expired: true }
       }
       if (!response.accept) {
+        if (!response.starts_at && !response.ends_at && !response.time_zone) {
+          if (conflictSource) {
+            const removed = await removeConflictFromQueue(
+              transaction,
+              conflictSource,
+              'student_declined',
+              studentId,
+              session.id,
+            )
+            if (!removed) return { conflict: true }
+          }
+          const declined = await transaction.consultationSessions.updateMany({
+            where: { id: session.id, status: 'awaiting_student' },
+            data: { status: 'declined' },
+          })
+          if (!declined.count) return { conflict: true }
+          await syncSessionState(transaction, session.id, 'awaiting_student', 'declined')
+          await addSessionEvent(transaction, {
+            sessionId: session.id,
+            actorId: studentId,
+            eventType: 'student_response',
+            previousStatus: 'awaiting_student',
+            newStatus: 'declined',
+          })
+          if (conflictSource) {
+            await addNotification(transaction, {
+              recipient_user_id: session.assigned_consultant_id,
+              event_key: `schedule-conflict-response:${conflictSource.id}`,
+              event_type: 'schedule_conflict',
+              request_id: session.consultation_request_id,
+              session_id: conflictSource.session_id,
+              payload: { conflict_id: conflictSource.id, resolution: 'student_declined' },
+            })
+          } else {
+            await addNotification(transaction, {
+              recipient_user_id: session.assigned_consultant_id,
+              event_key: `student-response:${session.id}`,
+              event_type: 'student_response',
+              request_id: session.consultation_request_id,
+              session_id: session.id,
+              payload: { accepted: false },
+            })
+          }
+          return { declined: true }
+        }
         const subjects = await transaction.consultationRequestSubjects.findMany({
           where: { request_id: session.consultation_request_id },
           select: { subject_id: true },
@@ -1695,6 +2038,7 @@ export default class ConsultationsRepository {
           subjectIds: subjects.map(({ subject_id }) => subject_id),
           excludeSessionId: session.id,
           timeZone: response.time_zone,
+          applyStagedSchedule: Boolean(conflictSource),
         })
         if (!valid) return { unavailable: true }
         const declined = await transaction.consultationSessions.updateMany({
@@ -1747,36 +2091,47 @@ export default class ConsultationsRepository {
         select: { subject_id: true },
       })
       const rawSession = await getSessionRow(transaction, session.id)
-      const conflictSourceId = await findPendingConflictSource(transaction, session.id)
       const valid = await validateSlot(transaction, {
         consultantId: session.assigned_consultant_id,
         startsAt: session.starts_at,
         endsAt: session.ends_at,
         subjectIds: subjects.map(({ subject_id }) => subject_id),
         excludeSessionId: session.id,
-        additionalExcludedSessionIds: conflictSourceId ? [conflictSourceId] : [],
+        additionalExcludedSessionIds: conflictSource ? [conflictSource.session_id] : [],
         timeZone: rawSession.time_zone,
+        applyStagedSchedule: Boolean(conflictSource),
       })
       if (!valid) return { unavailable: true }
-      if (conflictSourceId) {
-        const source = await getSessionRow(transaction, conflictSourceId)
+      if (conflictSource) {
+        const resolved = await transaction.consultationScheduleConflicts.updateMany({
+          where: { session_id: conflictSource.session_id, status: 'needs_replacement' },
+          data: {
+            status: 'resolved',
+            resolution: 'replacement_accepted',
+            resolved_at: new Date(),
+          },
+        })
+        if (!resolved.count) return { conflict: true }
+        const source = await getSessionRow(transaction, conflictSource.session_id)
         if (source && activeStatuses.includes(source.status)) {
           await transaction.consultationSessions.updateMany({
-            where: { id: conflictSourceId, status: { in: activeStatuses } },
+            where: { id: conflictSource.session_id, status: { in: activeStatuses } },
             data: { status: 'rescheduled' },
           })
           await addSessionEvent(transaction, {
-            sessionId: conflictSourceId,
+            sessionId: conflictSource.session_id,
             actorId: studentId,
             eventType: 'rescheduled',
             previousStatus: source.status,
             newStatus: 'rescheduled',
             relatedSessionId: session.id,
           })
-          await transaction.consultationScheduleConflicts.updateMany({
-            where: { session_id: conflictSourceId, status: 'needs_replacement' },
-            data: { status: 'resolved', resolved_at: new Date() },
-          })
+          await syncSessionState(
+            transaction,
+            conflictSource.session_id,
+            source.status,
+            'rescheduled',
+          )
         }
       }
       const changed = await transaction.consultationSessions.updateMany({
@@ -1991,7 +2346,13 @@ export default class ConsultationsRepository {
       await lockConsultants(transaction, [consultantId])
       const conflict = await transaction.consultationScheduleConflicts.findUnique({
         where: { id: conflictId },
-        select: { id: true, session_id: true, status: true, consultant_id: true },
+        select: {
+          id: true,
+          session_id: true,
+          status: true,
+          consultant_id: true,
+          original_booking_at: true,
+        },
       })
       if (!conflict || conflict.status !== 'needs_replacement') return { conflict: true }
       const source = await transaction.consultationSessions.findUnique({
@@ -2001,7 +2362,6 @@ export default class ConsultationsRepository {
           consultation_request_id: true,
           status: true,
           starts_at: true,
-          created_at: true,
         },
       })
       const [nowRow] = await transaction.$queryRaw`SELECT now() AS now`
@@ -2039,6 +2399,14 @@ export default class ConsultationsRepository {
             data: { status: 'declined' },
           })
           if (!expired.count) return { conflict: true }
+          const removed = await removeConflictFromQueue(
+            transaction,
+            conflict,
+            'offer_expired',
+            null,
+            latestOffer.id,
+          )
+          if (!removed) return { conflict: true }
           await addSessionEvent(transaction, {
             sessionId: latestOffer.id,
             eventType: 'student_response',
@@ -2046,6 +2414,15 @@ export default class ConsultationsRepository {
             newStatus: 'declined',
           })
           await syncSessionState(transaction, latestOffer.id, 'awaiting_student', 'declined')
+          await addNotification(transaction, {
+            recipient_user_id: consultantId,
+            event_key: `schedule-conflict-response:${conflict.id}`,
+            event_type: 'schedule_conflict',
+            request_id: source.consultation_request_id,
+            session_id: source.id,
+            payload: { conflict_id: conflict.id, resolution: 'offer_expired' },
+          })
+          return { expired: true }
         } else if (latestOffer.status !== 'declined') {
           return { conflict: true }
         }
@@ -2071,14 +2448,15 @@ export default class ConsultationsRepository {
         },
         select: {
           id: true,
-          session: { select: { created_at: true } },
+          original_booking_at: true,
           placement_preference: { select: { availability: true } },
         },
-        orderBy: [{ session: { created_at: 'asc' } }, { id: 'asc' }],
+        orderBy: [{ original_booking_at: 'asc' }, { id: 'asc' }],
       })
       const hasHigherPriorityEligibleStudent = earlierConflicts.some((candidate) => {
-        const earlier = candidate.session.created_at < source.created_at
-          || (candidate.session.created_at.getTime() === source.created_at.getTime() && candidate.id < conflictId)
+        const earlier = candidate.original_booking_at < conflict.original_booking_at
+          || (candidate.original_booking_at.getTime() === conflict.original_booking_at.getTime()
+            && candidate.id < conflictId)
         if (!earlier) return false
         return candidate.placement_preference.availability.some((window) =>
           new Date(window.starts_at) <= data.starts_at && new Date(window.ends_at) >= data.ends_at)
@@ -2096,6 +2474,7 @@ export default class ConsultationsRepository {
         subjectIds: subjects.map(({ subject_id }) => subject_id),
         excludeSessionId: source.id,
         timeZone: data.time_zone,
+        applyStagedSchedule: true,
       })
       if (!valid) return { unavailable: true }
       const replacement = await transaction.consultationSessions.create({
@@ -2230,6 +2609,76 @@ export default class ConsultationsRepository {
     return this.prisma.inAppNotifications.updateMany({
       where: { id: notificationId, recipient_user_id: userId, read_at: null },
       data: { read_at: new Date() },
+    })
+  }
+
+  async expireRescheduleOffer(sessionId) {
+    return this.prisma.$transaction(async (transaction) => {
+      const snapshot = await transaction.consultationSessions.findUnique({
+        where: { id: sessionId },
+        select: { assigned_consultant_id: true },
+      })
+      if (!snapshot) return false
+
+      await lockConsultants(transaction, [snapshot.assigned_consultant_id])
+      const sessions = await transaction.$queryRaw`
+        SELECT
+          id,
+          consultation_request_id,
+          assigned_consultant_id,
+          status,
+          reschedule_offer_expires_at
+        FROM public.consultation_sessions
+        WHERE id = ${sessionId}::uuid
+        FOR UPDATE
+      `
+      const session = sessions[0]
+      if (!session || session.status !== 'awaiting_student' || !session.reschedule_offer_expires_at) {
+        return false
+      }
+
+      const [clock] = await transaction.$queryRaw`SELECT clock_timestamp() AS now`
+      if (session.reschedule_offer_expires_at > clock.now) return false
+
+      const conflictSource = await findPendingConflictSource(transaction, sessionId)
+      const expired = await transaction.consultationSessions.updateMany({
+        where: {
+          id: sessionId,
+          status: 'awaiting_student',
+          reschedule_offer_expires_at: { lte: clock.now },
+        },
+        data: { status: 'declined' },
+      })
+      if (!expired.count) return false
+
+      await syncSessionState(transaction, sessionId, 'awaiting_student', 'declined')
+      await addSessionEvent(transaction, {
+        sessionId,
+        eventType: 'student_response',
+        previousStatus: 'awaiting_student',
+        newStatus: 'declined',
+      })
+
+      if (conflictSource) {
+        const removed = await removeConflictFromQueue(
+          transaction,
+          conflictSource,
+          'offer_expired',
+          null,
+          sessionId,
+        )
+        if (!removed) throw new Error('The expired schedule conflict could not be resolved.')
+        await addNotification(transaction, {
+          recipient_user_id: session.assigned_consultant_id,
+          event_key: `schedule-conflict-response:${conflictSource.id}`,
+          event_type: 'schedule_conflict',
+          request_id: session.consultation_request_id,
+          session_id: conflictSource.session_id,
+          payload: { conflict_id: conflictSource.id, resolution: 'offer_expired' },
+        })
+      }
+
+      return true
     })
   }
 }

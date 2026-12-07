@@ -225,8 +225,10 @@ export const studentRescheduleSchema = z.object({
   if (data.accept && (data.starts_at || data.ends_at || data.time_zone)) {
     context.addIssue({ code: 'custom', message: 'Do not include a replacement time when accepting.' })
   }
-  if (!data.accept && (!data.starts_at || !data.ends_at || !data.time_zone)) {
-    context.addIssue({ code: 'custom', message: 'Provide a replacement start, end, and time zone when rejecting.' })
+  const hasReplacementDetails = Boolean(data.starts_at || data.ends_at || data.time_zone)
+  if (!data.accept && hasReplacementDetails
+    && (!data.starts_at || !data.ends_at || !data.time_zone)) {
+    context.addIssue({ code: 'custom', message: 'Provide all replacement details when proposing another time.' })
   }
   if (!data.accept && data.starts_at && data.ends_at) {
     const duration = data.ends_at.getTime() - data.starts_at.getTime()

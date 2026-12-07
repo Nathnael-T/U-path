@@ -61,3 +61,34 @@ test('SameSite=None is rejected outside production', () => {
     { message: 'SESSION_SAME_SITE=none requires NODE_ENV=production and secure cookies.' },
   )
 })
+
+test('SMTP remains optional and incomplete SMTP settings are not treated as configured', () => {
+  assert.equal(parseEnvironment(requiredEnvironment).smtp, null)
+  assert.equal(parseEnvironment({
+    ...requiredEnvironment,
+    SMTP_HOST: 'smtp.example.test',
+    SMTP_FROM: 'reminders@example.test',
+    SMTP_USER: 'reminder-user',
+  }).smtp, null)
+})
+
+test('complete SMTP settings are parsed for the reminder worker', () => {
+  const config = parseEnvironment({
+    ...requiredEnvironment,
+    SMTP_HOST: 'smtp.example.test',
+    SMTP_PORT: '465',
+    SMTP_SECURE: 'true',
+    SMTP_USER: 'reminder-user',
+    SMTP_PASSWORD: 'test-password',
+    SMTP_FROM: 'reminders@example.test',
+  })
+
+  assert.deepEqual(config.smtp, {
+    host: 'smtp.example.test',
+    port: 465,
+    secure: true,
+    user: 'reminder-user',
+    password: 'test-password',
+    from: 'reminders@example.test',
+  })
+})

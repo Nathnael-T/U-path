@@ -182,16 +182,20 @@ export function createConsultationsController(service) {
     },
 
     respondToReschedule: async (request, response) => {
-      const session = await service.respondToReschedule(
+      const result = await service.respondToReschedule(
         request.auth.user,
         request.validatedParams.id,
         request.validatedBody,
       )
-      if (!session) {
+      if (!result) {
         response.status(404).json({ error: 'Consultation session not found.' })
         return
       }
-      response.json({ session })
+      if (result.declined) {
+        response.json({ declined: true })
+        return
+      }
+      response.json({ session: result })
     },
 
     requestCancellation: async (request, response) => {

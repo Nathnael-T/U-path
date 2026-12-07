@@ -4,6 +4,17 @@ function consultationError(status, message) {
   return error
 }
 
+function withScheduleLockErrorMapping(operation) {
+  return operation().catch((error) => {
+    const sqlState = error?.code === 'P2010' ? error.meta?.code : error?.code
+    if (sqlState !== '55P03') throw error
+    throw consultationError(
+      409,
+      'Consultant scheduling is temporarily busy. Please retry the request.',
+    )
+  })
+}
+
 function assertRole(user, role, message) {
   if (!user.roles.includes(role)) throw consultationError(403, message)
 }
@@ -105,7 +116,9 @@ export default class ConsultationsService {
 
   async createBooking(user, data) {
     assertRole(user, 'student', 'Student access is required.')
-    const result = await this.repository.createBooking(user.id, data)
+    const result = await withScheduleLockErrorMapping(
+      () => this.repository.createBooking(user.id, data),
+    )
     if (result.invalidStudent) throw consultationError(403, 'A valid student account is required.')
     if (result.unavailable) throw consultationError(409, 'The consultant or requested time is no longer available.')
     return result.session
@@ -165,7 +178,9 @@ export default class ConsultationsService {
 
   async consultantDecision(user, sessionId, data) {
     assertRole(user, 'consultant', 'Consultant access is required.')
-    const result = await this.repository.consultantDecision(user.id, sessionId, data)
+    const result = await withScheduleLockErrorMapping(
+      () => this.repository.consultantDecision(user.id, sessionId, data),
+    )
     if (result.missing) return null
     if (result.forbidden) throw consultationError(403, 'Active consultant access is required.')
     if (result.conflict) throw consultationError(409, 'This booking is no longer awaiting your response.')
@@ -175,11 +190,14 @@ export default class ConsultationsService {
 
   async respondToReschedule(user, sessionId, data) {
     assertRole(user, 'student', 'Student access is required.')
-    const result = await this.repository.respondToReschedule(user.id, sessionId, data)
+    const result = await withScheduleLockErrorMapping(
+      () => this.repository.respondToReschedule(user.id, sessionId, data),
+    )
     if (result.missing) return null
     if (result.conflict) throw consultationError(409, 'This proposal is no longer awaiting your response.')
-    if (result.expired) throw consultationError(409, 'This replacement offer has expired. The original booking remains unchanged.')
+    if (result.expired) throw consultationError(409, 'This replacement offer has expired and cannot be accepted.')
     if (result.unavailable) throw consultationError(409, 'The selected replacement time is no longer available.')
+    if (result.declined) return { declined: true }
     return result.session
   }
 
@@ -198,7 +216,9 @@ export default class ConsultationsService {
     if (!user.roles.includes('student') && !user.roles.includes('consultant')) {
       throw consultationError(403, 'Only appointment participants can respond to cancellation.')
     }
-    const result = await this.repository.respondToCancellation(user, cancellationId, approve)
+    const result = await withScheduleLockErrorMapping(
+      () => this.repository.respondToCancellation(user, cancellationId, approve),
+    )
     if (result.missing) return null
     if (result.forbidden) throw consultationError(403, 'Only the other appointment participant may respond.')
     if (result.conflict) throw consultationError(409, 'This cancellation request is no longer active.')
@@ -207,7 +227,9 @@ export default class ConsultationsService {
 
   async completeSession(user, sessionId) {
     assertRole(user, 'consultant', 'Consultant access is required.')
-    const result = await this.repository.completeSession(user.id, sessionId)
+    const result = await withScheduleLockErrorMapping(
+      () => this.repository.completeSession(user.id, sessionId),
+    )
     if (result.missing) return null
     if (result.forbidden) throw consultationError(403, 'Active consultant access is required.')
     if (result.tooEarly) throw consultationError(409, 'The session can be completed only after its scheduled end.')
@@ -228,12 +250,15 @@ export default class ConsultationsService {
 
   async resolveScheduleConflict(user, conflictId, data) {
     assertRole(user, 'consultant', 'Consultant access is required.')
-    const result = await this.repository.resolveScheduleConflict(user.id, conflictId, data)
+    const result = await withScheduleLockErrorMapping(
+      () => this.repository.resolveScheduleConflict(user.id, conflictId, data),
+    )
     if (result.missing) return null
     if (result.conflict) throw consultationError(409, 'This schedule conflict is no longer active.')
     if (result.notWilling) throw consultationError(409, 'The student has not opted in to a replacement.')
     if (result.priorityConflict) throw consultationError(409, 'A higher-priority eligible student must be offered this slot first.')
     if (result.outsideAvailability) throw consultationError(409, "The proposed replacement is outside the student's stated availability.")
+    if (result.expired) throw consultationError(409, 'The replacement offer expired and the schedule conflict was closed.')
     if (result.unavailable) throw consultationError(409, 'The proposed replacement time is unavailable.')
     return result.session
   }

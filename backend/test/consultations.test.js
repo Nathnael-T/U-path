@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ConsultationsRepository from '../src/modules/consultations/consultations.repository.js'
 import ConsultationsService from '../src/modules/consultations/consultations.service.js'
@@ -28,6 +29,12 @@ const requestId = '00000000-0000-4000-8000-000000000003'
 const sessionId = '00000000-0000-4000-8000-000000000004'
 const subjectId = 'sat-math'
 const counterproposalSourceId = '00000000-0000-4000-8000-000000000006'
+const scheduleChangeRequestIdA = '00000000-0000-4000-8000-00000000000c'
+const scheduleChangeRequestIdB = '00000000-0000-4000-8000-00000000000d'
+const scheduleConflictMigration = readFileSync(
+  new URL('../prisma/migrations/20261206200000_schedule_conflict_lifecycle/migration.sql', import.meta.url),
+  'utf8',
+)
 const configuredBookingSettings = {
   singleton: true,
   booking_window_days: 30,
@@ -37,6 +44,15 @@ const configuredBookingSettings = {
 
 function isBookingSettingsQuery(sql) {
   return sql.includes('minimum_notice::text AS minimum_notice')
+}
+
+function stagedScheduleMode(sql, values) {
+  const helperIndex = sql.indexOf('consultation_effective_schedule_time_zones')
+  const parameterIndex = sql.indexOf('?::boolean', helperIndex)
+  assert.ok(helperIndex >= 0)
+  assert.ok(parameterIndex >= 0)
+  const valueIndex = (sql.slice(0, parameterIndex).match(/\?/g) ?? []).length
+  return values[valueIndex]
 }
 
 function validBooking(overrides = {}) {
@@ -173,8 +189,7 @@ test('availability date summary returns distinct consultant-local dates without 
   assert.match(query, /booking_window_days/)
   assert.match(query, /minimum_notice/)
   assert.match(query, /break_minutes/)
-  assert.match(query, /consultant_schedule_periods/)
-  assert.match(query, /consultant_working_hours/)
+  assert.match(query, /consultation_effective_schedule_time_zones/)
   assert.match(query, /NOT EXISTS/)
   assert.match(query, /scheduled', 'awaiting_consultant', 'awaiting_student/)
   assert.match(query, /consultant_subjects/)
@@ -212,6 +227,9 @@ test('slot and date availability use the same candidate query while preserving s
   assert.deepEqual(dates, ['2027-01-01'])
   assert.equal(queries.length, 2)
   assert.equal(queries[0], queries[1])
+  assert.match(queries[0], /consultation_effective_schedule_time_zones/)
+  assert.match(queries[0], /effective_schedule\.time_zone/)
+  assert.match(queries[0], /true\s*\)\s+AS effective_schedule/)
 })
 
 test('availability date summary sorts local dates across a month boundary', async () => {
@@ -420,6 +438,62 @@ test('missing booking settings are returned as an explicit server configuration 
   assert.deepEqual(body, { error: 'Consultation booking settings are not initialized.' })
 })
 
+test('schedule lock contention maps PostgreSQL 55P03 to a retryable API conflict', async () => {
+  const databaseError = Object.assign(new Error('Consultant schedule is being changed.'), {
+    code: 'P2010',
+    meta: { code: '55P03' },
+  })
+  const service = new ConsultationsService({
+    async createBooking() {
+      throw databaseError
+    },
+  })
+  let mappedError
+
+  await assert.rejects(
+    service.createBooking({ id: studentId, roles: ['student'] }, validBooking()),
+    (error) => {
+      mappedError = error
+      return error.status === 409
+        && error.message === 'Consultant scheduling is temporarily busy. Please retry the request.'
+    },
+  )
+
+  let statusCode
+  let body
+  errorHandler(mappedError, {}, {
+    status(code) {
+      statusCode = code
+      return this
+    },
+    json(value) {
+      body = value
+    },
+  }, () => {})
+
+  assert.equal(statusCode, 409)
+  assert.deepEqual(body, {
+    error: 'Consultant scheduling is temporarily busy. Please retry the request.',
+  })
+})
+
+test('schedule lock error mapping leaves unrelated database errors unchanged', async () => {
+  const databaseError = Object.assign(new Error('Unexpected database failure.'), {
+    code: 'P2010',
+    meta: { code: '23505' },
+  })
+  const service = new ConsultationsService({
+    async createBooking() {
+      throw databaseError
+    },
+  })
+
+  await assert.rejects(
+    service.createBooking({ id: studentId, roles: ['student'] }, validBooking()),
+    (error) => error === databaseError,
+  )
+})
+
 test('availability endpoints share the 31-day range limit and allow the boundary', async () => {
   const calls = []
   const service = new ConsultationsService({
@@ -456,7 +530,6 @@ test('schedule changes distinguish recurring schedules from Monday-start weekly 
     time_zone: 'Africa/Addis_Ababa',
   }]
   assert.equal(scheduleChangeSchema.safeParse({ scope: 'recurring', schedule }).success, true)
-  assert.equal(scheduleChangeSchema.safeParse({ scope: 'recurring', week_start: undefined, schedule }).success, true)
   assert.equal(
     scheduleChangeSchema.safeParse({ scope: 'recurring', week_start: '2026-11-09', schedule }).success,
     false,
@@ -504,6 +577,11 @@ function createScheduleChangePrisma({
   changeBaseRevision = 0n,
   missingRequest = false,
   alreadyDecided = false,
+  proposedSchedule = [],
+  currentWorkingHours = [],
+  activationResult = false,
+  discoveredConflicts = [],
+  affectedStudents = [],
 } = {}) {
   const calls = {
     createdRequests: [],
@@ -515,9 +593,23 @@ function createScheduleChangePrisma({
     workingHoursMutations: 0,
     periodsMutated: 0,
     periodQueries: [],
+    rawQueries: [],
+    rawQueryValues: [],
   }
   const transaction = {
-    async $queryRaw() {},
+    async $queryRaw(strings, ...values) {
+      const sql = strings.join('')
+      calls.rawQueries.push(sql)
+      calls.rawQueryValues.push(values)
+      if (sql.includes('INSERT INTO public.consultation_schedule_conflicts')) {
+        return discoveredConflicts
+      }
+      if (sql.includes('public.consultation_requests')) return affectedStudents
+      if (sql.includes('activate_consultation_schedule_change')) {
+        return [{ activated: activationResult }]
+      }
+      return []
+    },
     consultantProfiles: {
       async findUnique() {
         return { active: true, schedule_revision: scheduleRevision }
@@ -538,7 +630,7 @@ function createScheduleChangePrisma({
           week_start: changeWeekStart ? new Date(`${changeWeekStart}T00:00:00.000Z`) : null,
           schedule_period_id: null,
           base_schedule_revision: changeBaseRevision,
-          proposed_schedule: [],
+          proposed_schedule: proposedSchedule,
           status: alreadyDecided ? 'approved_pending_resolution' : 'pending_admin',
         }
       },
@@ -572,7 +664,7 @@ function createScheduleChangePrisma({
     },
     consultantWorkingHours: {
       async findMany() {
-        return []
+        return currentWorkingHours
       },
       async createMany() {
         calls.workingHoursMutations += 1
@@ -683,41 +775,41 @@ test('schedule-change submission rejects an existing unresolved request', async 
   ])
 })
 
-test('schedule-change submission maps only the unresolved-request P2002 constraint', async () => {
-  const namedIndexError = Object.assign(new Error('Unique constraint failed'), {
+test('schedule-change submission maps only P2002 metadata that names the unresolved-request constraint', async () => {
+  const schedule = [{
+    iso_weekday: 1,
+    starts_local: '09:00',
+    ends_local: '12:00',
+    time_zone: 'Africa/Addis_Ababa',
+  }]
+  const submitWithError = (error) => new ConsultationsRepository(
+    createScheduleChangePrisma({ createError: error }).prisma,
+  ).submitScheduleChange(consultantId, { scope: 'recurring', schedule })
+  const p2002 = (target) => Object.assign(new Error('Unique constraint failed'), {
     code: 'P2002',
-    meta: { target: 'consultant_schedule_one_unresolved_idx' },
+    meta: { target },
   })
-  const namedIndexFixture = createScheduleChangePrisma({ createError: namedIndexError })
-  const namedIndexResult = await new ConsultationsRepository(namedIndexFixture.prisma)
-    .submitScheduleChange(consultantId, {
-      scope: 'recurring',
-      schedule: [{
-        iso_weekday: 1,
-        starts_local: '09:00',
-        ends_local: '12:00',
-        time_zone: 'Africa/Addis_Ababa',
-      }],
-    })
-  assert.deepEqual(namedIndexResult, { conflict: true })
 
-  const unrelatedError = Object.assign(new Error('Unique constraint failed'), {
-    code: 'P2002',
-    meta: { target: ['consultant_id', 'week_start'] },
-  })
-  const unrelatedFixture = createScheduleChangePrisma({ createError: unrelatedError })
-  await assert.rejects(
-    new ConsultationsRepository(unrelatedFixture.prisma).submitScheduleChange(consultantId, {
-      scope: 'recurring',
-      schedule: [{
-        iso_weekday: 1,
-        starts_local: '09:00',
-        ends_local: '12:00',
-        time_zone: 'Africa/Addis_Ababa',
-      }],
-    }),
-    (error) => error.code === 'P2002',
+  assert.deepEqual(
+    await submitWithError(p2002('consultant_schedule_one_unresolved_idx')),
+    { conflict: true },
   )
+  assert.deepEqual(
+    await submitWithError(p2002({ constraint: 'consultant_schedule_one_unresolved_idx' })),
+    { conflict: true },
+  )
+
+  for (const target of [
+    ['consultant_id'],
+    { fields: ['consultant_id'] },
+    ['consultant_id', 'week_start'],
+    { constraint: 'consultant_schedule_periods_consultant_id_week_start_key' },
+  ]) {
+    await assert.rejects(
+      submitWithError(p2002(target)),
+      (error) => error.code === 'P2002',
+    )
+  }
 })
 
 test('weekly-exception submission uses a zero revision when no period exists', async () => {
@@ -768,12 +860,34 @@ test('schedule-change submission requires an active consultant role', async () =
 })
 
 test('admin schedule decisions stage approval and reject without changing active schedules', async (context) => {
+  const currentWorkingHours = [{
+    iso_weekday: 2,
+    starts_local: new Date('1970-01-01T09:00:00.000Z'),
+    ends_local: new Date('1970-01-01T10:00:00.000Z'),
+    time_zone: 'UTC',
+  }]
+  const previousSchedule = [{
+    iso_weekday: 2,
+    starts_local: '09:00:00.000',
+    ends_local: '10:00:00.000',
+    time_zone: 'UTC',
+  }]
+  const proposedSchedule = [{
+    iso_weekday: 3,
+    starts_local: '11:00',
+    ends_local: '12:00',
+    time_zone: 'UTC',
+  }]
   for (const decision of [
     { approve: true, expected: 'approved_pending_resolution', approved: true },
     { approve: false, rejection_reason: '  Coverage needs to remain unchanged.  ', expected: 'rejected', approved: false },
   ]) {
     await context.test(decision.expected, async () => {
-      const { calls, prisma } = createScheduleChangePrisma({ scheduleRevision: 0n })
+      const { calls, prisma } = createScheduleChangePrisma({
+        scheduleRevision: 0n,
+        currentWorkingHours,
+        proposedSchedule,
+      })
       const service = new ConsultationsService(new ConsultationsRepository(prisma))
 
       const result = await service.decideScheduleChange(
@@ -796,10 +910,20 @@ test('admin schedule decisions stage approval and reject without changing active
         calls.requestUpdates[0].data.approved_at instanceof Date,
         decision.approved,
       )
+      assert.equal(calls.requestUpdates[0].data.activated_at, null)
       if (!decision.approved) {
         assert.equal(calls.requestUpdates[0].data.rejection_reason, 'Coverage needs to remain unchanged.')
       }
       assert.equal(calls.history[0].action, decision.expected)
+      assert.deepEqual(calls.history[0].previous_schedule, previousSchedule)
+      assert.deepEqual(
+        calls.history[0].next_schedule,
+        decision.approved ? proposedSchedule : previousSchedule,
+      )
+      assert.equal(
+        calls.history[0].reason,
+        decision.approved ? null : 'Coverage needs to remain unchanged.',
+      )
       assert.equal(calls.notifications[0].recipient_user_id, consultantId)
       assert.equal(calls.notifications[0].event_key, `schedule-change-decision:${requestId}`)
       assert.deepEqual(calls.notifications[0].payload, {
@@ -810,6 +934,130 @@ test('admin schedule decisions stage approval and reject without changing active
       assert.equal(calls.periodsMutated, 0)
     })
   }
+})
+
+test('approved schedules activate immediately when conflict discovery inserts no affected lineages', async () => {
+  const { calls, prisma } = createScheduleChangePrisma({ activationResult: true })
+  const result = await new ConsultationsRepository(prisma).decideScheduleChange(
+    'admin-id',
+    requestId,
+    true,
+  )
+
+  assert.equal(result.status, 'activated')
+  const discoveryIndex = calls.rawQueries.findIndex((sql) => (
+    sql.includes('consultation_effective_schedule_time_zones')
+    && sql.includes('WITH RECURSIVE')
+  ))
+  assert.ok(discoveryIndex >= 0)
+  assert.equal(calls.rawQueryValues[discoveryIndex].includes(false), true)
+  assert.equal(calls.rawQueryValues[discoveryIndex].includes(true), true)
+  assert.equal(
+    calls.rawQueries.some((sql) => sql.includes('activate_consultation_schedule_change')),
+    true,
+  )
+})
+
+test('approved schedule discovery creates one conflict for one affected lineage', async () => {
+  const conflict = {
+    id: '00000000-0000-4000-8000-000000000021',
+    session_id: sessionId,
+    original_session_id: '00000000-0000-4000-8000-000000000020',
+  }
+  const { calls, prisma } = createScheduleChangePrisma({
+    discoveredConflicts: [conflict],
+    affectedStudents: [{
+      ...conflict,
+      consultation_request_id: requestId,
+      user_id: studentId,
+    }],
+  })
+
+  const result = await new ConsultationsRepository(prisma).decideScheduleChange(
+    'admin-id',
+    requestId,
+    true,
+  )
+
+  assert.equal(result.status, 'approved_pending_resolution')
+  assert.equal(calls.notifications.length, 3)
+})
+
+test('approved schedule discovery creates one notification pair per inserted lineage', async () => {
+  const discoveredConflicts = [{
+    id: '00000000-0000-4000-8000-000000000021',
+    session_id: sessionId,
+    original_session_id: '00000000-0000-4000-8000-000000000020',
+  }, {
+    id: '00000000-0000-4000-8000-000000000023',
+    session_id: '00000000-0000-4000-8000-000000000022',
+    original_session_id: '00000000-0000-4000-8000-000000000022',
+  }]
+  const affectedStudents = discoveredConflicts.map((conflict, index) => ({
+    ...conflict,
+    consultation_request_id: `request-${index}`,
+    user_id: `student-${index}`,
+  }))
+  const { calls, prisma } = createScheduleChangePrisma({
+    discoveredConflicts,
+    affectedStudents,
+  })
+
+  const result = await new ConsultationsRepository(prisma).decideScheduleChange(
+    'admin-id',
+    requestId,
+    true,
+  )
+
+  assert.equal(result.status, 'approved_pending_resolution')
+  assert.equal(calls.notifications.length, 5)
+  assert.equal(new Set(calls.notifications.slice(1).map(({ event_key }) => event_key)).size, 4)
+  const discoveryQuery = calls.rawQueries.find((sql) => (
+    sql.includes('INSERT INTO public.consultation_schedule_conflicts')
+  ))
+  assert.ok(discoveryQuery)
+  assert.match(discoveryQuery, /DISTINCT ON \(roots\.original_session_id\)/)
+  assert.match(discoveryQuery, /ON CONFLICT DO NOTHING/)
+})
+
+test('schedule-conflict migration declares lineage uniqueness and guarded activation', () => {
+  assert.match(
+    scheduleConflictMigration,
+    /CREATE UNIQUE INDEX consultation_schedule_conflicts_one_unresolved_lineage_idx[\s\S]*?WHERE status = 'needs_replacement'/,
+  )
+  assert.match(scheduleConflictMigration, /ERRCODE = '55P03'/)
+  assert.match(scheduleConflictMigration, /pg_try_advisory_xact_lock/)
+  assert.match(scheduleConflictMigration, /conflict\.status = 'needs_replacement'/)
+  assert.match(scheduleConflictMigration, /CREATE TRIGGER consultation_conflict_activate_schedule_change/)
+  assert.match(scheduleConflictMigration, /'appointment_completed'/)
+  assert.match(scheduleConflictMigration, /status IN \('resolved', 'cancelled'\)\s+AND resolution IS NOT NULL/)
+  assert.match(scheduleConflictMigration, /request\.requested_at DESC/)
+  assert.match(scheduleConflictMigration, /IF staged_scope = 'recurring' AND NOT has_period THEN/)
+  assert.match(scheduleConflictMigration, /ELSIF staged_scope = 'weekly_exception' THEN/)
+  const sessionStateSync = scheduleConflictMigration.match(
+    /CREATE OR REPLACE FUNCTION public\.sync_consultation_session_request_state\(\)([\s\S]*?)CREATE OR REPLACE FUNCTION public\.activate_schedule_after_conflict_resolution/,
+  )?.[1]
+  assert.ok(sessionStateSync)
+  assert.match(sessionStateSync, /NEW\.status IN \('cancelled', 'completed'\)/)
+  assert.doesNotMatch(sessionStateSync, /'rescheduled'/)
+  assert.match(
+    scheduleConflictMigration,
+    /date_trunc\(\s*'week',\s*p_starts_at AT TIME ZONE configured_time_zone\s*\)::date = staged_week_start/,
+  )
+  assert.match(
+    scheduleConflictMigration,
+    /date_trunc\(\s*'week',\s*p_starts_at AT TIME ZONE period\.time_zone\s*\)/,
+  )
+  assert.match(scheduleConflictMigration, /consultation_schedule_slot_time_zones\(\s*staged_schedule/)
+
+  const recurringActivation = scheduleConflictMigration.match(
+    /IF change_row\.scope = 'recurring' THEN([\s\S]*?)ELSIF change_row\.scope = 'weekly_exception' THEN/,
+  )?.[1]
+  assert.ok(recurringActivation)
+  assert.match(recurringActivation, /DELETE FROM public\.consultant_working_hours/)
+  assert.doesNotMatch(recurringActivation, /DELETE FROM public\.consultant_schedule_periods/)
+  assert.match(scheduleConflictMigration, /ON CONFLICT \(consultant_id, week_start\)/)
+  assert.match(scheduleConflictMigration, /public\.consultation_schedule_timezone\(\)/)
 })
 
 test('stale recurring revisions stop before approval and notify the consultant', async () => {
@@ -832,6 +1080,10 @@ test('stale recurring revisions stop before approval and notify the consultant',
   assert.equal(result.reviewed_at instanceof Date, true)
   assert.equal(calls.requestUpdates.length, 1)
   assert.equal(calls.requestUpdates[0].data.status, 'stale')
+  assert.equal(calls.requestUpdates[0].data.approved_at, null)
+  assert.equal(calls.requestUpdates[0].data.activated_at, null)
+  assert.equal(calls.requestUpdates[0].data.reviewed_by, 'admin-id')
+  assert.equal(calls.requestUpdates[0].data.reviewed_at, result.reviewed_at)
   assert.equal(calls.history[0].action, 'stale')
   assert.equal(calls.notifications[0].recipient_user_id, consultantId)
   assert.deepEqual(calls.notifications[0].payload, {
@@ -861,6 +1113,10 @@ test('stale weekly-period revisions stop before approval or period activation', 
   assert.equal(result.approved_at, null)
   assert.equal(calls.requestUpdates.length, 1)
   assert.equal(calls.requestUpdates[0].data.status, 'stale')
+  assert.equal(calls.requestUpdates[0].data.approved_at, null)
+  assert.equal(calls.requestUpdates[0].data.activated_at, null)
+  assert.equal(calls.requestUpdates[0].data.reviewed_by, 'admin-id')
+  assert.equal(calls.requestUpdates[0].data.reviewed_at, result.reviewed_at)
   assert.equal(calls.history[0].action, 'stale')
   assert.equal(calls.notifications[0].recipient_user_id, consultantId)
   assert.equal(calls.periodQueries.length, 1)
@@ -1024,6 +1280,96 @@ test('schedule-change controller preserves submission and missing-request HTTP c
   assert.deepEqual(missingResponse.body, { error: 'Schedule request not found.' })
 })
 
+test('schedule-change routes return HTTP 409 for duplicate submissions and conflicting decisions', async () => {
+  const service = new ConsultationsService({
+    async submitScheduleChange() {
+      return { conflict: true }
+    },
+    async decideScheduleChange() {
+      return { conflict: true }
+    },
+  })
+  const app = createApp({
+    authService: {
+      async authenticateSession(token) {
+        const role = token === 'consultant-session' ? 'consultant'
+          : token === 'admin-session' ? 'admin'
+            : null
+        return role ? { user: { id: `${role}-id`, roles: [role] } } : null
+      },
+    },
+    config,
+    services: { consultations: service },
+  })
+
+  await withServer(app, async (baseUrl) => {
+    const submission = await fetch(
+      `${baseUrl}/api/consultations/consultant/schedule-change-requests`,
+      {
+        method: 'POST',
+        headers: authenticatedHeaders('consultant', true),
+        body: JSON.stringify({ scope: 'recurring', schedule: [] }),
+      },
+    )
+    assert.equal(submission.status, 409)
+
+    const decision = await fetch(
+      `${baseUrl}/api/consultations/admin/schedule-change-requests/${requestId}/decision`,
+      {
+        method: 'POST',
+        headers: authenticatedHeaders('admin', true),
+        body: JSON.stringify({ approve: true }),
+      },
+    )
+    assert.equal(decision.status, 409)
+  })
+})
+
+test('schedule-change routes return HTTP 403 for unauthorized consultant and admin actions', async () => {
+  const service = new ConsultationsService({
+    async submitScheduleChange() {
+      throw new Error('Unauthorized submission must not reach the service.')
+    },
+    async decideScheduleChange() {
+      throw new Error('Unauthorized decision must not reach the service.')
+    },
+  })
+  const app = createApp({
+    authService: {
+      async authenticateSession(token) {
+        const role = token === 'student-session' ? 'student'
+          : token === 'consultant-session' ? 'consultant'
+            : null
+        return role ? { user: { id: `${role}-id`, roles: [role] } } : null
+      },
+    },
+    config,
+    services: { consultations: service },
+  })
+
+  await withServer(app, async (baseUrl) => {
+    const submission = await fetch(
+      `${baseUrl}/api/consultations/consultant/schedule-change-requests`,
+      {
+        method: 'POST',
+        headers: authenticatedHeaders('student', true),
+        body: JSON.stringify({ scope: 'recurring', schedule: [] }),
+      },
+    )
+    assert.equal(submission.status, 403)
+
+    const decision = await fetch(
+      `${baseUrl}/api/consultations/admin/schedule-change-requests/${requestId}/decision`,
+      {
+        method: 'POST',
+        headers: authenticatedHeaders('consultant', true),
+        body: JSON.stringify({ approve: true }),
+      },
+    )
+    assert.equal(decision.status, 403)
+  })
+})
+
 test('schedule-conflict placement requires explicit willingness and non-overlapping availability', () => {
   const willing = {
     willing: true,
@@ -1065,10 +1411,17 @@ test('reschedule proposals accept explicit whole-minute durations without the in
     time_zone: 'America/New_York',
   })
   assert.equal(replacement.success, true)
+  assert.equal(studentRescheduleSchema.safeParse({ accept: false }).success, true)
+  assert.equal(studentRescheduleSchema.safeParse({
+    accept: false,
+    starts_at: '2027-01-01T10:07:00.000Z',
+  }).success, false)
 })
 
 test('booking locks the consultant before writing the request and session in one transaction', async () => {
   const queryOrder = []
+  let validationQuery
+  let validationValues
   const sessionRow = {
     id: sessionId,
     consultation_request_id: requestId,
@@ -1080,10 +1433,14 @@ test('booking locks the consultant before writing the request and session in one
     status: 'awaiting_consultant',
   }
   const transaction = {
-    async $queryRaw(strings) {
+    async $queryRaw(strings, ...values) {
       const sql = strings.join('?')
       queryOrder.push(sql)
       if (isBookingSettingsQuery(sql)) return [configuredBookingSettings]
+      if (sql.includes('settings.minimum_notice')) {
+        validationQuery = sql
+        validationValues = values
+      }
       if (sql.includes('AS valid')) return [{ valid: true }]
       if (sql.includes('s.duration_minutes')) return [sessionRow]
       return []
@@ -1136,6 +1493,9 @@ test('booking locks the consultant before writing the request and session in one
   assert.ok(zoneIndex > lockIndex)
   assert.ok(validationIndex > zoneIndex)
   assert.ok(workflowIndex > validationIndex)
+  assert.equal(stagedScheduleMode(validationQuery, validationValues), true)
+  assert.match(validationQuery, /effective_schedule\.time_zone = \?::text/)
+  assert.ok(validationValues.includes('America/New_York'))
 })
 
 test('accepting a schedule-conflict replacement retires its active ancestor atomically', async () => {
@@ -1166,7 +1526,11 @@ test('accepting a schedule-conflict replacement retires its active ancestor atom
         return []
       }
       if (isBookingSettingsQuery(sql)) return [configuredBookingSettings]
-      if (sql.includes('WITH RECURSIVE lineage')) return [{ session_id: sourceSession.id }]
+      if (sql.includes('WITH RECURSIVE lineage')) return [{
+        id: '00000000-0000-4000-8000-000000000013',
+        session_id: sourceSession.id,
+        schedule_change_request_id: '00000000-0000-4000-8000-000000000014',
+      }]
       if (sql.includes('AS valid')) return [{ valid: true }]
       if (sql.includes('s.duration_minutes')) {
         return [values[0] === sourceSession.id ? sourceSession : activeSession]
@@ -1209,7 +1573,7 @@ test('accepting a schedule-conflict replacement retires its active ancestor atom
     },
     consultationScheduleConflicts: {
       async updateMany({ where, data }) {
-        calls.push(`conflict:${where.session_id}:${data.status}`)
+        calls.push(`conflict:${where.session_id ?? where.id}:${data.status}:${data.resolution}`)
         return { count: 1 }
       },
     },
@@ -1228,7 +1592,7 @@ test('accepting a schedule-conflict replacement retires its active ancestor atom
 
   assert.equal(result.session.status, 'scheduled')
   assert.ok(calls.includes(`session:${sourceSession.id}:rescheduled`))
-  assert.ok(calls.includes(`conflict:${sourceSession.id}:resolved`))
+  assert.ok(calls.includes(`conflict:${sourceSession.id}:resolved:replacement_accepted`))
   assert.ok(calls.includes(`session:${sessionId}:scheduled`))
   assert.ok(calls.indexOf('lock') < calls.indexOf(`session:${sourceSession.id}:rescheduled`))
 })
@@ -1241,6 +1605,11 @@ function counterproposalAcceptanceHarness({
   history = null,
   conflictSessionId = null,
   conflictRecords = null,
+  expectedScheduleConflict = false,
+  scheduleChangeRequests = [{
+    id: scheduleChangeRequestIdA,
+    status: 'approved_pending_resolution',
+  }],
 } = {}) {
   const sourceId = counterproposalSourceId
   const defaultHistory = [{
@@ -1275,18 +1644,25 @@ function counterproposalAcceptanceHarness({
   }
   sessions.set(candidate.id, candidate)
   const defaultConflictSessionId = ancestors.find(({ id }) => id === sourceId)?.id ?? sourceId
-  const conflicts = conflictRecords ?? (conflictStatus === null
+  const rawConflicts = conflictRecords ?? (conflictStatus === null
     ? []
     : [{
       id: '00000000-0000-4000-8000-000000000007',
       session_id: conflictSessionId ?? defaultConflictSessionId,
       status: conflictStatus,
     }])
+  const conflicts = rawConflicts.map((conflict) => ({
+    original_session_id: ancestors.find(({ rescheduled_from }) => rescheduled_from === null)?.id,
+    schedule_change_request_id: scheduleChangeRequestIdA,
+    ...conflict,
+  }))
   const calls = []
+  const conflictUpdateFilters = []
   let validationValues = []
+  let validationQuery
   const transaction = {
     async $queryRaw(strings, ...values) {
-      const sql = strings.join('')
+      const sql = strings.join('?')
       if (isBookingSettingsQuery(sql)) return [configuredBookingSettings]
       if (sql.includes('pg_advisory_xact_lock')) {
         calls.push('lock')
@@ -1298,16 +1674,30 @@ function counterproposalAcceptanceHarness({
           .map(({ id, status }) => ({ session_id: id, status }))
       }
       if (sql.includes('source.status AS session_status')) {
-        return conflicts
-          .filter(({ status }) => status === 'needs_replacement')
-          .map((conflict) => ({
-            ...conflict,
-            session_status: sessions.get(conflict.session_id)?.status,
-          }))
+        return conflicts.map((conflict) => ({
+          ...conflict,
+          session_status: sessions.get(conflict.session_id)?.status,
+          schedule_change_request_status: scheduleChangeRequests.find(
+            ({ id }) => id === conflict.schedule_change_request_id,
+          )?.status,
+          schedule_change_consultant_id: consultantId,
+          lineage_original_session_id: ancestors.find(
+            ({ rescheduled_from }) => rescheduled_from === null,
+          )?.id,
+        }))
+      }
+      if (sql.includes('FROM public.consultant_schedule_change_requests AS request')) {
+        return scheduleChangeRequests.filter(
+          ({ status }) => status === 'approved_pending_resolution',
+        )
+      }
+      if (sql.includes('AS schedule_conflict_expected')) {
+        return [{ schedule_conflict_expected: expectedScheduleConflict }]
       }
       if (sql.includes('pg_timezone_names')) return [{ valid: true }]
       if (sql.includes('AS valid')) {
         validationValues = values
+        validationQuery = sql
         return [{ valid: slotValid }]
       }
       if (sql.includes('s.duration_minutes')) {
@@ -1362,11 +1752,19 @@ function counterproposalAcceptanceHarness({
     },
     consultationScheduleConflicts: {
       async updateMany({ where, data }) {
-        calls.push(`conflict:${where.session_id}:${data.status}`)
+        conflictUpdateFilters.push(where)
+        calls.push(`conflict:${where.session_id ?? where.id}:${data.status}:${data.resolution}`)
         let count = 0
         for (const conflict of conflicts) {
-          if (conflict.session_id === where.session_id && conflict.status === where.status) {
-            conflict.status = data.status
+          const matches = (!where.id || conflict.id === where.id)
+            && (!where.session_id || conflict.session_id === where.session_id)
+            && (!where.original_session_id
+              || conflict.original_session_id === where.original_session_id)
+            && (!where.schedule_change_request_id
+              || conflict.schedule_change_request_id === where.schedule_change_request_id)
+            && conflict.status === where.status
+          if (matches) {
+            Object.assign(conflict, data)
             count += 1
           }
         }
@@ -1380,7 +1778,10 @@ function counterproposalAcceptanceHarness({
       },
     },
     inAppNotifications: {
-      async createMany() { return { count: 1 } },
+      async createMany() {
+        calls.push('notification')
+        return { count: 1 }
+      },
     },
   }
   const prisma = {
@@ -1403,7 +1804,9 @@ function counterproposalAcceptanceHarness({
     candidate,
     calls,
     conflicts,
+    conflictUpdateFilters,
     getValidationValues: () => validationValues,
+    getValidationQuery: () => validationQuery,
     repository: new ConsultationsRepository(prisma),
     ancestors,
     sessions,
@@ -1412,7 +1815,26 @@ function counterproposalAcceptanceHarness({
 }
 
 test('counterproposal acceptance replaces the original booking and resolves its conflict', async () => {
-  const harness = counterproposalAcceptanceHarness()
+  const harness = counterproposalAcceptanceHarness({
+    conflictRecords: [{
+      id: '00000000-0000-4000-8000-000000000007',
+      session_id: counterproposalSourceId,
+      schedule_change_request_id: scheduleChangeRequestIdA,
+      status: 'needs_replacement',
+    }, {
+      id: '00000000-0000-4000-8000-00000000000e',
+      session_id: counterproposalSourceId,
+      schedule_change_request_id: scheduleChangeRequestIdB,
+      status: 'cancelled',
+    }],
+    scheduleChangeRequests: [{
+      id: scheduleChangeRequestIdA,
+      status: 'approved_pending_resolution',
+    }, {
+      id: scheduleChangeRequestIdB,
+      status: 'rejected',
+    }],
+  })
 
   const result = await harness.repository.consultantDecision(
     consultantId,
@@ -1423,16 +1845,79 @@ test('counterproposal acceptance replaces the original booking and resolves its 
   assert.equal(result.session.status, 'scheduled')
   assert.equal(harness.candidate.status, 'scheduled')
   assert.equal(harness.sessions.get(harness.sourceId).status, 'rescheduled')
-  assert.equal(harness.conflicts[0].status, 'resolved')
+  const acceptedConflict = harness.conflicts.find(
+    ({ id }) => id === '00000000-0000-4000-8000-000000000007',
+  )
+  const unrelatedConflict = harness.conflicts.find(
+    ({ id }) => id === '00000000-0000-4000-8000-00000000000e',
+  )
+  assert.equal(acceptedConflict.status, 'resolved')
+  assert.equal(acceptedConflict.resolution, 'replacement_accepted')
+  assert.equal(acceptedConflict.schedule_change_request_id, scheduleChangeRequestIdA)
+  assert.equal(acceptedConflict.original_session_id, harness.sourceId)
+  assert.equal(unrelatedConflict.status, 'cancelled')
+  assert.equal(unrelatedConflict.schedule_change_request_id, scheduleChangeRequestIdB)
+  assert.deepEqual(harness.conflictUpdateFilters, [{
+    id: acceptedConflict.id,
+    session_id: harness.sourceId,
+    original_session_id: harness.sourceId,
+    schedule_change_request_id: scheduleChangeRequestIdA,
+    status: 'needs_replacement',
+  }])
+  assert.equal(stagedScheduleMode(harness.getValidationQuery(), harness.getValidationValues()), true)
   assert.ok(harness.calls.includes(`session:${harness.sourceId}:rescheduled`))
-  assert.ok(harness.calls.includes(`conflict:${harness.sourceId}:resolved`))
+  assert.ok(harness.calls.includes(
+    `conflict:${harness.conflicts[0].id}:resolved:replacement_accepted`,
+  ))
   assert.ok(harness.calls.includes(`event:rescheduled:rescheduled`))
   assert.ok(harness.getValidationValues().some((value) => (
     Array.isArray(value) && value.includes(harness.sourceId)
   )))
+  assert.equal(
+    stagedScheduleMode(harness.getValidationQuery(), harness.getValidationValues()),
+    false,
+  )
 })
 
-test('counterproposal acceptance groups multiple unresolved conflicts on the same source', async () => {
+test('ordinary counterproposal acceptance retires its active ancestor without a conflict row', async () => {
+  const harness = counterproposalAcceptanceHarness({ conflictStatus: null })
+
+  const result = await harness.repository.consultantDecision(
+    consultantId,
+    sessionId,
+    { decision: 'accept' },
+  )
+
+  assert.equal(result.session.status, 'scheduled')
+  assert.equal(harness.candidate.status, 'scheduled')
+  assert.equal(harness.sessions.get(harness.sourceId).status, 'rescheduled')
+  assert.equal(harness.conflicts.length, 0)
+  assert.equal(stagedScheduleMode(harness.getValidationQuery(), harness.getValidationValues()), false)
+  assert.ok(harness.getValidationValues().some((value) => (
+    Array.isArray(value) && value.includes(harness.sourceId)
+  )))
+  assert.ok(harness.calls.includes(`event:rescheduled:rescheduled`))
+})
+
+test('counterproposal acceptance rejects a missing conflict row when the active source violates the staged schedule', async () => {
+  const harness = counterproposalAcceptanceHarness({
+    conflictStatus: null,
+    expectedScheduleConflict: true,
+  })
+
+  const result = await harness.repository.consultantDecision(
+    consultantId,
+    sessionId,
+    { decision: 'accept' },
+  )
+
+  assert.deepEqual(result, { conflict: true })
+  assert.equal(harness.candidate.status, 'awaiting_consultant')
+  assert.equal(harness.sessions.get(harness.sourceId).status, 'scheduled')
+  assert.equal(harness.calls.some((call) => call === `session:${sessionId}:scheduled`), false)
+})
+
+test('counterproposal acceptance rejects duplicate unresolved conflicts on the same source', async () => {
   const harness = counterproposalAcceptanceHarness({
     conflictRecords: [{
       id: '00000000-0000-4000-8000-000000000007',
@@ -1451,18 +1936,127 @@ test('counterproposal acceptance groups multiple unresolved conflicts on the sam
     { decision: 'accept' },
   )
 
-  assert.equal(result.session.status, 'scheduled')
-  assert.equal(harness.candidate.status, 'scheduled')
-  assert.equal(harness.sessions.get(counterproposalSourceId).status, 'rescheduled')
+  assert.deepEqual(result, { conflict: true })
+  assert.equal(harness.candidate.status, 'awaiting_consultant')
+  assert.equal(harness.sessions.get(counterproposalSourceId).status, 'scheduled')
+  assert.deepEqual(harness.conflicts.map(({ status }) => status), [
+    'needs_replacement',
+    'needs_replacement',
+  ])
+  assert.equal(harness.conflictUpdateFilters.length, 0)
+  assert.equal(harness.calls.some((call) => call.startsWith('event:')), false)
+  assert.equal(harness.calls.includes('notification'), false)
+})
+
+test('counterproposal acceptance rejects a conflict for request B when request A is staged', async () => {
+  const harness = counterproposalAcceptanceHarness({
+    conflictRecords: [{
+      id: '00000000-0000-4000-8000-000000000007',
+      session_id: counterproposalSourceId,
+      schedule_change_request_id: scheduleChangeRequestIdB,
+      status: 'needs_replacement',
+    }],
+    scheduleChangeRequests: [{
+      id: scheduleChangeRequestIdA,
+      status: 'approved_pending_resolution',
+    }, {
+      id: scheduleChangeRequestIdB,
+      status: 'rejected',
+    }],
+  })
+
+  const result = await harness.repository.consultantDecision(
+    consultantId,
+    sessionId,
+    { decision: 'accept' },
+  )
+
+  assert.deepEqual(result, { conflict: true })
+  assert.equal(harness.conflicts[0].schedule_change_request_id, scheduleChangeRequestIdB)
+  assert.equal(harness.conflicts[0].original_session_id, counterproposalSourceId)
+  assert.equal(harness.conflicts[0].status, 'needs_replacement')
+  assert.equal(harness.candidate.status, 'awaiting_consultant')
+  assert.equal(harness.sessions.get(counterproposalSourceId).status, 'scheduled')
+  assert.equal(harness.conflictUpdateFilters.length, 0)
+  assert.equal(harness.calls.some((call) => call.startsWith('event:')), false)
+  assert.equal(harness.calls.includes('notification'), false)
+})
+
+test('counterproposal acceptance rejects unresolved conflicts for different requests as ambiguous', async () => {
+  const harness = counterproposalAcceptanceHarness({
+    conflictRecords: [{
+      id: '00000000-0000-4000-8000-000000000007',
+      session_id: counterproposalSourceId,
+      schedule_change_request_id: scheduleChangeRequestIdA,
+      status: 'needs_replacement',
+    }, {
+      id: '00000000-0000-4000-8000-00000000000b',
+      session_id: counterproposalSourceId,
+      schedule_change_request_id: scheduleChangeRequestIdB,
+      status: 'needs_replacement',
+    }],
+    scheduleChangeRequests: [{
+      id: scheduleChangeRequestIdA,
+      status: 'approved_pending_resolution',
+    }, {
+      id: scheduleChangeRequestIdB,
+      status: 'rejected',
+    }],
+  })
+
+  const result = await harness.repository.consultantDecision(
+    consultantId,
+    sessionId,
+    { decision: 'accept' },
+  )
+
+  assert.deepEqual(result, { conflict: true })
   assert.deepEqual(
-    harness.conflicts.map(({ status }) => status),
-    ['resolved', 'resolved'],
+    harness.conflicts.map(({ schedule_change_request_id, status }) => ({
+      schedule_change_request_id,
+      status,
+    })),
+    [
+      { schedule_change_request_id: scheduleChangeRequestIdA, status: 'needs_replacement' },
+      { schedule_change_request_id: scheduleChangeRequestIdB, status: 'needs_replacement' },
+    ],
   )
-  assert.equal(
-    harness.calls.filter((call) => call === `session:${counterproposalSourceId}:rescheduled`).length,
-    1,
-  )
-  assert.equal(harness.sessions.get('00000000-0000-4000-8000-000000000005').status, 'declined')
+  assert.equal(harness.candidate.status, 'awaiting_consultant')
+  assert.equal(harness.sessions.get(counterproposalSourceId).status, 'scheduled')
+  assert.equal(harness.conflictUpdateFilters.length, 0)
+  assert.equal(harness.calls.some((call) => call.startsWith('event:')), false)
+  assert.equal(harness.calls.includes('notification'), false)
+})
+
+test('counterproposal acceptance rejects conflicts whose request is not approved and staged', async (context) => {
+  for (const status of ['pending_admin', 'rejected', 'activated']) {
+    await context.test(status, async () => {
+      const harness = counterproposalAcceptanceHarness({
+        conflictRecords: [{
+          id: '00000000-0000-4000-8000-000000000007',
+          session_id: counterproposalSourceId,
+          schedule_change_request_id: scheduleChangeRequestIdA,
+          status: 'needs_replacement',
+        }],
+        scheduleChangeRequests: [{ id: scheduleChangeRequestIdA, status }],
+      })
+
+      const result = await harness.repository.consultantDecision(
+        consultantId,
+        sessionId,
+        { decision: 'accept' },
+      )
+
+      assert.deepEqual(result, { conflict: true })
+      assert.equal(harness.conflicts[0].schedule_change_request_id, scheduleChangeRequestIdA)
+      assert.equal(harness.conflicts[0].status, 'needs_replacement')
+      assert.equal(harness.candidate.status, 'awaiting_consultant')
+      assert.equal(harness.sessions.get(counterproposalSourceId).status, 'scheduled')
+      assert.equal(harness.conflictUpdateFilters.length, 0)
+      assert.equal(harness.calls.some((call) => call.startsWith('event:')), false)
+      assert.equal(harness.calls.includes('notification'), false)
+    })
+  }
 })
 
 test('counterproposal acceptance rejects conflicts on different active source bookings safely', async () => {
@@ -1755,16 +2349,19 @@ test('schedule-conflict offer cannot be created without explicit student opt-in'
   assert.equal(created, false)
 })
 
-test('schedule-conflict offer respects FIFO among students available for the same slot', async () => {
+test('schedule-conflict offer respects FIFO by original booking timestamp', async () => {
   const startsAt = new Date(Date.now() + 48 * 60 * 60 * 1000)
   const endsAt = new Date(startsAt.getTime() + 60 * 60 * 1000)
   const sourceCreatedAt = new Date(Date.now() - 60 * 60 * 1000)
+  const sourceOriginalBookingAt = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000)
+  const earlierOriginalBookingAt = new Date(sourceOriginalBookingAt.getTime() - 60 * 60 * 1000)
   let created = false
   const conflict = {
     id: '00000000-0000-4000-8000-000000000007',
     session_id: sessionId,
     consultant_id: consultantId,
     status: 'needs_replacement',
+    original_booking_at: sourceOriginalBookingAt,
   }
   const preference = {
     willing: true,
@@ -1785,7 +2382,8 @@ test('schedule-conflict offer respects FIFO among students available for the sam
       async findMany() {
         return [{
           id: '00000000-0000-4000-8000-000000000006',
-          session: { created_at: new Date(sourceCreatedAt.getTime() - 1000) },
+          original_booking_at: earlierOriginalBookingAt,
+          session: { created_at: new Date(sourceCreatedAt.getTime() + 1000) },
           placement_preference: preference,
         }]
       },
@@ -1820,6 +2418,88 @@ test('schedule-conflict offer respects FIFO among students available for the sam
   })
 
   assert.deepEqual(result, { priorityConflict: true })
+  assert.equal(created, false)
+})
+
+test('schedule-conflict replacement validation applies the staged schedule', async () => {
+  const startsAt = new Date(Date.now() + 48 * 60 * 60 * 1000)
+  const conflict = {
+    id: '00000000-0000-4000-8000-000000000007',
+    session_id: sessionId,
+    consultant_id: consultantId,
+    status: 'needs_replacement',
+    original_booking_at: new Date(Date.now() - 24 * 60 * 60 * 1000),
+  }
+  let validationQuery = ''
+  let validationValues = []
+  let created = false
+  const transaction = {
+    async $queryRaw(strings, ...values) {
+      const sql = strings.join('')
+      if (sql.includes('SELECT now() AS now')) return [{ now: new Date() }]
+      if (sql.includes('WITH RECURSIVE chain')) return []
+      if (sql.includes('consultation_effective_schedule_time_zones')) {
+        validationQuery = sql
+        validationValues = values
+        return [{ valid: false }]
+      }
+      if (sql.includes('consultation_booking_settings')) {
+        return [{
+          singleton: true,
+          booking_window_days: 30,
+          minimum_notice: '12 hours',
+          break_minutes: 15,
+        }]
+      }
+      if (sql.includes('pg_timezone_names')) return [{ valid: true }]
+      return []
+    },
+    consultationScheduleConflicts: {
+      async findUnique() { return conflict },
+      async findMany() { return [] },
+    },
+    consultationSessions: {
+      async findUnique() {
+        return {
+          id: sessionId,
+          consultation_request_id: requestId,
+          status: 'scheduled',
+          starts_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        }
+      },
+      async create() {
+        created = true
+        return { id: '00000000-0000-4000-8000-000000000008' }
+      },
+    },
+    consultationScheduleConflictPreferences: {
+      async findUnique() {
+        return {
+          willing: true,
+          availability: [{
+            starts_at: new Date(startsAt.getTime() - 15 * 60 * 1000).toISOString(),
+            ends_at: new Date(startsAt.getTime() + 75 * 60 * 1000).toISOString(),
+          }],
+        }
+      },
+    },
+    consultationRequestSubjects: {
+      async findMany() { return [{ subject_id: subjectId }] },
+    },
+  }
+  const repository = new ConsultationsRepository({
+    async $transaction(callback) { return callback(transaction) },
+  })
+
+  const result = await repository.resolveScheduleConflict(consultantId, conflict.id, {
+    starts_at: startsAt,
+    ends_at: new Date(startsAt.getTime() + 60 * 60 * 1000),
+    time_zone: 'UTC',
+  })
+
+  assert.deepEqual(result, { unavailable: true })
+  assert.equal(validationQuery.includes('consultation_effective_schedule_time_zones'), true)
+  assert.equal(validationValues.includes(true), true)
   assert.equal(created, false)
 })
 
@@ -1875,6 +2555,200 @@ test('expired replacement offers decline without changing the original booking',
   assert.ok(calls.includes('refresh-workflow'))
   assert.equal(updatedWhere.id, offerId)
   assert.equal(updatedWhere.status, 'awaiting_student')
+})
+
+test('student can decline a schedule-conflict offer without proposing another slot', async () => {
+  const sourceId = '00000000-0000-4000-8000-000000000010'
+  const conflict = {
+    id: '00000000-0000-4000-8000-000000000011',
+    session_id: sourceId,
+    consultant_id: consultantId,
+    schedule_change_request_id: '00000000-0000-4000-8000-000000000012',
+    status: 'needs_replacement',
+  }
+  const sessions = new Map([
+    [sourceId, {
+      id: sourceId,
+      consultation_request_id: requestId,
+      assigned_consultant_id: consultantId,
+      status: 'scheduled',
+      starts_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      reschedule_offer_expires_at: null,
+    }],
+    [sessionId, {
+      id: sessionId,
+      consultation_request_id: requestId,
+      assigned_consultant_id: consultantId,
+      starts_at: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      ends_at: new Date(Date.now() + 49 * 60 * 60 * 1000),
+      time_zone: 'UTC',
+      status: 'awaiting_student',
+      rescheduled_from: sourceId,
+      reschedule_offer_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    }],
+  ])
+  const events = []
+  const conflictUpdates = []
+  const transaction = {
+    async $queryRaw(strings, ...values) {
+      const sql = strings.join('')
+      if (sql.includes('WITH RECURSIVE lineage(session_id')) return [conflict]
+      if (sql.includes('FROM public.consultation_sessions AS s')) {
+        return [sessions.get(values[0])]
+      }
+      if (sql.includes('SELECT consultation_request_id')) {
+        return [{ consultation_request_id: requestId }]
+      }
+      return []
+    },
+    async $executeRaw() { return 1 },
+    consultationSessions: {
+      async findUnique({ select }) {
+        if (Object.keys(select).length === 1) return { assigned_consultant_id: consultantId }
+        return sessions.get(sessionId)
+      },
+      async updateMany({ where, data }) {
+        const row = sessions.get(where.id)
+        if (!row) return { count: 0 }
+        if (where.status === 'awaiting_student' && row.status !== 'awaiting_student') {
+          return { count: 0 }
+        }
+        row.status = data.status
+        return { count: 1 }
+      },
+    },
+    consultationRequests: {
+      async findFirst() { return { id: requestId } },
+    },
+    consultationScheduleConflicts: {
+      async findUnique() { return conflict },
+      async updateMany({ where, data }) {
+        conflictUpdates.push({ where, data })
+        if (where.id === conflict.id && conflict.status === where.status) {
+          Object.assign(conflict, data)
+          return { count: 1 }
+        }
+        return { count: 0 }
+      },
+    },
+    consultationSessionEvents: {
+      async create({ data }) { events.push(data) },
+    },
+    inAppNotifications: {
+      async createMany() { return { count: 1 } },
+    },
+  }
+  const repository = new ConsultationsRepository({
+    async $transaction(callback) { return callback(transaction) },
+  })
+
+  const result = await repository.respondToReschedule(studentId, sessionId, { accept: false })
+
+  assert.deepEqual(result, { declined: true })
+  assert.equal(sessions.get(sessionId).status, 'declined')
+  assert.equal(sessions.get(sourceId).status, 'cancelled')
+  assert.equal(conflict.status, 'cancelled')
+  assert.equal(conflict.resolution, 'student_declined')
+  assert.equal(events.some(({ new_status }) => new_status === 'cancelled'), true)
+  assert.equal(conflictUpdates.some(({ data }) => data.resolution === 'student_declined'), true)
+  assert.deepEqual(
+    await repository.resolveScheduleConflict(consultantId, conflict.id, {}),
+    { conflict: true },
+  )
+})
+
+test('expired schedule-conflict offers close the appointment and cannot be re-offered', async () => {
+  const sourceId = '00000000-0000-4000-8000-000000000010'
+  const conflict = {
+    id: '00000000-0000-4000-8000-000000000011',
+    session_id: sourceId,
+    consultant_id: consultantId,
+    schedule_change_request_id: '00000000-0000-4000-8000-000000000012',
+    status: 'needs_replacement',
+  }
+  const sessions = new Map([
+    [sourceId, {
+      id: sourceId,
+      consultation_request_id: requestId,
+      assigned_consultant_id: consultantId,
+      status: 'scheduled',
+      starts_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    }],
+    [sessionId, {
+      id: sessionId,
+      consultation_request_id: requestId,
+      assigned_consultant_id: consultantId,
+      starts_at: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      ends_at: new Date(Date.now() + 49 * 60 * 60 * 1000),
+      time_zone: 'UTC',
+      status: 'awaiting_student',
+      rescheduled_from: sourceId,
+      reschedule_offer_expires_at: new Date(Date.now() - 1000),
+    }],
+  ])
+  const transaction = {
+    async $queryRaw(strings, ...values) {
+      const sql = strings.join('')
+      if (sql.includes('WITH RECURSIVE lineage(session_id')) return [conflict]
+      if (sql.includes('FROM public.consultation_sessions AS s')) {
+        return [sessions.get(values[0])]
+      }
+      if (sql.includes('SELECT consultation_request_id')) {
+        return [{ consultation_request_id: requestId }]
+      }
+      return []
+    },
+    async $executeRaw() { return 1 },
+    consultationSessions: {
+      async findUnique({ select }) {
+        if (Object.keys(select).length === 1) return { assigned_consultant_id: consultantId }
+        return sessions.get(sessionId)
+      },
+      async updateMany({ where, data }) {
+        const row = sessions.get(where.id)
+        if (!row) return { count: 0 }
+        if (where.status === 'awaiting_student' && row.status !== 'awaiting_student') {
+          return { count: 0 }
+        }
+        row.status = data.status
+        return { count: 1 }
+      },
+    },
+    consultationRequests: {
+      async findFirst() { return { id: requestId } },
+    },
+    consultationScheduleConflicts: {
+      async findUnique() { return conflict },
+      async updateMany({ where, data }) {
+        if (where.id === conflict.id && conflict.status === where.status) {
+          Object.assign(conflict, data)
+          return { count: 1 }
+        }
+        return { count: 0 }
+      },
+    },
+    consultationSessionEvents: {
+      async create() {},
+    },
+    inAppNotifications: {
+      async createMany() { return { count: 1 } },
+    },
+  }
+  const repository = new ConsultationsRepository({
+    async $transaction(callback) { return callback(transaction) },
+  })
+
+  const result = await repository.respondToReschedule(studentId, sessionId, { accept: true })
+
+  assert.deepEqual(result, { expired: true })
+  assert.equal(sessions.get(sessionId).status, 'declined')
+  assert.equal(sessions.get(sourceId).status, 'cancelled')
+  assert.equal(conflict.status, 'cancelled')
+  assert.equal(conflict.resolution, 'offer_expired')
+  assert.deepEqual(
+    await repository.resolveScheduleConflict(consultantId, conflict.id, {}),
+    { conflict: true },
+  )
 })
 
 test('consultation service enforces student identity for booking', async () => {
