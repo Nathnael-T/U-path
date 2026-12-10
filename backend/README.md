@@ -12,13 +12,125 @@ npm install
 
 ## Configuration
 
-The runtime uses `DATABASE_URL` for its PostgreSQL connection; on Neon, configure this as the pooled connection URL. Prisma migration commands use the separate `DIRECT_DATABASE_URL`, configured as Neon's direct connection URL. Also configure `FRONTEND_ORIGIN` (origin without a path) and `SESSION_SECRET` (at least 32 characters) through the deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator; do not commit it. Keep credentials private and never expose them in logs, chat, source control, or client configuration. The session cookie is HTTP-only, scoped to `/api`, and secure in production. Unsafe requests require the configured Origin and `X-CSRF-Protection: 1`.
+Runtime PostgreSQL credentials are process-specific: the API requires `API_DATABASE_URL`, the reminder worker requires `WORKER_DATABASE_URL`, and Prisma migration commands require `DIRECT_DATABASE_URL`. Do not configure `DATABASE_URL` as a production runtime fallback. Legacy scripts or tooling that still reference `DATABASE_URL` are not supported as runtime API/worker deployment credentials. Also configure `FRONTEND_ORIGIN` (origin without a path) and `SESSION_SECRET` (at least 32 characters) through the deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator; do not commit it. Keep credentials private and never expose them in logs, chat, source control, or client configuration. The session cookie is HTTP-only, scoped to `/api`, and secure in production. Unsafe requests require the configured Origin and `X-CSRF-Protection: 1`.
 
 The backend requires Node.js 24 (`engines.node` and `.node-version`); the locked Prisma packages require Node.js 20.19+, 22.12+, or 24+. Node.js 24 is selected for the deployed backend.
 
 In production the Express app trusts exactly one reverse-proxy hop for client IP resolution. This matches the expected Render proxy path; rate-limit IP keys rely on that topology. Do not expose the app through a different number of proxy hops without reviewing the trust setting. Authentication rate limits are process-local; consultant-application limits are persisted in PostgreSQL.
 
 The consultation reminder worker also accepts `SMTP_HOST`, `SMTP_PORT` (default `587`), `SMTP_SECURE` (`true` or `false`, default `false`), `SMTP_FROM`, and optionally `SMTP_USER` plus `SMTP_PASSWORD` together. SMTP settings are optional so the worker can still expire offers without a mail provider. If SMTP is missing or invalid, email jobs record a retryable failure and use bounded backoff; after the attempt limit or offer deadline they become terminal `skipped` jobs with `last_error` populated. Configure these values only in the deployment's secret/environment settings.
+
+Worker concurrency and pool controls are non-secret settings:
+
+- `REMINDER_WORKER_BATCH_SIZE` (default `10`, range `1`–`100`) limits jobs claimed per polling cycle.
+- `REMINDER_WORKER_MAX_CONCURRENT_TRANSACTIONS` (default `1`, range `1`–`10`) limits interactive reminder transactions, including SMTP delivery. The safe default is deliberately serial.
+- `REMINDER_WORKER_DATABASE_POOL_MAX` (default `5`, range `1`–`100`) supplies a `max` option to `@prisma/adapter-pg` for this worker process. Its actual propagation to `pg.Pool` has not been verified from an installed adapter source in this repository and requires runtime/package-source verification. It is separate from the HTTP API process pool. In deployments that deliberately increase concurrency, raise this pool setting together with the connection-provider's connection limit.
+
+Invalid worker settings fail startup rather than silently using unsafe concurrency.
+
+## Historical import authorization foundation
+
+The migration `20261209190000_historical_import_authorization` adds `historical_import_runs` and
+transaction-local import authorization helpers. It does not create or grant database roles.
+Apply it only through the migration owner identity.
+
+The separate provisioning script `backend/sql/provision-historical-import-roles.sql` is a
+manual DBA/operations prerequisite. It creates no passwords and must not be called by API or
+worker startup. Run it only against the intended Neon database after migration and source
+credentials are independently approved.
+
+The historical-import migration also requires `pgcrypto` functions in the `public` schema:
+`gen_random_bytes(integer)`, `digest(bytea,text)`, `dearmor(text)`, and
+`pgp_pub_encrypt(text,bytea)`.
+The migration does not install or relocate pgcrypto. A trusted database administrator must
+verify or provision it in `public` before applying the migration. If the functions are absent,
+the migration fails before creating authorization objects.
+
+| Identity | Credential purpose | Required isolation |
+|---|---|---|
+| `upath_migration_owner` | Checked-in migration execution and function/table ownership | Separate LOGIN; no API or worker use |
+| `upath_api` | HTTP API runtime | Separate `API_DATABASE_URL` LOGIN; not member of importer or reviewer roles |
+| `upath_worker` | Reminder/worker runtime | Separate `WORKER_DATABASE_URL` LOGIN; not member of importer or reviewer roles |
+| `upath_historical_importer` | Direct historical-import connection | Separate direct LOGIN; `NOINHERIT`; no reviewer or migration-owner membership |
+| `upath_import_reviewer` | Independent approval, revoke, and completion helper calls | Separate reviewer LOGIN; no importer or API/worker membership |
+| `upath_authorization_guard` | Ownership role for protected authorization tables and definer guards | NOINHERIT; no runtime login or role membership |
+
+`upath_authorization_guard` is a NOINHERIT ownership role for the protected authorization tables
+and SECURITY DEFINER authorization transitions. API, worker, importer, reviewer, and migration
+execution identities must not be members of this role. The migration owner may invoke only the
+narrow draft and registration helpers and cannot rewrite authorization rows directly.
+
+Drafts record `requested_by_session_role` as `upath_migration_owner`, and application requester
+identity is marked `not_mapped` until a protected mapping is implemented. This is database-login
+separation, not proof of two human operators sharing credentials. A dedicated migration-owner
+login and dedicated reviewer login must be operated by separate people; PostgreSQL role checks
+cannot prove human identity if credentials are shared.
+
+API and worker identities must never share the same PostgreSQL LOGIN. API and worker pooled
+connection credentials do not receive importer or reviewer helper privileges. The importer
+workflow should use a direct Neon connection rather than transaction pooling so custom
+transaction-local marker GUC values and batch state remain tied to the actual import transaction.
+
+Configure runtime credentials separately:
+
+- API startup requires `API_DATABASE_URL`.
+- Worker startup requires `WORKER_DATABASE_URL`.
+- Migrations continue to require `DIRECT_DATABASE_URL`.
+- No runtime startup code falls back to `DATABASE_URL`.
+
+Before approval, the migration owner provisions a stable target-instance identity with
+`register_historical_import_target_instance(identity, current_database())`.
+The identity must come from approved Neon project/branch metadata and must not be the
+source or application-assigned UUID. The same database name in another project or branch
+is not sufficient; authorization requires both database name and target-instance identity.
+
+Before review operations, the migration owner provisions
+`register_historical_import_reviewer(application_admin_user_id)`. The fixed
+`upath_import_reviewer` session identity is then associated with that application administrator
+through the protected mapping. Approval, revoke, and completion helpers receive no arbitrary
+application-actor UUID. API, worker, and importer identities receive no direct table privileges
+for the run, target-instance, or reviewer-mapping records.
+
+The reviewer-only approval helper generates a 32-byte cryptographically random nonce with
+`pgcrypto.gen_random_bytes(32)`, stores only its SHA-256 digest, and encrypts the original
+nonce with the active importer public key using `pgp_pub_encrypt`. It never returns the
+plaintext nonce. The migration owner registers or replaces the importer public key through
+`register_historical_import_importer_public_key(publicKeyArmor)`;
+`revoke_historical_import_importer_public_key()` disables it. Only the importer session may
+call `get_historical_import_nonce_handoff(run_id)` to retrieve ciphertext. The importer
+decrypts it outside PostgreSQL and supplies the resulting nonce to
+`begin_historical_import_run(run_id, nonce)`. The private key remains outside PostgreSQL,
+and the deployment administrator must define its secure storage and rotation process.
+
+A nonce digest is unique across runs and remains valid until the 24-hour maximum approval
+lifetime, revocation, completion, target/expiry invalidation, or public-key rotation. Public-key
+rotation expires existing approved/running authorizations rather than trying to re-encrypt or
+reuse an old handoff. Ciphertext retrieval does not rotate or consume the authorization, so
+separate resumable transactions may use the same approved run until invalidation.
+
+The importer calls `begin_historical_import_run(run_id, nonce)`. The function checks
+`session_user`, approved/revoked/completed/expiry state, target database identity, and
+the SHA-256 digest against the approved nonce digest. It sets transaction-local GUC markers with
+`set_config(..., true)`. `is_historical_import_authorized(run_id)` is read-only and checks the
+original importer session identity plus the marker and live run state. Marker GUC state is not
+session-persistent, and rollback/commit removes it.
+
+`approve_historical_import_run`, `revoke_historical_import_run`, and
+`complete_historical_import_run` require `session_user = 'upath_import_reviewer'` and an
+administrator application actor. The importer has no execute grant for these functions.
+Staging, ledger, quarantine, and release infrastructure is implemented, but no import execution,
+operational release, or scheduling-validation bypass is implemented.
+
+Stage 8.3 infrastructure now adds staging, ledger, quarantine, and operational-release
+tracking tables plus a testable source/transform/target coordinator. It does not execute an
+import or change session scheduling behavior. See
+[HISTORICAL_IMPORT_INFRASTRUCTURE.md](./docs/HISTORICAL_IMPORT_INFRASTRUCTURE.md).
+
+The effective claim limit is always the smaller of batch size and concurrent reminder transactions. With the default concurrency of one, the worker claims one job, so no claimed lease can wait behind another claimed job. The lease clock begins when the claim update sets `claimed_at`; queued or not-yet-claimed jobs do not receive a separate renewal.
+
+Only a resolved Nodemailer result whose `accepted` array explicitly contains the intended recipient is **confirmed sent**. An explicit permanent envelope-recipient rejection or a known pre-acceptance SMTP configuration/authentication failure is **confirmed not sent**. Authentication and HELO failures are retryable rather than permanent. Missing or malformed `accepted` data, recipient absence from `accepted` without an explicit rejection, empty accepted/rejected lists, connection/socket loss, timeouts, and ambiguous Nodemailer errors are **unknown**. A 5xx response code or another SMTP code alone does not make an ambiguous outcome permanent. Unknown outcomes remain retryable only until the existing attempt/deadline limits. Retrying an unknown SMTP outcome can duplicate delivery. The stable Message-ID identifies the reminder consistently but does not itself guarantee provider deduplication or exactly-once delivery.
+
+The worker pool maximum forwarding is explicit in application source, but actual `@prisma/adapter-pg` propagation to `pg.Pool` and its installed runtime behavior still require package-source/runtime verification. The API process does not use the worker-only `REMINDER_WORKER_DATABASE_POOL_MAX` setting.
 
 ## Consultation reminder background worker
 
@@ -28,13 +140,13 @@ Run reminders and offer expiry as a separate process from the HTTP API. For a Re
 npm run worker:consultation-reminders
 ```
 
-The worker requires `DATABASE_URL`; it does not require the API-only `FRONTEND_ORIGIN` or `SESSION_SECRET`. SMTP remains optional. The worker uses the Prisma PostgreSQL adapter. It polls in batches of 10, claims due work with PostgreSQL `FOR UPDATE SKIP LOCKED`, and leases claims for 120 seconds. Retries use exponential backoff with jitter, start at 30 seconds, cap at 6 hours, and stop after 8 attempts or the offer deadline. It rechecks the offer status and snapshotted deadline before sending or inserting a reminder. Offer expiry is processed independently of reminder-job timing, uses the consultant advisory lock shared with acceptance, and atomically declines the offer, releases its reserved slot, closes the related conflict/source appointment, and records the existing `offer_expired` resolution.
+The worker requires `WORKER_DATABASE_URL`; it does not require the API-only `FRONTEND_ORIGIN` or `SESSION_SECRET`. SMTP remains optional. The worker uses the Prisma PostgreSQL adapter. It polls in configurable batches (default 10), claims due work with PostgreSQL `FOR UPDATE SKIP LOCKED`, and leases claims for 120 seconds. Reminder transactions are serialized by default while SMTP is in progress so a batch cannot consume the worker pool. Retries use exponential backoff with jitter, start at 30 seconds, cap at 6 hours, and stop after 8 attempts or the offer deadline. It rechecks the offer status and snapshotted deadline before sending or inserting a reminder. Offer expiry is processed independently of reminder-job timing, uses the consultant advisory lock shared with acceptance, and atomically declines the offer, releases its reserved slot, closes the related conflict/source appointment, and records the existing `offer_expired` resolution.
 
 In-app reminders use a unique event key and are idempotent across retries. SMTP cannot guarantee exactly-once delivery if the process crashes after the mail server accepts a message but before the job completion is recorded. The worker therefore uses a stable `Message-ID`; SMTP may still deliver a duplicate after that crash window. Jobs retain their attempt count and sanitized last error, and terminal delivery failures use the existing `skipped` status. Monitor worker logs and investigate skipped email jobs when SMTP configuration or provider availability is restored. The API server does not start a reminder worker.
 
 ## Database initialization
 
-The checked-in Prisma migration history is the starting schema. Apply all six migrations in timestamp order:
+The checked-in Prisma migration history is the starting schema. Apply all migrations in timestamp order:
 
 1. `20261108124751_init`
 2. `20261108142300_consultation_database_features`
@@ -42,6 +154,10 @@ The checked-in Prisma migration history is the starting schema. Apply all six mi
 4. `20261120000000_staged_schedule_activation`
 5. `20261121120000_effective_schedule_booking_restrictions`
 6. `20261206200000_schedule_conflict_lifecycle`
+7. `20261208090000_historical_session_operational_isolation`
+8. `20261208100000_operational_conflict_activation`
+9. `20261209190000_historical_import_authorization`
+10. `20261210100000_historical_import_infrastructure`
 
 The supplemental consultation DDL is already integrated into the second migration. Do not manually apply `sql/consultations-target-schema.sql` in addition to this migration history. The current migration chain requires PostgreSQL 14 or newer.
 
@@ -49,7 +165,7 @@ The supplemental consultation DDL is already integrated into the second migratio
 
 The following sequence is only for a new, empty PostgreSQL database. It is not a Supabase cutover procedure. Do not point these target migrations at the existing Supabase database. Supabase identity, user data, educational content, and other source records require a separately approved data-preserving cutover plan.
 
-1. **Configure the backend environment.** In `backend/`, provide `DATABASE_URL` (PostgreSQL connection URL), `FRONTEND_ORIGIN` (origin without a path), and a `SESSION_SECRET` of at least 32 characters through the deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator. Keep credentials private; do not paste them into logs, chat, source control, or client configuration.
+1. **Configure the backend environment.** In `backend/`, provide `API_DATABASE_URL` for API runtime, `WORKER_DATABASE_URL` for worker runtime, `DIRECT_DATABASE_URL` for migration tooling, `FRONTEND_ORIGIN`, and a `SESSION_SECRET` of at least 32 characters through the deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator. Keep credentials private; do not paste them into logs, chat, source control, or client configuration.
 2. **Verify the target.** Through the PostgreSQL provider console or approved DBA tooling, confirm that the connection target is the intended new, empty database and that its PostgreSQL server version is 14 or later. Confirm that the role used for migrations can apply the required DDL, and provision a runtime backend role with only the privileges it needs. Do not print or share connection credentials.
 3. **Apply the checked-in migrations.** From `backend/`, run the Prisma 7 deployment command:
 
@@ -57,7 +173,7 @@ The following sequence is only for a new, empty PostgreSQL database. It is not a
    npx prisma migrate deploy
    ```
 
-   Prisma reads `prisma.config.ts` for `prisma/schema.prisma`, `prisma/migrations`, and `DIRECT_DATABASE_URL`. This applies the six checked-in migrations in timestamp order. `DATABASE_URL` remains the runtime connection and must not be used as a substitute for the direct migration URL. Do not run `prisma db push` as a substitute for the checked-in migrations, and do not manually apply `sql/consultations-target-schema.sql`; its supplemental DDL is already included in migration 2. Migration execution does not run the seed. Never apply these Neon-target migrations to the existing Supabase schema.
+   Prisma reads `prisma.config.ts` for `prisma/schema.prisma`, `prisma/migrations`, and `DIRECT_DATABASE_URL`. This applies the checked-in migrations in timestamp order. Legacy `DATABASE_URL` is not a supported runtime API/worker credential. Do not run `prisma db push` as a substitute for the checked-in migrations, and do not manually apply `sql/consultations-target-schema.sql`; its supplemental DDL is already included in the migration history. Migration execution does not run the seed. Never apply these Neon-target migrations to the existing Supabase schema.
 4. **Seed reference data explicitly.** From `backend/`, run:
 
    ```sh
@@ -101,7 +217,7 @@ Registration creates a student role only. Login issues an opaque random cookie t
 
 ## Initial administrator bootstrap
 
-After configuring and verifying that `DATABASE_URL` points to the intended initialized database, run `npm run admin:create` from `backend/` in an interactive terminal. The command prompts for the administrator's display name, email, password, and password confirmation; password input is hidden. It creates only the first administrator and refuses if an administrator or account with that normalized email already exists. It does not create a session. The success event and account ID are written to the operator's terminal output; they are not stored in a persistent application audit log.
+After configuring and verifying that `DIRECT_DATABASE_URL` points to the intended initialized database, run `npm run admin:create` from `backend/` in an interactive terminal. The command prompts for the administrator's display name, email, password, and password confirmation; password input is hidden. It creates only the first administrator and refuses if an administrator or account with that normalized email already exists. It does not create a session. The success event and account ID are written to the operator's terminal output; they are not stored in a persistent application audit log.
 
 After creation, sign in through the normal login page using the account email and password. Later administrator management belongs in the protected admin workspace; this one-time command cannot create additional administrators.
 

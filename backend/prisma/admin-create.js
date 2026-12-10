@@ -33,7 +33,7 @@ class AdministratorInputError extends Error {
 
 class AdministratorConfigurationError extends Error {
   constructor() {
-    super('DATABASE_URL is required.')
+    super('DIRECT_DATABASE_URL is required.')
     this.name = 'AdministratorConfigurationError'
   }
 }
@@ -301,7 +301,7 @@ export async function runAdminCreate({
   passwordHasher = argon2,
   clock = () => new Date(),
   args = process.argv.slice(2),
-  databaseUrl = process.env.DATABASE_URL,
+  databaseUrl = process.env.DIRECT_DATABASE_URL,
 } = {}) {
   if (args.length > 0) {
     errorOutput.write('This command does not accept command-line arguments.\n')

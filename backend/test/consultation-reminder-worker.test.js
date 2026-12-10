@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import ConsultationReminderWorker from '../src/modules/consultations/consultation-reminder-worker.js'
 import ConsultationsRepository, {
   lockConsultants,
@@ -24,6 +25,7 @@ function makeClaim(overrides = {}) {
     session_id: offerId,
     reminder_type: 'email_24h',
     attempts: 1,
+    claimed_at: now,
     deadline_at: futureDeadline,
     assigned_consultant_id: consultantId,
     ...overrides,
@@ -37,8 +39,10 @@ function makeOfferRow(state) {
     reminder_type: state.job.reminder_type,
     job_status: state.job.status,
     attempts: state.job.attempts,
+    claimed_at: state.job.claimed_at,
     deadline_at: state.job.deadline_at,
     session_status: state.sessionStatus,
+    session_operational_state: 'operational',
     reschedule_offer_expires_at: state.offerDeadline,
     assigned_consultant_id: consultantId,
     request_id: requestId,
@@ -78,6 +82,8 @@ function makeWorkerDatabase({
     notificationCalls: [],
     rawQueries: [],
     rawUpdates: [],
+    transactionOptions: [],
+    transactionActive: false,
   }
 
   const transaction = {
@@ -86,7 +92,9 @@ function makeWorkerDatabase({
       state.rawQueries.push({ sql, values })
       if (sql.includes('pg_advisory_xact_lock')) return []
       if (sql.includes('recipient.email AS recipient_email')) {
-        if (state.job.status !== 'processing' || state.job.attempts !== values.at(-1)) return []
+        if (state.job.status !== 'processing'
+          || state.job.attempts !== values[1]
+          || state.job.claimed_at?.getTime() !== values[2]?.getTime()) return []
         return [makeOfferRow(state)]
       }
       if (sql.includes('SELECT deadline_at, attempts, clock_timestamp()')) {
@@ -104,7 +112,9 @@ function makeWorkerDatabase({
       const sql = sqlText(strings)
       state.rawUpdates.push({ sql, values })
       if (sql.includes('SET status = \'sent\'')) {
-        if (state.job.status !== 'processing' || state.job.attempts !== values.at(-1)) return 0
+        if (state.job.status !== 'processing'
+          || state.job.attempts !== values[1]
+          || state.job.claimed_at?.getTime() !== values.at(-1)?.getTime()) return 0
         state.job.status = 'sent'
         state.job.sent_at = state.databaseNow
         state.job.claimed_at = null
@@ -143,8 +153,14 @@ function makeWorkerDatabase({
   }
 
   const prisma = {
-    async $transaction(callback) {
-      return callback(transaction)
+    async $transaction(callback, options) {
+      state.transactionOptions.push(options)
+      state.transactionActive = true
+      try {
+        return await callback(transaction)
+      } finally {
+        state.transactionActive = false
+      }
     },
     async $queryRaw(strings, ...values) {
       const sql = sqlText(strings)
@@ -173,7 +189,7 @@ function makeWorker(options = {}) {
       async expireRescheduleOffer() { return false },
     },
     emailProvider: options.emailProvider ?? {
-      async sendReminder() {},
+      async sendReminder() { return { deliveryOutcome: 'confirmed-sent' } },
     },
     logger: {
       info(message) { logs.push({ level: 'info', message }) },
@@ -512,6 +528,30 @@ test('expired claims are recovered with a new fencing attempt after the lease in
   assert.ok(claimQuery.sql.includes('attempts = job.attempts + 1'))
 })
 
+test('claim batch size is limited to immediate processing concurrency', async () => {
+  const defaultsDatabase = makeWorkerDatabase()
+  const defaultWorker = new ConsultationReminderWorker({
+    prisma: defaultsDatabase.prisma,
+    consultationsRepository: { async expireRescheduleOffer() { return false } },
+    emailProvider: { async sendReminder() { return { deliveryOutcome: 'confirmed-sent' } } },
+  })
+  assert.equal(defaultWorker.batchSize, 1)
+  assert.equal(defaultWorker.maxConcurrentTransactions, 1)
+
+  const clampedWorker = new ConsultationReminderWorker({
+    prisma: defaultsDatabase.prisma,
+    consultationsRepository: { async expireRescheduleOffer() { return false } },
+    emailProvider: { async sendReminder() { return { deliveryOutcome: 'confirmed-sent' } } },
+    batchSize: 10,
+    maxConcurrentTransactions: 3,
+  })
+  assert.equal(clampedWorker.batchSize, 3)
+  assert.equal(clampedWorker.claimDueJobs instanceof Function, true)
+
+  const claimed = await defaultWorker.claimDueJobs()
+  assert.deepEqual(claimed, [])
+})
+
 test('two worker instances cannot claim the same due job', async () => {
   let available = true
   const calls = []
@@ -552,6 +592,7 @@ test('a stale email worker cannot complete a claim after another attempt takes i
       async sendReminder() {
         state.job.attempts = 2
         state.job.claimed_at = new Date('2030-01-01T00:02:00.000Z')
+        return { deliveryOutcome: 'confirmed-sent' }
       },
     },
   })
@@ -565,9 +606,424 @@ test('a stale email worker cannot complete a claim after another attempt takes i
     sql.includes("SET status = 'sent'")
     && sql.includes('AND attempts =')
   )))
-  assert.ok(logs.some(({ message }) => (
+  assert.equal(logs.some(({ message }) => (
     JSON.parse(message).outcome === 'sent-but-lease-lost'
-  )))
+  )), false)
+})
+
+test('an in-app claim acquires session advisory lock before the consultant advisory lock', async () => {
+  const { worker, state } = makeWorker({
+    database: { reminderType: 'in_app_40h' },
+  })
+
+  await worker.processClaim(makeClaim({ reminder_type: 'in_app_40h' }))
+
+  const advisoryQueries = state.rawQueries.filter(({ sql }) =>
+    sql.includes('pg_advisory_xact_lock'))
+  assert.ok(advisoryQueries.length >= 2)
+  assert.match(advisoryQueries[0].sql, /642/)
+  assert.match(advisoryQueries[1].sql, /321/)
+})
+
+test('SMTP overall timeout becomes a retryable delivery failure', async () => {
+  const provider = new SmtpReminderEmailProvider({
+    host: 'smtp.example.test',
+    port: 587,
+    secure: false,
+    from: 'reminders@example.test',
+  }, () => ({
+    async sendMail() {
+      return new Promise(() => {})
+    },
+    close() {},
+  }), 5)
+  const { worker, state } = makeWorker({ emailProvider: provider })
+
+  await worker.processClaim(makeClaim())
+
+  assert.equal(state.job.status, 'pending')
+  assert.equal(state.job.sent_at, null)
+  assert.match(state.job.last_error, /ETIMEDOUT/)
+})
+
+test('worker unknown and confirmed-not-sent outcomes do not mark the claim sent', async (t) => {
+  await t.test('unknown outcome is retryable', async () => {
+    const { worker, state } = makeWorker({
+      emailProvider: {
+        async sendReminder() {
+          return { deliveryOutcome: 'unknown' }
+        },
+      },
+    })
+
+    await worker.processClaim(makeClaim())
+
+    assert.equal(state.job.status, 'pending')
+    assert.equal(state.job.sent_at, null)
+    assert.equal(state.job.claimed_at, null)
+  })
+
+  await t.test('EAUTH and EINVALIDHELO are retryable confirmed-not-sent outcomes', async () => {
+    for (const code of ['EAUTH', 'EINVALIDHELO']) {
+      const provider = new SmtpReminderEmailProvider({
+        host: 'smtp.example.test',
+        port: 587,
+        secure: false,
+        from: 'reminders@example.test',
+      }, () => ({
+        async sendMail() {
+          const error = new Error(code)
+          error.code = code
+          throw error
+        },
+        close() {},
+      }))
+      await assert.rejects(
+        () => provider.sendReminder({
+          jobId: makeClaim().id,
+          to: 'student@example.test',
+          deadlineAt: futureDeadline,
+        }),
+        (error) => (
+          error.deliveryOutcome === 'confirmed-not-sent'
+          && error.permanent === false
+        ),
+      )
+    }
+  })
+
+  await t.test('transient confirmed-not-sent provider outcome schedules retry', async () => {
+    const transient = Object.assign(new Error('authentication unavailable'), {
+      code: 'EAUTH',
+      deliveryOutcome: 'confirmed-not-sent',
+      permanent: false,
+    })
+    const { worker, state } = makeWorker({
+      emailProvider: {
+        async sendReminder() {
+          throw transient
+        },
+      },
+    })
+
+    await worker.processClaim(makeClaim())
+
+    assert.equal(state.job.status, 'pending')
+    assert.equal(state.job.sent_at, null)
+    assert.equal(state.job.claimed_at, null)
+    assert.ok(state.rawUpdates.some(({ sql }) => sql.includes("SET status = 'pending'")))
+  })
+
+  await t.test('malformed provider result is retryable and never sent', async () => {
+    const { worker, state } = makeWorker({
+      emailProvider: {
+        async sendReminder() {
+          return { result: 'not-a-supported-outcome' }
+        },
+      },
+    })
+
+    await worker.processClaim(makeClaim())
+
+    assert.equal(state.job.status, 'pending')
+    assert.equal(state.job.sent_at, null)
+    assert.equal(state.rawUpdates.filter(({ sql }) => sql.includes("SET status = 'sent'")).length, 0)
+  })
+
+  await t.test('unknown 550 provider error remains retryable', async () => {
+    const ambiguous = Object.assign(new Error('ambiguous 550'), {
+      code: 'ESOCKET',
+      deliveryOutcome: 'unknown',
+      permanent: false,
+      responseCode: 550,
+    })
+    const { worker, state } = makeWorker({
+      emailProvider: {
+        async sendReminder() {
+          throw ambiguous
+        },
+      },
+    })
+
+    await worker.processClaim(makeClaim())
+
+    assert.equal(state.job.status, 'pending')
+    assert.equal(state.job.sent_at, null)
+  })
+
+  await t.test('confirmed not sent with permanent evidence reaches terminal policy', async () => {
+    const permanent = Object.assign(new Error('recipient rejected'), {
+      code: 'SMTP_RECIPIENT_REJECTED',
+      deliveryOutcome: 'confirmed-not-sent',
+      permanent: true,
+    })
+    const { worker, state } = makeWorker({
+      emailProvider: {
+        async sendReminder() {
+          throw permanent
+        },
+      },
+    })
+
+    await worker.processClaim(makeClaim())
+
+    assert.equal(state.job.status, 'skipped')
+    assert.equal(state.job.sent_at, null)
+  })
+
+  await t.test('confirmed not sent returned by provider remains terminal', async () => {
+    const { worker, state } = makeWorker({
+      emailProvider: {
+        async sendReminder() {
+          return {
+            deliveryOutcome: 'confirmed-not-sent',
+            code: 'SMTP_RECIPIENT_REJECTED',
+            permanent: true,
+          }
+        },
+      },
+    })
+
+    await worker.processClaim(makeClaim())
+
+    assert.equal(state.job.status, 'skipped')
+    assert.equal(state.job.sent_at, null)
+  })
+
+  await t.test('late provider settlement cannot trigger a second sent update', async () => {
+    const provider = new SmtpReminderEmailProvider({
+      host: 'smtp.example.test',
+      port: 587,
+      secure: false,
+      from: 'reminders@example.test',
+    }, () => ({
+      async sendMail() {
+        return new Promise((resolve) => setTimeout(() => {
+          resolve({ accepted: ['student@example.test'] })
+        }, 20))
+      },
+      close() {},
+    }), 5)
+    const { worker, state } = makeWorker({ emailProvider: provider })
+
+    await worker.processClaim(makeClaim())
+
+    assert.equal(state.job.status, 'pending')
+    assert.equal(state.job.sent_at, null)
+    assert.equal(state.rawUpdates.filter(({ sql }) => sql.includes("SET status = 'sent'")).length, 0)
+  })
+})
+
+test('SMTP confirmed acceptance, rejection, and late-settling delivery have explicit outcomes', async (t) => {
+  await t.test('confirmed acceptance', async () => {
+    const provider = new SmtpReminderEmailProvider({
+      host: 'smtp.example.test',
+      port: 587,
+      secure: false,
+      from: 'reminders@example.test',
+    }, () => ({
+      async sendMail(message) {
+        return { accepted: [message.to], rejected: [] }
+      },
+      close() {},
+    }))
+    const result = await provider.sendReminder({
+      jobId: makeClaim().id,
+      to: 'student@example.test',
+      deadlineAt: futureDeadline,
+    })
+    assert.equal(result.deliveryOutcome, 'confirmed-sent')
+  })
+
+  await t.test('confirmed recipient rejection', async () => {
+    const provider = new SmtpReminderEmailProvider({
+      host: 'smtp.example.test',
+      port: 587,
+      secure: false,
+      from: 'reminders@example.test',
+    }, () => ({
+      async sendMail() {
+        return { accepted: [], rejected: ['student@example.test'], responseCode: 550 }
+      },
+      close() {},
+    }))
+    await assert.rejects(
+      () => provider.sendReminder({
+        jobId: makeClaim().id,
+        to: 'student@example.test',
+        deadlineAt: futureDeadline,
+      }),
+      (error) => (
+        error.deliveryOutcome === 'confirmed-not-sent'
+        && error.permanent === true
+      ),
+    )
+  })
+
+  await t.test('timeout plus late-settling delivery remains unknown', async () => {
+    const provider = new SmtpReminderEmailProvider({
+      host: 'smtp.example.test',
+      port: 587,
+      secure: false,
+      from: 'reminders@example.test',
+    }, () => ({
+      async sendMail() {
+        return new Promise((resolve) => setTimeout(() => {
+          resolve({ accepted: ['student@example.test'] })
+        }, 20))
+      },
+      close() {},
+    }), 5)
+    await assert.rejects(
+      () => provider.sendReminder({
+        jobId: makeClaim().id,
+        to: 'student@example.test',
+        deadlineAt: futureDeadline,
+      }),
+      (error) => error.deliveryOutcome === 'unknown',
+    )
+  })
+
+  await t.test('recipient missing from accepted is unknown without definitive rejection', async () => {
+    const provider = new SmtpReminderEmailProvider({
+      host: 'smtp.example.test',
+      port: 587,
+      secure: false,
+      from: 'reminders@example.test',
+    }, () => ({
+      async sendMail() {
+        return { accepted: ['someone-else@example.test'], rejected: [] }
+      },
+      close() {},
+    }))
+    await assert.rejects(
+      () => provider.sendReminder({
+        jobId: makeClaim().id,
+        to: 'student@example.test',
+        deadlineAt: futureDeadline,
+      }),
+      (error) => error.deliveryOutcome === 'unknown',
+    )
+  })
+
+  await t.test('empty or malformed accepted and rejected data is unknown', async () => {
+    for (const result of [
+      { accepted: [], rejected: [] },
+      { accepted: null, rejected: null },
+      {},
+    ]) {
+      const provider = new SmtpReminderEmailProvider({
+        host: 'smtp.example.test',
+        port: 587,
+        secure: false,
+        from: 'reminders@example.test',
+      }, () => ({
+        async sendMail() { return result },
+        close() {},
+      }))
+      await assert.rejects(
+        () => provider.sendReminder({
+          jobId: makeClaim().id,
+          to: 'student@example.test',
+          deadlineAt: futureDeadline,
+        }),
+        (error) => error.deliveryOutcome === 'unknown',
+      )
+    }
+  })
+
+  await t.test('ESOCKET and ECONNECTION remain unknown', async () => {
+    for (const code of ['ESOCKET', 'ECONNECTION']) {
+      const provider = new SmtpReminderEmailProvider({
+        host: 'smtp.example.test',
+        port: 587,
+        secure: false,
+        from: 'reminders@example.test',
+      }, () => ({
+        async sendMail() {
+          const error = new Error(code)
+          error.code = code
+          throw error
+        },
+        close() {},
+      }))
+      await assert.rejects(
+        () => provider.sendReminder({
+          jobId: makeClaim().id,
+          to: 'student@example.test',
+          deadlineAt: futureDeadline,
+        }),
+        (error) => error.deliveryOutcome === 'unknown',
+      )
+    }
+  })
+
+  await t.test('ambiguous 550 transport error remains unknown and retryable', async () => {
+    const provider = new SmtpReminderEmailProvider({
+      host: 'smtp.example.test',
+      port: 587,
+      secure: false,
+      from: 'reminders@example.test',
+    }, () => ({
+      async sendMail() {
+        const error = new Error('ambiguous transport failure')
+        error.code = 'ESOCKET'
+        error.responseCode = 550
+        throw error
+      },
+      close() {},
+    }))
+    await assert.rejects(
+      () => provider.sendReminder({
+        jobId: makeClaim().id,
+        to: 'student@example.test',
+        deadlineAt: futureDeadline,
+      }),
+      (error) => (
+        error.deliveryOutcome === 'unknown'
+        && error.permanent === false
+      ),
+    )
+  })
+
+  await t.test('EMESSAGE and EINVALIDDATA remain unknown', async () => {
+    for (const code of ['EMESSAGE', 'EINVALIDDATA']) {
+      const provider = new SmtpReminderEmailProvider({
+        host: 'smtp.example.test',
+        port: 587,
+        secure: false,
+        from: 'reminders@example.test',
+      }, () => ({
+        async sendMail() {
+          const error = new Error(code)
+          error.code = code
+          throw error
+        },
+        close() {},
+      }))
+      await assert.rejects(
+        () => provider.sendReminder({
+          jobId: makeClaim().id,
+          to: 'student@example.test',
+          deadlineAt: futureDeadline,
+        }),
+        (error) => (
+          error.deliveryOutcome === 'unknown'
+          && error.permanent === false
+        ),
+      )
+    }
+  })
+})
+
+test('conflict serialization migration includes insert update and delete policy', () => {
+  const migration = readFileSync(
+    new URL('../prisma/migrations/20261208200000_schedule_conflict_consultant_serialization/migration.sql', import.meta.url),
+    'utf8',
+  )
+  assert.match(migration, /BEFORE INSERT OR UPDATE OR DELETE/)
+  assert.match(migration, /TG_OP = 'DELETE'/)
+  assert.match(migration, /Deletion of consultation schedule conflicts is not supported/)
 })
 
 test('retry exhaustion and permanent provider errors become terminal skipped jobs', async (t) => {
@@ -629,6 +1085,53 @@ test('graceful shutdown waits for active work and prevents a new claim cycle', a
   await stopping
   assert.equal(cycles, 1)
   assert.equal(stopped, true)
+})
+
+test('stale or skipped email claims never reach the provider', async () => {
+  let sends = 0
+  const { worker, state } = makeWorker({
+    emailProvider: { async sendReminder() { sends += 1 } },
+  })
+  state.job.status = 'skipped'
+
+  await worker.processClaim(makeClaim())
+
+  assert.equal(sends, 0)
+  assert.equal(state.job.status, 'skipped')
+})
+
+test('an email claim past its database lease is skipped before delivery', async () => {
+  let sends = 0
+  const { worker, state } = makeWorker({
+    emailProvider: { async sendReminder() { sends += 1 } },
+  })
+  state.databaseNow = new Date(now.getTime() + 121_000)
+
+  await worker.processClaim(makeClaim())
+
+  assert.equal(sends, 0)
+  assert.equal(state.job.status, 'skipped')
+})
+
+test('email delivery stays inside the fenced session-lock transaction', async () => {
+  const { worker, state } = makeWorker({
+    emailProvider: {
+      async sendReminder() {
+        assert.equal(state.transactionActive, true)
+        const lockIndex = state.rawQueries.findIndex(({ sql }) => sql.includes('pg_advisory_xact_lock'))
+        const offerIndex = state.rawQueries.findIndex(({ sql }) => sql.includes('recipient.email AS recipient_email'))
+        assert.ok(lockIndex >= 0 && lockIndex < offerIndex)
+        assert.match(state.rawQueries[lockIndex].sql, /hashtextextended\(\$parameter, 642\)/)
+        return { deliveryOutcome: 'confirmed-sent' }
+      },
+    },
+  })
+
+  await worker.processClaim(makeClaim())
+
+  assert.deepEqual(state.transactionOptions.at(-1), { timeout: 60_000 })
+  assert.equal(state.job.status, 'sent')
+  assert.equal(state.transactionActive, false)
 })
 
 test('shutdown during expiry scanning stops the next reminder-job claim', async () => {

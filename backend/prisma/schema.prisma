@@ -127,6 +127,14 @@ enum ConsultationSessionStatus {
   @@map("consultation_session_status")
 }
 
+enum ConsultationSessionOperationalState {
+  operational
+  historical
+  unclassified
+
+  @@map("consultation_session_operational_state")
+}
+
 model Profiles {
   id           String   @id(map: "profiles_pkey") @db.Uuid
   display_name String?  @db.Text
@@ -177,6 +185,14 @@ model AppUsers {
   reviewedScheduleChanges         ConsultantScheduleChangeRequests[] @relation("ScheduleChangeReviewer")
   scheduleHistoryEvents           ConsultantScheduleHistory[]        @relation("ScheduleHistoryActor")
   assignedConsultantSubjects      ConsultantSubjects[]               @relation("ConsultantSubjectAssigner")
+  requestedHistoricalImports      HistoricalImportRuns[]             @relation("HistoricalImportRequester")
+  approvedHistoricalImports       HistoricalImportRuns[]             @relation("HistoricalImportApprover")
+  revokedHistoricalImports        HistoricalImportRuns[]             @relation("HistoricalImportRevoker")
+  completedHistoricalImports      HistoricalImportRuns[]             @relation("HistoricalImportCompleter")
+  reviewedImportQuarantines       ImportQuarantine[]                 @relation("ImportQuarantineResolver")
+  requestedImportReleases         ImportOperationalReleases[]        @relation("ImportReleaseRequester")
+  reviewedImportReleases          ImportOperationalReleases[]        @relation("ImportReleaseReviewer")
+  historicalImportReviewerMappings HistoricalImportReviewerMappings[]
 
   @@map("app_users")
 }
@@ -400,6 +416,7 @@ model ConsultationSessions {
   meeting_url                 String?                            @db.Text
   location                    String?                            @db.Text
   status                      ConsultationSessionStatus          @default(scheduled)
+  operational_state           ConsultationSessionOperationalState @default(unclassified)
   created_at                  DateTime                           @default(now()) @db.Timestamptz(6)
   updated_at                  DateTime                           @default(now()) @db.Timestamptz(6)
   assigned_at                 DateTime?                          @default(now()) @db.Timestamptz(6)
@@ -418,9 +435,10 @@ model ConsultationSessions {
   conflicts                   ConsultationScheduleConflicts[]
   cancellation_requests       ConsultationCancellationRequests[]
   messages                    ConsultationMessages[]
+  importOperationalReleases   ImportOperationalReleases[]
 
   @@index([consultation_request_id, starts_at], map: "consultation_sessions_request_idx")
-  @@index([assigned_consultant_id, status, created_at], map: "consultation_sessions_workflow_idx")
+  @@index([assigned_consultant_id, operational_state, status, created_at], map: "consultation_sessions_workflow_idx")
   @@map("consultation_sessions")
 }
 
@@ -693,4 +711,196 @@ model ConsultantApplicationSubjects {
 
   @@id([application_id, subject_id], map: "consultant_application_subjects_pkey")
   @@map("consultant_application_subjects")
+}
+
+model HistoricalImportRuns {
+  id                               String                      @id(map: "historical_import_runs_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source_system                    String                      @db.Text
+  source_dataset                   String                      @db.Text
+  source_snapshot_id               String                      @db.Text
+  source_snapshot_checksum         String                      @db.Text
+  source_database_identity         String?                     @db.Text
+  transformation_version           String                      @db.Text
+  target_database_identity         String                      @db.Text
+  target_instance_identity         String?                     @db.Text
+  requested_by_session_role        String                      @db.Text
+  requester_application_identity_status String                 @db.Text
+  requested_by                     String?                     @db.Uuid
+  created_by_session_role          String                      @db.Text
+  approved_by                      String?                     @db.Uuid
+  approved_at                      DateTime?                   @db.Timestamptz(6)
+  expires_at                       DateTime?                   @db.Timestamptz(6)
+  revoked_by                       String?                     @db.Uuid
+  revoked_at                       DateTime?                   @db.Timestamptz(6)
+  started_at                       DateTime?                   @db.Timestamptz(6)
+  completed_by                     String?                     @db.Uuid
+  completed_at                     DateTime?                   @db.Timestamptz(6)
+  marker_nonce_digest              String?                     @db.Text
+  nonce_encrypted_handoff          Bytes?                      @db.ByteA
+  nonce_issued_at                  DateTime?                   @db.Timestamptz(6)
+  batch_size                       Int?                        @db.Integer
+  batch_checkpoint                 String?                     @db.Text
+  failure_summary                  Json?                       @db.JsonB
+  status                           String                      @default("draft") @db.Text
+  created_at                       DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime                    @default(now()) @db.Timestamptz(6)
+  requester                        AppUsers?                   @relation("HistoricalImportRequester", fields: [requested_by], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  approver                         AppUsers?                   @relation("HistoricalImportApprover", fields: [approved_by], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  revoker                          AppUsers?                   @relation("HistoricalImportRevoker", fields: [revoked_by], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  completer                        AppUsers?                   @relation("HistoricalImportCompleter", fields: [completed_by], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  stagingRows                      ImportStagingRows[]
+  ledger                           ImportLedger[]
+  quarantines                      ImportQuarantine[]
+  operationalReleases              ImportOperationalReleases[]
+
+  @@unique([source_system, source_dataset, source_snapshot_id], map: "historical_import_runs_source_snapshot_idx")
+  @@index([status, expires_at], map: "historical_import_runs_status_expiry_idx")
+  @@map("historical_import_runs")
+}
+
+model ImportStagingRows {
+  id                         String                    @id(map: "import_staging_rows_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_id                     String                    @db.Uuid
+  source_database_identity   String                    @db.Text
+  source_table               String                    @db.Text
+  source_record_id           String                    @db.Text
+  source_record_version      String                    @default("1") @db.Text
+  entity_type                String                    @db.Text
+  source_payload             Json                      @db.JsonB
+  source_checksum            String                    @db.Text
+  deterministic_checksum     String                    @db.Text
+  parent_entity_type         String?                   @db.Text
+  parent_source_record_id    String?                   @db.Text
+  batch_id                   String?                   @db.Text
+  batch_sequence             Int?                      @db.Integer
+  validation_status          String                    @default("pending") @db.Text
+  sanitized_errors           Json                      @default(dbgenerated("'[]'::jsonb")) @db.JsonB
+  target_entity_type         String?                   @db.Text
+  target_identity            String?                   @db.Text
+  target_checksum            String?                   @db.Text
+  proposed_operational_state String?                   @db.Text
+  created_at                 DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                  @default(now()) @db.Timestamptz(6)
+  run                        HistoricalImportRuns      @relation(fields: [run_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  ledger                     ImportLedger?
+  quarantine                 ImportQuarantine?
+  operationalRelease         ImportOperationalReleases?
+
+  @@unique([source_database_identity, source_table, source_record_id, source_record_version], map: "import_staging_rows_source_identity_idx")
+  @@index([run_id, validation_status, batch_id, batch_sequence], map: "import_staging_rows_run_status_idx")
+  @@index([run_id, parent_entity_type, parent_source_record_id], map: "import_staging_rows_parent_idx")
+  @@map("import_staging_rows")
+}
+
+model ImportLedger {
+  id                String               @id(map: "import_ledger_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_id            String               @db.Uuid
+  staging_row_id    String               @unique(map: "import_ledger_staging_row_idx") @db.Uuid
+  source_database_identity String         @db.Text
+  source_table      String               @db.Text
+  entity_type       String               @db.Text
+  source_record_id  String               @db.Text
+  source_checksum   String               @db.Text
+  target_table      String               @db.Text
+  target_identity   String?              @db.Text
+  target_checksum   String?              @db.Text
+  status            String               @default("claimed") @db.Text
+  attempt_count     Int                  @default(1) @db.Integer
+  batch_id          String?              @db.Text
+  imported_at       DateTime?            @db.Timestamptz(6)
+  verified_at       DateTime?            @db.Timestamptz(6)
+  sanitized_error   Json?                @db.JsonB
+  created_at        DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime             @default(now()) @db.Timestamptz(6)
+  run               HistoricalImportRuns @relation(fields: [run_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  stagingRow        ImportStagingRows    @relation(fields: [staging_row_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([source_database_identity, source_table, source_record_id], map: "import_ledger_source_identity_idx")
+  @@unique([target_table, target_identity], map: "import_ledger_target_identity_idx")
+  @@index([run_id, status, batch_id], map: "import_ledger_status_idx")
+  @@map("import_ledger")
+}
+
+model ImportQuarantine {
+  id                            String                    @id(map: "import_quarantine_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_id                        String                    @db.Uuid
+  staging_row_id                String                    @unique(map: "import_quarantine_staging_row_idx") @db.Uuid
+  source_table                  String                    @db.Text
+  source_record_id              String                    @db.Text
+  source_checksum               String                    @db.Text
+  reason_code                   String                    @db.Text
+  sanitized_detail              Json                      @default(dbgenerated("'{}'::jsonb")) @db.JsonB
+  status                        String                    @default("pending") @db.Text
+  resolved_by_session_role      String?                   @db.Text
+  resolved_by_application_user_id String?                 @db.Uuid
+  resolved_at                   DateTime?                 @db.Timestamptz(6)
+  resolution_note               String?                   @db.Text
+  created_at                    DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at                    DateTime                  @default(now()) @db.Timestamptz(6)
+  run                           HistoricalImportRuns      @relation(fields: [run_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  stagingRow                    ImportStagingRows         @relation(fields: [staging_row_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  resolver                      AppUsers?                 @relation("ImportQuarantineResolver", fields: [resolved_by_application_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([run_id, status, created_at], map: "import_quarantine_run_status_idx")
+  @@map("import_quarantine")
+}
+
+model ImportOperationalReleases {
+  id                              String                    @id(map: "import_operational_releases_pkey") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_id                          String                    @db.Uuid
+  staging_row_id                  String                    @unique(map: "import_operational_releases_staging_row_idx") @db.Uuid
+  target_session_id               String?                   @db.Uuid
+  requested_by_session_role       String                    @db.Text
+  requested_by_application_user_id String?                  @db.Uuid
+  reviewer_session_role           String?                   @db.Text
+  reviewed_by_application_user_id String?                   @db.Uuid
+  status                          String                    @default("pending") @db.Text
+  release_checksum                String?                   @db.Text
+  requested_at                    DateTime                  @default(now()) @db.Timestamptz(6)
+  approved_at                     DateTime?                 @db.Timestamptz(6)
+  revoked_at                      DateTime?                 @db.Timestamptz(6)
+  activated_at                    DateTime?                 @db.Timestamptz(6)
+  audit_detail                    Json                      @default(dbgenerated("'{}'::jsonb")) @db.JsonB
+  created_at                      DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at                      DateTime                  @default(now()) @db.Timestamptz(6)
+  run                             HistoricalImportRuns      @relation(fields: [run_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  stagingRow                      ImportStagingRows         @relation(fields: [staging_row_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  targetSession                   ConsultationSessions?     @relation(fields: [target_session_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  requester                       AppUsers?                 @relation("ImportReleaseRequester", fields: [requested_by_application_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reviewer                        AppUsers?                 @relation("ImportReleaseReviewer", fields: [reviewed_by_application_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([run_id, status, requested_at], map: "import_operational_releases_run_status_idx")
+  @@map("import_operational_releases")
+}
+
+model HistoricalImportTargetInstances {
+  target_instance_identity String   @id @db.Text
+  target_database_name     String   @db.Text
+  active                   Boolean  @default(true)
+  provisioned_by_session_role String @db.Text
+  provisioned_at           DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("historical_import_target_instances")
+}
+
+model HistoricalImportReviewerMappings {
+  reviewer_session_role     String   @id @db.Text
+  application_admin_user_id String   @db.Uuid
+  active                    Boolean  @default(true)
+  mapped_by_session_role    String   @db.Text
+  mapped_at                 DateTime @default(now()) @db.Timestamptz(6)
+  applicationAdmin          AppUsers @relation(fields: [application_admin_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@map("historical_import_reviewer_mappings")
+}
+
+model HistoricalImportImporterPublicKeys {
+  importer_session_role        String   @id @db.Text
+  public_key_armor             String   @db.Text
+  active                       Boolean  @default(true)
+  registered_by_session_role   String   @db.Text
+  registered_at                DateTime @default(now()) @db.Timestamptz(6)
+  revoked_at                   DateTime? @db.Timestamptz(6)
+
+  @@map("historical_import_importer_public_keys")
 }

@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { isApiConfigured } from './lib/api'
 import { AuthPage, modes } from './components/AuthPage'

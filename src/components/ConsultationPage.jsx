@@ -54,7 +54,7 @@ function ConsultationPage() {
       fetchAllPages('/api/consultations/requests', 'requests'),
       fetchAllPages('/api/consultations/sessions', 'sessions'),
     ])
-    const scheduledSessions = sessionRows.filter((session) => session.status === 'scheduled')
+    const scheduledSessions = sessionRows.filter((session) => session.operational_state === 'operational' && session.status === 'scheduled')
     const cancellationRows = await Promise.all(scheduledSessions.map(async (session) => {
       const cancellations = await fetchAllPages(
         `/api/consultations/sessions/${session.id}/cancellations`,
@@ -212,7 +212,7 @@ function ConsultationPage() {
     }
     let alive = true
     const proposals = requests.flatMap((request) => (request.consultation_sessions || [])
-      .filter((session) => session.status === 'awaiting_student')
+      .filter((session) => session.operational_state === 'operational' && session.status === 'awaiting_student')
       .map((session) => ({ request, session })))
     Promise.all(proposals.map(async ({ request, session }) => {
       const subjectIds = (request.consultation_request_subjects || []).map((row) => row.subject_id)
@@ -548,11 +548,12 @@ function ConsultationPage() {
               <div className="mt-3 space-y-3">{(request.consultation_sessions || []).map((session) => <article key={session.id} className="rounded-xl border border-[var(--color-border)] bg-white p-3 text-sm">
                 <p className="font-medium text-[var(--color-ink)]">{formatSlot(session, language)} · {sessionDuration(session)} {t('booking.minutes')} · {session.time_zone}</p>
                 <p className="mt-1 text-[var(--color-muted)]">{t('booking.sessionStatus', { status: t(`session.status.${session.status}`) || session.status.replaceAll('_', ' ') })}</p>
-                {session.status === 'awaiting_student' && <div className="mt-3 flex flex-col items-start gap-2">
+                {session.operational_state === 'historical' && <p className="mt-2 text-xs font-semibold text-[var(--color-muted)]">Historical record · read only</p>}
+                {session.operational_state === 'operational' && session.status === 'awaiting_student' && <div className="mt-3 flex flex-col items-start gap-2">
                   <Button type="button" className="min-h-10 px-4 py-2 text-xs" disabled={busy} onClick={() => acceptProposal(session.id)}>{t('booking.acceptProposal')}</Button>
                   {(proposalSlots[session.id] || []).map((slot) => <Button key={slot.starts_at} type="button" variant="secondary" className="min-h-10 rounded-xl px-3 py-2 text-start text-xs" disabled={busy} onClick={() => chooseAnotherTime(session, slot)}>{t('booking.chooseAnother', { time: `${formatSlot(slot, language)} · ${sessionDuration(slot)} ${t('booking.minutes')} · ${slot.time_zone}` })}</Button>)}
                 </div>}
-                {session.status === 'scheduled' && <div className="mt-3 flex flex-wrap gap-2">
+                {session.operational_state === 'operational' && session.status === 'scheduled' && <div className="mt-3 flex flex-wrap gap-2">
                   <Button type="button" variant="secondary" className="min-h-10 px-4 py-2 text-xs" disabled={busy} onClick={() => requestCancel(session.id)}>{t('booking.requestCancellation')}</Button>
                   {(session.consultation_cancellation_requests || []).filter((item) => item.status === 'pending' && item.requested_by !== user?.id).map((item) => <div key={item.id} className="flex flex-wrap gap-2">
                     <Button type="button" className="min-h-10 px-4 py-2 text-xs" disabled={busy} onClick={() => decideCancel(item.id, true)}>{t('booking.approveCancellation')}</Button>

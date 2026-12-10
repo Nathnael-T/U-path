@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseEnvironment } from '../src/config/env.js'
+import { parseEnvironment, parseWorkerEnvironment } from '../src/config/env.js'
 
 const requiredEnvironment = {
-  DATABASE_URL: 'postgresql://test:test@127.0.0.1:5432/test',
+  API_DATABASE_URL: 'postgresql://api:test@127.0.0.1:5432/test',
+  WORKER_DATABASE_URL: 'postgresql://worker:test@127.0.0.1:5432/test',
   FRONTEND_ORIGIN: 'https://frontend.example.test',
   SESSION_SECRET: 'test-secret-with-more-than-thirty-two-characters',
 }
@@ -34,10 +35,10 @@ test('invalid configuration fails with a generic message', () => {
   assert.throws(
     () => parseEnvironment({
       ...requiredEnvironment,
-      DATABASE_URL: 'not-a-database-url',
+      API_DATABASE_URL: 'not-a-database-url',
     }),
     {
-      message: 'Invalid environment configuration. Check the required backend environment variables.',
+      message: 'Invalid environment configuration. Check API_DATABASE_URL and the required backend environment variables.',
     },
   )
 
@@ -47,8 +48,30 @@ test('invalid configuration fails with a generic message', () => {
       SESSION_SECRET: 'short',
     }),
     {
-      message: 'Invalid environment configuration. Check the required backend environment variables.',
+      message: 'Invalid environment configuration. Check API_DATABASE_URL and the required backend environment variables.',
     },
+  )
+})
+
+test('API and worker database identities cannot silently share a credential', () => {
+  assert.throws(
+    () => parseEnvironment({
+      FRONTEND_ORIGIN: requiredEnvironment.FRONTEND_ORIGIN,
+      SESSION_SECRET: requiredEnvironment.SESSION_SECRET,
+    }),
+    /API_DATABASE_URL/,
+  )
+  assert.throws(
+    () => parseWorkerEnvironment({}),
+    /WORKER_DATABASE_URL/,
+  )
+  assert.equal(
+    parseEnvironment(requiredEnvironment).databaseUrl,
+    requiredEnvironment.API_DATABASE_URL,
+  )
+  assert.equal(
+    parseWorkerEnvironment(requiredEnvironment).databaseUrl,
+    requiredEnvironment.WORKER_DATABASE_URL,
   )
 })
 

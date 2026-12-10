@@ -53,7 +53,7 @@ function ConsultantDashboardPage() {
         fetchAllPages('/api/consultations/sessions', 'sessions'),
         fetchAllPages('/api/consultations/consultant/schedule-conflicts', 'conflicts', { status: 'needs_replacement' }),
       ])
-      const scheduledSessions = sessionRows.filter((session) => session.status === 'scheduled')
+      const scheduledSessions = sessionRows.filter((session) => session.operational_state === 'operational' && session.status === 'scheduled')
       const cancellations = await Promise.all(scheduledSessions.map(async (session) => [
         session.id,
         await fetchAllPages(`/api/consultations/sessions/${session.id}/cancellations`, 'cancellations', { status: 'pending' }),
@@ -186,7 +186,8 @@ function SessionCard({ session, language, t, onAction, now }) {
   const safeMeetingUrl = /^https:\/\//i.test(session.meeting_url || '') ? session.meeting_url : null
   const hasConflict = session.consultation_schedule_conflicts?.some((conflict) => conflict.status === 'needs_replacement')
   const nextActionKey = getConsultantSessionNextActionKey(session, now)
-  const sessionStatusLabel = t(`consultant.workflow.status.${session.status}`) || session.status.replaceAll('_', ' ')
+  const sessionStatusLabel = `${session.operational_state === 'historical' ? 'Historical · ' : ''}${t(`consultant.workflow.status.${session.status}`) || session.status.replaceAll('_', ' ')}`
+  const isOperational = session.operational_state === 'operational'
 
   const perform = async (name, values) => {
     if (busy) return
@@ -211,8 +212,8 @@ function SessionCard({ session, language, t, onAction, now }) {
     <p className="mt-3 break-words text-sm text-[var(--color-muted)]">{t('consultant.workflow.request')}: {session.consultation_requests?.topic} · {t('consultant.workflow.subjects')}: {(session.consultation_requests?.consultation_request_subjects || []).map((item) => item.subject_id).join(', ') || t('consultant.workflow.unmapped')}</p>
     <Feedback variant={nextActionKey === 'consultant.workflow.next.none' || nextActionKey === 'consultant.workflow.next.wait' || nextActionKey === 'consultant.workflow.next.waitCancellation' || nextActionKey === 'consultant.workflow.next.upcoming' ? 'info' : 'warning'} className="mt-4"><strong>{t('consultant.workflow.next')}:</strong> {t(nextActionKey)}</Feedback>
 
-    {session.status === 'awaiting_consultant' && <div className="mt-4 flex flex-wrap gap-2"><Button type="button" disabled={busy} className="min-h-10 px-4 py-2 text-sm" onClick={() => perform('decision', { decision: 'accept' })}>{t('consultant.workflow.action.accept')}</Button><Button type="button" disabled={busy} variant="secondary" className="min-h-10 px-4 py-2 text-sm" onClick={() => perform('decision', { decision: 'decline' })}>{t('consultant.workflow.action.decline')}</Button></div>}
-    {(session.status === 'awaiting_consultant' || session.status === 'scheduled' || hasConflict) && <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    {isOperational && session.status === 'awaiting_consultant' && <div className="mt-4 flex flex-wrap gap-2"><Button type="button" disabled={busy} className="min-h-10 px-4 py-2 text-sm" onClick={() => perform('decision', { decision: 'accept' })}>{t('consultant.workflow.action.accept')}</Button><Button type="button" disabled={busy} variant="secondary" className="min-h-10 px-4 py-2 text-sm" onClick={() => perform('decision', { decision: 'decline' })}>{t('consultant.workflow.action.decline')}</Button></div>}
+    {isOperational && (session.status === 'awaiting_consultant' || session.status === 'scheduled' || hasConflict) && <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <Field label={t('consultant.workflow.action.newStart')} type="datetime-local" value={propose.starts} onChange={(value) => setPropose((current) => ({ ...current, starts: value }))} />
       <Field label={t('consultant.workflow.action.newEnd')} type="datetime-local" value={propose.ends} onChange={(value) => setPropose((current) => ({ ...current, ends: value }))} />
       <Field label={t('consultant.workflow.action.timeZone')} value={propose.timeZone} onChange={(value) => setPropose((current) => ({ ...current, timeZone: value }))} />
@@ -236,8 +237,8 @@ function SessionCard({ session, language, t, onAction, now }) {
       }}>{hasConflict ? t('consultant.workflow.action.proposeConflict') : t('consultant.workflow.action.propose')}</Button>
     </div>}
 
-    {session.status === 'scheduled' && <div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="secondary" disabled={busy} className="min-h-10 px-4 py-2 text-sm" onClick={() => perform('cancel')}>{t('consultant.workflow.action.cancel')}</Button>{Date.parse(session.ends_at) <= now && <Button type="button" disabled={busy} className="min-h-10 px-4 py-2 text-sm" onClick={() => perform('complete')}>{t('consultant.workflow.action.complete')}</Button>}</div>}
-    {(session.consultation_cancellation_requests || []).filter((item) => item.status === 'pending').map((item) => <div key={item.id} className="mt-3 flex flex-wrap gap-2"><Button type="button" disabled={busy || item.requested_by === session.assigned_consultant_id} className="min-h-10 px-4 py-2 text-xs" onClick={() => perform('cancellation-response', { id: item.id, approve: true })}>{t('consultant.workflow.action.approveCancellation')}</Button><Button type="button" variant="secondary" disabled={busy || item.requested_by === session.assigned_consultant_id} className="min-h-10 px-4 py-2 text-xs" onClick={() => perform('cancellation-response', { id: item.id, approve: false })}>{t('consultant.workflow.action.declineCancellation')}</Button></div>)}
+    {isOperational && session.status === 'scheduled' && <div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="secondary" disabled={busy} className="min-h-10 px-4 py-2 text-sm" onClick={() => perform('cancel')}>{t('consultant.workflow.action.cancel')}</Button>{Date.parse(session.ends_at) <= now && <Button type="button" disabled={busy} className="min-h-10 px-4 py-2 text-sm" onClick={() => perform('complete')}>{t('consultant.workflow.action.complete')}</Button>}</div>}
+    {isOperational && (session.consultation_cancellation_requests || []).filter((item) => item.status === 'pending').map((item) => <div key={item.id} className="mt-3 flex flex-wrap gap-2"><Button type="button" disabled={busy || item.requested_by === session.assigned_consultant_id} className="min-h-10 px-4 py-2 text-xs" onClick={() => perform('cancellation-response', { id: item.id, approve: true })}>{t('consultant.workflow.action.approveCancellation')}</Button><Button type="button" variant="secondary" disabled={busy || item.requested_by === session.assigned_consultant_id} className="min-h-10 px-4 py-2 text-xs" onClick={() => perform('cancellation-response', { id: item.id, approve: false })}>{t('consultant.workflow.action.declineCancellation')}</Button></div>)}
     {error && <Feedback role="alert" variant="error" className="mt-3">{t(error)}</Feedback>}
   </Card>
 }

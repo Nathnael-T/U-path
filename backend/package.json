@@ -10,6 +10,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "worker:consultation-reminders": "node src/workers/consultation-reminders.js",
+    "historical-import:dry-run": "node src/workers/historical-import-dry-run.js",
     "test": "node --test",
     "admin:create": "node prisma/admin-create.js"
   },

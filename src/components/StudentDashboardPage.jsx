@@ -148,10 +148,10 @@ function StudentSessions({ sessions, language, t }) {
       const start = formatStudentSessionDateTime(session.starts_at, session.time_zone, language)
       const end = formatStudentSessionDateTime(session.ends_at, session.time_zone, language, { timeStyle: 'short' })
       const duration = Math.round((Date.parse(session.ends_at) - Date.parse(session.starts_at)) / 60_000)
-      const meetingUrl = /^https:\/\//i.test(session.meeting_url || '') ? session.meeting_url : null
+      const meetingUrl = session.operational_state === 'operational' && /^https:\/\//i.test(session.meeting_url || '') ? session.meeting_url : null
       return <li key={session.id} className="rounded-lg border border-[var(--color-border)] bg-white p-2.5">
         <p className="font-medium text-slate-800">{t('session.student.time', { start, end })}</p>
-        <p className="mt-1 text-xs text-slate-600">{t(`session.status.${session.status}`)} · {duration} minutes · {session.time_zone}</p>
+        <p className="mt-1 text-xs text-slate-600">{session.operational_state === 'historical' ? 'Historical · read only · ' : ''}{t(`session.status.${session.status}`)} · {duration} minutes · {session.time_zone}</p>
         {meetingUrl && <a href={meetingUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block break-all text-xs font-semibold text-[var(--color-forest)] underline underline-offset-2">{t('session.meeting')}</a>}
         {session.location && <p className="mt-1 text-xs text-slate-600">{t('session.location')}: {session.location}</p>}
       </li>

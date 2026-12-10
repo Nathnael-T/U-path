@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiRequest, fetchAllPages } from '../lib/api'
 import { formatSessionDateTime } from '../lib/sessionTime'
 import { getZonedDateKey } from '../lib/consultationAvailability'
+import { groupAdminConsultationConflicts } from '../lib/adminConsultationConflictGroups'
 import { useLanguage } from '../context/LanguageContext'
 import { Button, Card, EmptyState, Feedback, LoadingState } from './UiPrimitives'
 
@@ -149,6 +150,7 @@ function ConsultationAdminWorkspace() {
     && (filterStatus === 'all' || session.status === filterStatus)
     && (filterRequestStatus === 'all' || (session.consultation_requests?.workflow_status || session.consultation_requests?.status) === filterRequestStatus)
     && (!filterDate || getZonedDateKey(session.starts_at, session.time_zone) === filterDate))
+  const conflictGroups = groupAdminConsultationConflicts(conflicts)
   const filteredRequests = requests.filter((request) => (filterRequestStatus === 'all' || (request.workflow_status || request.status) === filterRequestStatus)
     && (filterConsultant === 'all' || (request.sessions || []).some((session) => session.assigned_consultant_id === filterConsultant)))
   const workloadSessions = sessions.filter((session) => filterConsultant === 'all' || session.assigned_consultant_id === filterConsultant)
@@ -237,9 +239,9 @@ function ConsultationAdminWorkspace() {
         : <div className="space-y-5" aria-busy={loading || busy}>
           <section aria-label={t('admin.workspace.workload.title')} className="grid gap-3 sm:grid-cols-3">
             {[
-              ['awaitingConsultant', workloadSessions.filter((session) => session.status === 'awaiting_consultant').length],
-              ['awaitingStudent', workloadSessions.filter((session) => session.status === 'awaiting_student').length],
-              ['scheduled', workloadSessions.filter((session) => session.status === 'scheduled').length],
+              ['awaitingConsultant', workloadSessions.filter((session) => session.operational_state === 'operational' && session.status === 'awaiting_consultant').length],
+              ['awaitingStudent', workloadSessions.filter((session) => session.operational_state === 'operational' && session.status === 'awaiting_student').length],
+              ['scheduled', workloadSessions.filter((session) => session.operational_state === 'operational' && session.status === 'scheduled').length],
             ].map(([key, count]) => <Card key={key}><p className="text-sm text-[var(--color-muted)]">{t(`admin.workspace.workload.${key}`)}</p><p className="mt-1 text-2xl font-semibold text-[var(--color-ink)]">{count}</p></Card>)}
           </section>
           <div className="grid gap-4 xl:grid-cols-2">
@@ -274,8 +276,13 @@ function ConsultationAdminWorkspace() {
 
           <Card>
             <h3 className="font-serif text-xl font-semibold text-[var(--color-ink)]">{t('admin.workspace.conflicts.title')}</h3>
-            {conflicts.length === 0 ? <EmptyState className="mt-3" title={t('admin.workspace.conflicts.empty')} /> : <ul className="mt-3 space-y-3">{conflicts.map((conflict) => <li key={conflict.id} className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm">
+            <h4 className="mt-3 font-semibold text-[var(--color-ink)]">Operational conflicts · live scheduling attention</h4>
+            {conflictGroups.operational.length === 0 ? <EmptyState className="mt-2" title="No operational conflicts need attention." /> : <ul className="mt-2 space-y-3">{conflictGroups.operational.map((conflict) => <li key={conflict.id} className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm">
               <p className="break-words"><strong>{consultantNames.get(conflict.consultant_id) || t('admin.workspace.consultantFallback')}</strong> · {conflict.consultation_sessions?.consultation_requests?.topic}</p><p className="mt-1 leading-6 text-[var(--color-muted)]">{formatAdminSession(conflict.consultation_sessions, language, t)}</p><p className="mt-2 text-xs font-medium">{t('admin.workspace.conflicts.next')}</p>
+            </li>)}</ul>}
+            <h4 className="mt-5 font-semibold text-[var(--color-ink)]">Historical evidence · read only</h4>
+            {conflictGroups.history.length === 0 ? <EmptyState className="mt-2" title="No historical or unclassified conflicts." /> : <ul className="mt-2 space-y-3">{conflictGroups.history.map((conflict) => <li key={conflict.id} className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4 text-sm">
+              <p className="break-words"><strong>{consultantNames.get(conflict.consultant_id) || t('admin.workspace.consultantFallback')}</strong> · {conflict.consultation_sessions?.consultation_requests?.topic}</p><p className="mt-1 text-xs font-semibold">{conflict.session?.operational_state || 'unclassified'} · read only</p><p className="mt-1 leading-6 text-[var(--color-muted)]">{formatAdminSession(conflict.consultation_sessions, language, t)}</p>
             </li>)}</ul>}
           </Card>
 
@@ -290,7 +297,7 @@ function ConsultationAdminWorkspace() {
             <p className="mt-3 text-xs leading-5 text-[var(--color-muted)]">{t('admin.workspace.timeZoneNote')}</p>
             {filteredSessions.length === 0 ? <EmptyState className="mt-4" title={t('admin.workspace.noMatches')} /> : <ul className="mt-4 divide-y divide-[var(--color-border)]">{filteredSessions.map((session) => <li key={session.id} className="flex min-w-0 flex-col gap-2 py-4 text-sm sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0"><p className="break-words font-semibold text-[var(--color-ink)]">{session.consultation_requests?.topic || t('consultation.topic')}</p><p className="mt-1 break-words text-xs text-[var(--color-muted)]">{session.consultation_requests?.account_name} · {consultantNames.get(session.assigned_consultant_id) || t('admin.workspace.consultantFallback')}</p></div>
-              <div className="min-w-0 sm:max-w-[55%] sm:text-end"><span className="inline-flex rounded-full bg-[var(--color-forest-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-forest)]">{statusLabel(session.status)}</span><p className="mt-2 break-words text-[var(--color-muted)]">{formatAdminSession(session, language, t)}</p></div>
+              <div className="min-w-0 sm:max-w-[55%] sm:text-end"><span className="inline-flex rounded-full bg-[var(--color-forest-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-forest)]">{statusLabel(session.status)}</span><p className="mt-1 text-xs font-semibold text-[var(--color-muted)]">{session.operational_state || 'unclassified'}</p><p className="mt-2 break-words text-[var(--color-muted)]">{formatAdminSession(session, language, t)}</p></div>
             </li>)}</ul>}
           </Card>
           <Card>

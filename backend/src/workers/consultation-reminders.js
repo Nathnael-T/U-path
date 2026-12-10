@@ -6,13 +6,17 @@ import ConsultationReminderWorker from '../modules/consultations/consultation-re
 import SmtpReminderEmailProvider from '../modules/consultations/smtp-reminder-email-provider.js'
 
 const config = loadWorkerEnvironment()
-const prisma = createPrismaClient(config.databaseUrl)
+const prisma = createPrismaClient(config.databaseUrl, {
+  poolMaximum: config.databasePoolMaximum,
+})
 const consultationsRepository = new ConsultationsRepository(prisma)
 const emailProvider = new SmtpReminderEmailProvider(config.smtp)
 const worker = new ConsultationReminderWorker({
   prisma,
   consultationsRepository,
   emailProvider,
+  batchSize: config.batchSize,
+  maxConcurrentTransactions: config.maxConcurrentTransactions,
 })
 
 let shutdownPromise

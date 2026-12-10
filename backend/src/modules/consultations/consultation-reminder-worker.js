@@ -1,4 +1,4 @@
-import { lockConsultants } from './consultations.repository.js'
+import { lockConsultationSession, lockConsultants } from './consultations.repository.js'
 
 const defaults = {
   batchSize: 10,
@@ -7,6 +7,7 @@ const defaults = {
   maxAttempts: 8,
   baseRetrySeconds: 30,
   maxRetrySeconds: 6 * 60 * 60,
+  maxConcurrentTransactions: 1,
 }
 
 function safeErrorCode(error) {
@@ -33,13 +34,19 @@ export default class ConsultationReminderWorker {
     maxAttempts = defaults.maxAttempts,
     baseRetrySeconds = defaults.baseRetrySeconds,
     maxRetrySeconds = defaults.maxRetrySeconds,
+    maxConcurrentTransactions = defaults.maxConcurrentTransactions,
     random = Math.random,
   }) {
     this.prisma = prisma
     this.consultationsRepository = consultationsRepository
     this.emailProvider = emailProvider
     this.logger = logger
-    this.batchSize = batchSize
+    const safeBatchSize = Number.isInteger(batchSize) ? batchSize : defaults.batchSize
+    const safeConcurrency = Number.isInteger(maxConcurrentTransactions)
+      ? maxConcurrentTransactions
+      : defaults.maxConcurrentTransactions
+    this.maxConcurrentTransactions = Math.max(1, safeConcurrency)
+    this.batchSize = Math.max(1, Math.min(safeBatchSize, this.maxConcurrentTransactions))
     this.pollIntervalMs = pollIntervalMs
     this.leaseSeconds = leaseSeconds
     this.maxAttempts = maxAttempts
@@ -62,7 +69,11 @@ export default class ConsultationReminderWorker {
         WITH exhausted AS (
           SELECT job.id
           FROM public.consultation_reminder_jobs AS job
+          JOIN public.consultation_sessions AS eligible_session
+            ON eligible_session.id = job.session_id
           WHERE job.attempts >= ${this.maxAttempts}
+            AND eligible_session.operational_state = 'operational'
+            AND eligible_session.status = 'awaiting_student'
             AND (
               (job.status = 'pending' AND job.due_at <= clock_timestamp())
               OR (
@@ -88,7 +99,11 @@ export default class ConsultationReminderWorker {
         WITH candidates AS (
           SELECT job.id
           FROM public.consultation_reminder_jobs AS job
+          JOIN public.consultation_sessions AS eligible_session
+            ON eligible_session.id = job.session_id
           WHERE job.attempts < ${this.maxAttempts}
+            AND eligible_session.operational_state = 'operational'
+            AND eligible_session.status = 'awaiting_student'
             AND (
               (job.status = 'pending' AND job.due_at <= clock_timestamp())
               OR (
@@ -113,6 +128,7 @@ export default class ConsultationReminderWorker {
           job.session_id,
           job.reminder_type,
           job.attempts,
+          job.claimed_at,
           job.deadline_at,
           session.assigned_consultant_id
       `
@@ -124,6 +140,7 @@ export default class ConsultationReminderWorker {
       SELECT id
       FROM public.consultation_sessions
       WHERE status = 'awaiting_student'
+        AND operational_state = 'operational'
         AND reschedule_offer_expires_at <= clock_timestamp()
       ORDER BY reschedule_offer_expires_at, id
       LIMIT ${this.batchSize}
@@ -158,7 +175,11 @@ export default class ConsultationReminderWorker {
     const expiredCount = await this.expireDueOffers()
     if (this.stopRequested) return { expiredCount, claimedCount: 0 }
     const claims = await this.claimDueJobs()
-    await Promise.all(claims.map((claim) => this.processClaim(claim)))
+    for (let index = 0; index < claims.length; index += this.maxConcurrentTransactions) {
+      const batch = claims.slice(index, index + this.maxConcurrentTransactions)
+      await Promise.all(batch.map((claim) => this.processClaim(claim)))
+      if (this.stopRequested) break
+    }
     return { expiredCount, claimedCount: claims.length }
   }
 
@@ -238,8 +259,10 @@ export default class ConsultationReminderWorker {
         job.reminder_type,
         job.status AS job_status,
         job.attempts,
+        job.claimed_at,
         job.deadline_at,
         session.status AS session_status,
+        session.operational_state AS session_operational_state,
         session.reschedule_offer_expires_at,
         session.assigned_consultant_id,
         session.consultation_request_id AS request_id,
@@ -253,6 +276,9 @@ export default class ConsultationReminderWorker {
       WHERE job.id = ${claim.id}::uuid
         AND job.status = 'processing'
         AND job.attempts = ${claim.attempts}
+        AND job.claimed_at = ${claim.claimed_at}::timestamptz
+        AND job.claimed_at > clock_timestamp() - (${this.leaseSeconds} * interval '1 second')
+        AND session.operational_state = 'operational'
       FOR UPDATE OF job, session
     `
     return rows[0] ?? null
@@ -273,7 +299,14 @@ export default class ConsultationReminderWorker {
   }
 
   isOfferAwaitingResponse(row, claim) {
-    return row.session_status === 'awaiting_student'
+    return row.job_status === 'processing'
+      && row.attempts === claim.attempts
+      && row.claimed_at instanceof Date
+      && claim.claimed_at instanceof Date
+      && row.claimed_at.getTime() === claim.claimed_at.getTime()
+      && row.claimed_at > new Date(row.worker_now.getTime() - this.leaseSeconds * 1_000)
+      && row.session_status === 'awaiting_student'
+      && row.session_operational_state === 'operational'
       && row.assigned_consultant_id === claim.assigned_consultant_id
       && row.reschedule_offer_expires_at instanceof Date
       && row.deadline_at instanceof Date
@@ -282,71 +315,105 @@ export default class ConsultationReminderWorker {
       && row.reschedule_offer_expires_at.getTime() === row.deadline_at.getTime()
   }
 
-  async prepareEmail(claim) {
-    return this.prisma.$transaction(async (transaction) => {
-      await lockConsultants(transaction, [claim.assigned_consultant_id])
-      const row = await this.loadOwnedOffer(transaction, claim)
-      if (!row) return { outcome: 'stale' }
-      if (!this.isOfferAwaitingResponse(row, claim)) {
-        const skipped = await this.skipOwnedClaim(
-          transaction,
-          claim,
-          'Offer is no longer awaiting a response.',
-        )
-        return { outcome: skipped ? 'skipped' : 'stale' }
-      }
-      if (!row.recipient_email) {
-        const error = new Error('The student account has no email address.')
-        error.code = 'RECIPIENT_EMAIL_MISSING'
-        error.permanent = true
-        throw error
-      }
-      return {
-        outcome: 'ready',
-        recipientEmail: row.recipient_email,
-        deadlineAt: row.deadline_at,
-      }
-    })
+  async prepareEmail(transaction, claim) {
+    const row = await this.loadOwnedOffer(transaction, claim)
+    if (!row) return { outcome: 'stale' }
+    if (!this.isOfferAwaitingResponse(row, claim)) {
+      const skipped = await this.skipOwnedClaim(
+        transaction,
+        claim,
+        'Offer is no longer awaiting a response.',
+      )
+      return { outcome: skipped ? 'skipped' : 'stale' }
+    }
+    if (!row.recipient_email) {
+      const error = new Error('The student account has no email address.')
+      error.code = 'RECIPIENT_EMAIL_MISSING'
+      error.permanent = true
+      throw error
+    }
+    return {
+      outcome: 'ready',
+      recipientEmail: row.recipient_email,
+      deadlineAt: row.deadline_at,
+    }
   }
 
   async processEmailClaim(claim) {
-    const prepared = await this.prepareEmail(claim)
-    if (prepared.outcome !== 'ready') {
+    const outcome = await this.prisma.$transaction(async (transaction) => {
+      // Student responses and expiry take this same session-scoped advisory
+      // lock before the consultant lock. Keep it through SMTP completion so
+      // unrelated sessions do not wait on a consultant-wide lock.
+      await lockConsultationSession(transaction, claim.session_id)
+      const prepared = await this.prepareEmail(transaction, claim)
+      if (prepared.outcome !== 'ready') return prepared.outcome
+
+      // The session row, reminder row, and advisory lock remain held across the
+      // external send. A response that wins first is observed above; one that
+      // arrives now waits until delivery has finished. SMTP socket timeouts are
+      // 20s and this transaction is bounded below the 120s reminder lease.
+      const delivery = await this.emailProvider.sendReminder({
+        jobId: claim.id,
+        to: prepared.recipientEmail,
+        deadlineAt: prepared.deadlineAt,
+      })
+      if (!delivery || !['confirmed-sent', 'confirmed-not-sent', 'unknown'].includes(delivery.deliveryOutcome)) {
+        const error = new Error('SMTP delivery outcome was malformed or unrecognized.')
+        error.code = 'SMTP_ACCEPTANCE_UNKNOWN'
+        error.permanent = false
+        error.deliveryOutcome = 'unknown'
+        throw error
+      }
+      if (delivery.deliveryOutcome === 'unknown') {
+        const error = new Error('SMTP delivery outcome was unknown.')
+        error.code = 'SMTP_ACCEPTANCE_UNKNOWN'
+        error.permanent = false
+        error.deliveryOutcome = 'unknown'
+        throw error
+      }
+      if (delivery.deliveryOutcome === 'confirmed-not-sent') {
+        const error = new Error('SMTP delivery was confirmed not sent.')
+        error.code = typeof delivery.code === 'string' ? delivery.code : 'SMTP_DELIVERY_REJECTED'
+        error.permanent = delivery.permanent === true
+        error.deliveryOutcome = 'confirmed-not-sent'
+        throw error
+      }
+      const updated = await transaction.$executeRaw`
+        UPDATE public.consultation_reminder_jobs
+        SET status = 'sent',
+            claimed_at = NULL,
+            sent_at = clock_timestamp(),
+            last_error = NULL,
+            updated_at = clock_timestamp()
+        WHERE id = ${claim.id}::uuid
+          AND status = 'processing'
+          AND attempts = ${claim.attempts}
+          AND claimed_at = ${claim.claimed_at}::timestamptz
+      `
+      if (!updated) throw new Error('The email reminder claim was lost before completion.')
+      return 'sent'
+    }, { timeout: 60_000 })
+
+    if (outcome !== 'sent') {
       this.log('info', {
         jobType: claim.reminder_type,
         jobId: claim.id,
         attempt: claim.attempts,
-        outcome: prepared.outcome,
+        outcome,
       })
       return
     }
-
-    await this.emailProvider.sendReminder({
-      jobId: claim.id,
-      to: prepared.recipientEmail,
-      deadlineAt: prepared.deadlineAt,
-    })
-    const updated = await this.prisma.$executeRaw`
-      UPDATE public.consultation_reminder_jobs
-      SET status = 'sent',
-          claimed_at = NULL,
-          sent_at = clock_timestamp(),
-          last_error = NULL,
-          updated_at = clock_timestamp()
-      WHERE id = ${claim.id}::uuid
-        AND status = 'processing'
-        AND attempts = ${claim.attempts}
-    `
     this.log('info', {
       jobType: claim.reminder_type,
       jobId: claim.id,
       attempt: claim.attempts,
-      outcome: updated ? 'sent' : 'sent-but-lease-lost',
+      outcome,
     })
   }
 
   async processInAppClaim(claim) {
     const outcome = await this.prisma.$transaction(async (transaction) => {
+      await lockConsultationSession(transaction, claim.session_id)
       await lockConsultants(transaction, [claim.assigned_consultant_id])
       const row = await this.loadOwnedOffer(transaction, claim)
       if (!row) return 'stale'

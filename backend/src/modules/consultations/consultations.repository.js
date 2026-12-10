@@ -1,6 +1,7 @@
 import { paginatedResponse, paginationWindow } from '../../utils/pagination.js'
 
 const activeStatuses = ['scheduled', 'awaiting_consultant', 'awaiting_student']
+const operationalSession = { operational_state: 'operational' }
 
 async function loadBookingSettings(client) {
   const rows = await client.$queryRaw`
@@ -50,6 +51,14 @@ export async function lockConsultants(transaction, consultantIds) {
       )
     `
   }
+}
+
+export async function lockConsultationSession(transaction, sessionId) {
+  await transaction.$queryRaw`
+    SELECT pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(${sessionId}::text, 642)
+    )
+  `
 }
 
 async function addNotification(transaction, data) {
@@ -105,6 +114,7 @@ async function getSessionRow(transaction, sessionId) {
       s.meeting_url,
       s.location,
       s.status,
+      s.operational_state,
       s.created_at,
       s.updated_at,
       s.assigned_at,
@@ -154,8 +164,23 @@ async function getSessionForUser(transaction, sessionId, user) {
     isConsultant = Boolean(consultant?.active)
   }
   if (!isAdmin && !isStudent && !isConsultant) return null
+  if (!isAdmin && session.operational_state === 'unclassified') return null
 
-  return { ...session, request }
+  return {
+    ...session,
+    meeting_url: isAdmin || session.operational_state === 'operational' ? session.meeting_url : null,
+    request,
+  }
+}
+
+async function lockOperationalSession(transaction, sessionId) {
+  const rows = await transaction.$queryRaw`
+    SELECT operational_state = 'operational' AS operational
+    FROM public.consultation_sessions
+    WHERE id = ${sessionId}::uuid
+    FOR UPDATE
+  `
+  return rows[0]?.operational === true
 }
 
 async function validateSlot(transaction, {
@@ -233,6 +258,7 @@ async function validateSlot(transaction, {
             AND existing.id IS DISTINCT FROM ${excludeSessionId}::uuid
             AND NOT (existing.id = ANY(${additionalExcludedSessionIds}::uuid[]))
             AND existing.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
+            AND existing.operational_state = 'operational'
             AND existing.starts_at < ${endsAt}::timestamptz + make_interval(mins => settings.break_minutes)
             AND existing.ends_at + make_interval(mins => settings.break_minutes) > ${startsAt}::timestamptz
         )
@@ -250,12 +276,14 @@ async function refreshRequestWorkflow(transaction, requestId) {
         EXISTS (
           SELECT 1 FROM public.consultation_sessions AS session
           WHERE session.consultation_request_id = ${requestId}::uuid
+            AND session.operational_state = 'operational'
             AND session.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
         ) AS has_active,
         (
           SELECT session.status
           FROM public.consultation_sessions AS session
           WHERE session.consultation_request_id = ${requestId}::uuid
+            AND session.operational_state = 'operational'
           ORDER BY session.created_at DESC, session.id DESC
           LIMIT 1
         ) AS latest_status,
@@ -264,17 +292,20 @@ async function refreshRequestWorkflow(transaction, requestId) {
           FROM public.consultation_schedule_conflicts AS conflict
           JOIN public.consultation_sessions AS session ON session.id = conflict.session_id
           WHERE session.consultation_request_id = ${requestId}::uuid
+            AND session.operational_state = 'operational'
             AND conflict.status = 'needs_replacement'
             AND session.starts_at > now()
         ) AS has_schedule_conflict,
         EXISTS (
           SELECT 1 FROM public.consultation_sessions AS session
           WHERE session.consultation_request_id = ${requestId}::uuid
+            AND session.operational_state = 'operational'
             AND session.status = 'awaiting_student'
         ) AS awaits_student,
         EXISTS (
           SELECT 1 FROM public.consultation_sessions AS session
           WHERE session.consultation_request_id = ${requestId}::uuid
+            AND session.operational_state = 'operational'
             AND session.status = 'awaiting_consultant'
         ) AS awaits_consultant,
         EXISTS (
@@ -282,11 +313,13 @@ async function refreshRequestWorkflow(transaction, requestId) {
           FROM public.consultation_cancellation_requests AS cancellation
           JOIN public.consultation_sessions AS session ON session.id = cancellation.session_id
           WHERE session.consultation_request_id = ${requestId}::uuid
+            AND session.operational_state = 'operational'
             AND cancellation.status = 'pending'
         ) AS has_pending_cancellation,
         EXISTS (
           SELECT 1 FROM public.consultation_sessions AS session
           WHERE session.consultation_request_id = ${requestId}::uuid
+            AND session.operational_state = 'operational'
             AND session.status = 'completed'
         ) AS has_completed
     ),
@@ -357,7 +390,9 @@ async function findPendingConflictSource(transaction, sessionId) {
       conflict.schedule_change_request_id
     FROM public.consultation_schedule_conflicts AS conflict
     JOIN lineage ON lineage.session_id = conflict.session_id
+    JOIN public.consultation_sessions AS affected ON affected.id = conflict.session_id
     WHERE conflict.status = 'needs_replacement'
+      AND affected.operational_state = 'operational'
     ORDER BY conflict.created_at, conflict.id
     LIMIT 1
   `
@@ -376,9 +411,9 @@ async function removeConflictFromQueue(transaction, conflict, resolution, actorI
   if (!updated.count) return false
 
   const source = await getSessionRow(transaction, conflict.session_id)
-  if (source && source.id !== offerSessionId && activeStatuses.includes(source.status)) {
+  if (source && source.operational_state === 'operational' && source.id !== offerSessionId && activeStatuses.includes(source.status)) {
     const closed = await transaction.consultationSessions.updateMany({
-      where: { id: source.id, status: { in: activeStatuses } },
+      where: { id: source.id, status: { in: activeStatuses }, ...operationalSession },
       data: { status: 'cancelled' },
     })
     if (!closed.count) throw new Error('The active conflict source could not be closed.')
@@ -419,6 +454,7 @@ async function findScheduleConflictRecords(transaction, sessionId) {
       conflict.schedule_change_request_id,
       conflict.status,
       source.status AS session_status,
+      source.operational_state AS session_operational_state,
       request.status AS schedule_change_request_status,
       request.consultant_id AS schedule_change_consultant_id,
       root.original_session_id AS lineage_original_session_id
@@ -428,6 +464,7 @@ async function findScheduleConflictRecords(transaction, sessionId) {
     JOIN public.consultant_schedule_change_requests AS request
       ON request.id = conflict.schedule_change_request_id
     CROSS JOIN root
+    WHERE source.operational_state = 'operational'
     ORDER BY conflict.created_at DESC, conflict.id
     FOR UPDATE OF conflict, source, request
   `
@@ -460,6 +497,7 @@ async function findActiveRescheduleAncestors(transaction, sessionId) {
     JOIN public.consultation_sessions AS ancestor ON ancestor.id = lineage.session_id
     WHERE ancestor.id <> ${sessionId}::uuid
       AND ancestor.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
+      AND ancestor.operational_state = 'operational'
     FOR UPDATE OF ancestor
   `
   return rows
@@ -804,6 +842,7 @@ export default class ConsultationsRepository {
         FROM public.consultation_sessions AS session
         WHERE session.assigned_consultant_id = ${change.consultant_id}::uuid
           AND session.starts_at > now()
+          AND session.operational_state = 'operational'
           AND session.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
       ),
       lineage(candidate_id, ancestor_id, parent_id, path) AS (
@@ -1013,6 +1052,7 @@ export default class ConsultationsRepository {
       AND NOT EXISTS (
         SELECT 1 FROM public.consultation_sessions AS existing
         WHERE existing.assigned_consultant_id = profile.user_id
+          AND existing.operational_state = 'operational'
           AND existing.status IN ('scheduled', 'awaiting_consultant', 'awaiting_student')
           AND existing.starts_at < candidates.starts_at
             + make_interval(mins => ${durationMinutes} + candidates.break_minutes)
@@ -1080,6 +1120,7 @@ export default class ConsultationsRepository {
           ends_at: endAt,
           time_zone: data.time_zone,
           status: 'awaiting_consultant',
+          operational_state: 'operational',
         },
         select: { id: true },
       })
@@ -1126,7 +1167,11 @@ export default class ConsultationsRepository {
         orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         include: {
           subjects: { select: { subject_id: true, subject: { select: { name: true } } } },
-          sessions: { orderBy: [{ created_at: 'desc' }], select: { id: true, assigned_consultant_id: true, starts_at: true, ends_at: true, status: true } },
+          sessions: {
+            where: user.roles.includes('admin') ? undefined : { operational_state: { not: 'unclassified' } },
+            orderBy: [{ created_at: 'desc' }],
+            select: { id: true, assigned_consultant_id: true, starts_at: true, ends_at: true, status: true, operational_state: true },
+          },
         },
       }),
       this.prisma.consultationRequests.count({ where }),
@@ -1183,32 +1228,19 @@ export default class ConsultationsRepository {
               ends_at: true,
               time_zone: true,
               status: true,
+              operational_state: true,
+              meeting_url: true,
               assigned_at: true,
               consultant_responded_at: true,
               rescheduled_from: true,
-              assigned_consultant: {
-                select: { full_name: true, active: true },
-              },
+              assigned_consultant: { select: { full_name: true, active: true } },
               cancellation_requests: {
                 where: { status: 'pending' },
-                select: {
-                  id: true,
-                  requested_by: true,
-                  reason: true,
-                  requested_at: true,
-                  status: true,
-                },
+                select: { id: true, requested_by: true, reason: true, requested_at: true, status: true },
               },
               events: {
                 orderBy: [{ occurred_at: 'asc' }, { id: 'asc' }],
-                select: {
-                  id: true,
-                  actor_user_id: true,
-                  event_type: true,
-                  previous_status: true,
-                  new_status: true,
-                  occurred_at: true,
-                },
+                select: { id: true, actor_user_id: true, event_type: true, previous_status: true, new_status: true, occurred_at: true },
               },
             },
           },
@@ -1250,6 +1282,8 @@ export default class ConsultationsRepository {
             ends_at: true,
             time_zone: true,
             status: true,
+            operational_state: true,
+            meeting_url: true,
             created_at: true,
             assigned_at: true,
             consultant_responded_at: true,
@@ -1356,6 +1390,7 @@ export default class ConsultationsRepository {
         },
       })
       if (!session) return { missing: true }
+      if (!await lockOperationalSession(transaction, sessionId)) return { forbidden: true }
 
       const isStudent = user.roles.includes('student') && session.request.user_id === user.id
       const isConsultant = user.roles.includes('consultant')
@@ -1386,7 +1421,14 @@ export default class ConsultationsRepository {
       where: { id: requestId },
       include: {
         subjects: { select: { subject_id: true, subject: { select: { name: true } } } },
-        sessions: { orderBy: [{ created_at: 'asc' }], select: { id: true, assigned_consultant_id: true, starts_at: true, ends_at: true, status: true, time_zone: true } },
+        sessions: {
+          where: user.roles.includes('admin') ? undefined : { operational_state: { not: 'unclassified' } },
+          orderBy: [{ created_at: 'asc' }],
+          select: {
+            id: true, assigned_consultant_id: true, starts_at: true,
+            ends_at: true, status: true, time_zone: true, operational_state: true,
+          },
+        },
       },
     })
     if (!request) return null
@@ -1410,8 +1452,8 @@ export default class ConsultationsRepository {
       ...(user.roles.includes('admin')
         ? {}
         : user.roles.includes('consultant')
-          ? { assigned_consultant_id: user.id, assigned_consultant: { active: true } }
-          : { request: { user_id: user.id } }),
+          ? { assigned_consultant_id: user.id, assigned_consultant: { active: true }, operational_state: { in: ['operational', 'historical'] } }
+          : { request: { user_id: user.id }, operational_state: { in: ['operational', 'historical'] } }),
     }
     const [sessionIds, total] = await this.prisma.$transaction([
       this.prisma.consultationSessions.findMany({
@@ -1482,7 +1524,11 @@ export default class ConsultationsRepository {
 
   async listScheduleConflicts(consultantId, isAdmin, query) {
     const where = {
-      ...(isAdmin ? {} : { consultant_id: consultantId, consultant: { active: true } }),
+      ...(isAdmin ? {} : {
+        consultant_id: consultantId,
+        consultant: { active: true },
+        session: { operational_state: 'operational' },
+      }),
       ...(query.status ? { status: query.status } : {}),
     }
     const [data, total] = await this.prisma.$transaction([
@@ -1505,6 +1551,7 @@ export default class ConsultationsRepository {
               time_zone: true,
               created_at: true,
               status: true,
+              operational_state: true,
               request: { select: { id: true, account_name: true, topic: true, user_id: true } },
             },
           },
@@ -1525,6 +1572,7 @@ export default class ConsultationsRepository {
         request: { user_id: studentId },
         starts_at: { gt: new Date() },
         status: { in: activeStatuses },
+        operational_state: 'operational',
       },
     }
     const [data, total] = await this.prisma.$transaction([
@@ -1567,12 +1615,14 @@ export default class ConsultationsRepository {
             request: { user_id: studentId },
             starts_at: { gt: new Date() },
             status: { in: activeStatuses },
+            operational_state: 'operational',
           },
         },
-        select: { consultant_id: true },
+        select: { consultant_id: true, session_id: true },
       })
       if (!snapshot) return { missing: true }
       await lockConsultants(transaction, [snapshot.consultant_id])
+      if (!await lockOperationalSession(transaction, snapshot.session_id)) return { missing: true }
       const conflict = await transaction.consultationScheduleConflicts.findFirst({
         where: {
           id: conflictId,
@@ -1581,6 +1631,7 @@ export default class ConsultationsRepository {
             request: { user_id: studentId },
             starts_at: { gt: new Date() },
             status: { in: activeStatuses },
+            operational_state: 'operational',
           },
         },
         select: {
@@ -1636,11 +1687,12 @@ export default class ConsultationsRepository {
       })
       if (!snapshot || snapshot.assigned_consultant_id !== consultantId) return { missing: true }
       await lockConsultants(transaction, [consultantId])
+      if (!await lockOperationalSession(transaction, sessionId)) return { conflict: true }
       const session = await transaction.consultationSessions.findFirst({
         where: { id: sessionId, assigned_consultant_id: consultantId },
-        select: { id: true, consultation_request_id: true, starts_at: true, ends_at: true, status: true, rescheduled_from: true },
+        select: { id: true, consultation_request_id: true, starts_at: true, ends_at: true, status: true, operational_state: true, rescheduled_from: true },
       })
-      if (!session || session.status !== 'awaiting_consultant') return { conflict: true }
+      if (!session || session.operational_state !== 'operational' || session.status !== 'awaiting_consultant') return { conflict: true }
       const profile = await transaction.consultantProfiles.findUnique({
         where: { user_id: consultantId },
         select: { active: true },
@@ -1687,6 +1739,7 @@ export default class ConsultationsRepository {
             ends_at: endAt,
             time_zone: decision.time_zone,
             status: 'awaiting_student',
+            operational_state: 'operational',
           },
           select: { id: true },
         })
@@ -1742,11 +1795,13 @@ export default class ConsultationsRepository {
             || scheduleConflicts[0].original_session_id
               !== scheduleConflicts[0].lineage_original_session_id
             || scheduleConflicts[0].session_id !== activeAncestorIds[0]
+            || scheduleConflicts[0].session_operational_state !== 'operational'
             || !activeStatuses.includes(scheduleConflicts[0].session_status)) {
             return { conflict: true }
           }
           conflictSource = await getSessionRow(transaction, scheduleConflicts[0].session_id)
           if (!conflictSource
+            || conflictSource.operational_state !== 'operational'
             || !activeStatuses.includes(conflictSource.status)
             || conflictSource.assigned_consultant_id !== consultantId
             || conflictSource.consultation_request_id !== session.consultation_request_id) {
@@ -1768,6 +1823,7 @@ export default class ConsultationsRepository {
               activeAncestors[0].session_id,
             )
             if (!replacementSource
+              || replacementSource.operational_state !== 'operational'
               || !activeStatuses.includes(replacementSource.status)
               || replacementSource.assigned_consultant_id !== consultantId
               || replacementSource.consultation_request_id !== session.consultation_request_id
@@ -1811,7 +1867,7 @@ export default class ConsultationsRepository {
         }
         if (replacementSource) {
           const retired = await transaction.consultationSessions.updateMany({
-            where: { id: replacementSource.id, status: { in: activeStatuses } },
+            where: { id: replacementSource.id, status: { in: activeStatuses }, ...operationalSession },
             data: { status: 'rescheduled' },
           })
           if (!retired.count) return { conflict: true }
@@ -1918,7 +1974,9 @@ export default class ConsultationsRepository {
         select: { assigned_consultant_id: true },
       })
       if (!snapshot) return { missing: true }
+      await lockConsultationSession(transaction, sessionId)
       await lockConsultants(transaction, [snapshot.assigned_consultant_id])
+      if (!await lockOperationalSession(transaction, sessionId)) return { conflict: true }
       const session = await transaction.consultationSessions.findUnique({
         where: { id: sessionId },
         select: {
@@ -1929,11 +1987,12 @@ export default class ConsultationsRepository {
           ends_at: true,
           time_zone: true,
           status: true,
+          operational_state: true,
           rescheduled_from: true,
           reschedule_offer_expires_at: true,
         },
       })
-      if (!session || session.status !== 'awaiting_student') return { conflict: true }
+      if (!session || session.operational_state !== 'operational' || session.status !== 'awaiting_student') return { conflict: true }
       const request = await transaction.consultationRequests.findFirst({
         where: { id: session.consultation_request_id, user_id: studentId },
         select: { id: true },
@@ -2056,6 +2115,7 @@ export default class ConsultationsRepository {
             ends_at: endsAt,
             time_zone: response.time_zone,
             status: 'awaiting_consultant',
+            operational_state: 'operational',
           },
           select: { id: true },
         })
@@ -2113,9 +2173,9 @@ export default class ConsultationsRepository {
         })
         if (!resolved.count) return { conflict: true }
         const source = await getSessionRow(transaction, conflictSource.session_id)
-        if (source && activeStatuses.includes(source.status)) {
+        if (source && source.operational_state === 'operational' && activeStatuses.includes(source.status)) {
           await transaction.consultationSessions.updateMany({
-            where: { id: conflictSource.session_id, status: { in: activeStatuses } },
+            where: { id: conflictSource.session_id, status: { in: activeStatuses }, ...operationalSession },
             data: { status: 'rescheduled' },
           })
           await addSessionEvent(transaction, {
@@ -2169,6 +2229,7 @@ export default class ConsultationsRepository {
       })
       if (!snapshot) return { missing: true }
       await lockConsultants(transaction, [snapshot.assigned_consultant_id])
+      if (!await lockOperationalSession(transaction, sessionId)) return { conflict: true }
       const session = await transaction.consultationSessions.findUnique({
         where: { id: sessionId },
         select: { id: true, consultation_request_id: true, assigned_consultant_id: true, status: true },
@@ -2230,6 +2291,7 @@ export default class ConsultationsRepository {
       })
       if (!sessionSnapshot) return { missing: true }
       await lockConsultants(transaction, [sessionSnapshot.assigned_consultant_id])
+      if (!await lockOperationalSession(transaction, cancellationSnapshot.session_id)) return { conflict: true }
       const cancellation = await transaction.consultationCancellationRequests.findUnique({
         where: { id: cancellationId },
         select: { id: true, session_id: true, requested_by: true, status: true },
@@ -2295,6 +2357,7 @@ export default class ConsultationsRepository {
       })
       if (!snapshot || snapshot.assigned_consultant_id !== consultantId) return { missing: true }
       await lockConsultants(transaction, [consultantId])
+      if (!await lockOperationalSession(transaction, sessionId)) return { conflict: true }
       const session = await transaction.consultationSessions.findFirst({
         where: { id: sessionId, assigned_consultant_id: consultantId },
         select: { id: true, consultation_request_id: true, status: true, ends_at: true },
@@ -2344,6 +2407,7 @@ export default class ConsultationsRepository {
       })
       if (!snapshot || snapshot.consultant_id !== consultantId) return { missing: true }
       await lockConsultants(transaction, [consultantId])
+      if (!await lockOperationalSession(transaction, snapshot.session_id)) return { conflict: true }
       const conflict = await transaction.consultationScheduleConflicts.findUnique({
         where: { id: conflictId },
         select: {
@@ -2361,30 +2425,39 @@ export default class ConsultationsRepository {
           id: true,
           consultation_request_id: true,
           status: true,
+          operational_state: true,
           starts_at: true,
         },
       })
       const [nowRow] = await transaction.$queryRaw`SELECT now() AS now`
-      if (!source || !activeStatuses.includes(source.status) || source.starts_at <= nowRow.now) return { conflict: true }
+      if (!source || source.operational_state !== 'operational'
+        || !activeStatuses.includes(source.status) || source.starts_at <= nowRow.now) return { conflict: true }
       const descendants = await transaction.$queryRaw`
-        WITH RECURSIVE chain(id, created_at, status, reschedule_offer_expires_at) AS (
-          SELECT id, created_at, status, reschedule_offer_expires_at
+        WITH RECURSIVE chain(id, created_at, status, operational_state, reschedule_offer_expires_at, path) AS (
+          SELECT id, created_at, status, operational_state, reschedule_offer_expires_at, ARRAY[id]::uuid[]
           FROM public.consultation_sessions
           WHERE id = ${source.id}::uuid
           UNION ALL
-          SELECT child.id, child.created_at, child.status, child.reschedule_offer_expires_at
+          SELECT child.id, child.created_at, child.status, child.operational_state,
+            child.reschedule_offer_expires_at, parent.path || child.id
           FROM public.consultation_sessions AS child
           JOIN chain AS parent ON child.rescheduled_from = parent.id
+          WHERE NOT child.id = ANY(parent.path)
         )
-        SELECT id, created_at, status, reschedule_offer_expires_at
+        SELECT id, created_at, status, operational_state, reschedule_offer_expires_at
         FROM chain
         WHERE id <> ${source.id}::uuid
+          AND NOT EXISTS (
+            SELECT 1 FROM public.consultation_sessions AS child
+            WHERE child.rescheduled_from = chain.id
+          )
         ORDER BY created_at DESC, id DESC
         LIMIT 1
       `
       let offerParentId = source.id
       const latestOffer = descendants[0]
       if (latestOffer) {
+        if (latestOffer.operational_state !== 'operational') return { conflict: true }
         if (latestOffer.status === 'awaiting_student') {
           if (!latestOffer.reschedule_offer_expires_at
             || latestOffer.reschedule_offer_expires_at > nowRow.now) {
@@ -2393,7 +2466,8 @@ export default class ConsultationsRepository {
           const expired = await transaction.consultationSessions.updateMany({
             where: {
               id: latestOffer.id,
-              status: 'awaiting_student',
+            status: 'awaiting_student',
+            operational_state: 'operational',
               reschedule_offer_expires_at: { lte: nowRow.now },
             },
             data: { status: 'declined' },
@@ -2444,6 +2518,7 @@ export default class ConsultationsRepository {
           session: {
             starts_at: { gt: nowRow.now },
             status: { in: activeStatuses },
+            operational_state: 'operational',
           },
         },
         select: {
@@ -2486,6 +2561,7 @@ export default class ConsultationsRepository {
           ends_at: endsAt,
           time_zone: data.time_zone,
           status: 'awaiting_student',
+          operational_state: 'operational',
           reschedule_offer_expires_at: new Date(nowRow.now.getTime() + 48 * 60 * 60 * 1000),
         },
         select: { id: true },
@@ -2559,7 +2635,7 @@ export default class ConsultationsRepository {
         select: {
           id: true,
           sessions: {
-            where: { status: { in: activeStatuses } },
+            where: { status: { in: activeStatuses }, operational_state: 'operational' },
             select: { assigned_consultant_id: true },
           },
         },
@@ -2620,16 +2696,20 @@ export default class ConsultationsRepository {
       })
       if (!snapshot) return false
 
+      await lockConsultationSession(transaction, sessionId)
       await lockConsultants(transaction, [snapshot.assigned_consultant_id])
+      if (!await lockOperationalSession(transaction, sessionId)) return false
       const sessions = await transaction.$queryRaw`
         SELECT
           id,
           consultation_request_id,
           assigned_consultant_id,
           status,
+          operational_state,
           reschedule_offer_expires_at
         FROM public.consultation_sessions
         WHERE id = ${sessionId}::uuid
+          AND operational_state = 'operational'
         FOR UPDATE
       `
       const session = sessions[0]
@@ -2638,7 +2718,8 @@ export default class ConsultationsRepository {
       }
 
       const [clock] = await transaction.$queryRaw`SELECT clock_timestamp() AS now`
-      if (session.reschedule_offer_expires_at > clock.now) return false
+      if (session.operational_state !== 'operational'
+        || session.reschedule_offer_expires_at > clock.now) return false
 
       const conflictSource = await findPendingConflictSource(transaction, sessionId)
       const expired = await transaction.consultationSessions.updateMany({
