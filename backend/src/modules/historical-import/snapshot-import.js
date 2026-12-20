@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { checksumJson, checksumText } from './historical-import-checksum.js'
 import HistoricalImportTransformer from './historical-import-transformer.js'
-import HistoricalImportValidator from './historical-import-validator.js'
+import HistoricalImportValidator, { foreignKeys } from './historical-import-validator.js'
 
 const SUPPORTED_TABLES = new Map([
   ['app_users', 'app_user'],
@@ -24,9 +24,11 @@ const SUPPORTED_TABLES = new Map([
   ['consultant_schedule_change_requests', 'consultant_schedule_change'],
   ['consultant_schedule_history', 'consultant_schedule_history'],
   ['consultation_schedule_conflicts', 'consultation_schedule_conflict'],
+  ['consultation_schedule_conflict_preferences', 'consultation_schedule_conflict_preference'],
   ['consultation_cancellation_requests', 'cancellation_request'],
   ['in_app_notifications', 'in_app_notification'],
   ['practice_question_content', 'practice_question'],
+  ['practice_question_keys', 'practice_question_key'],
   ['practice_attempts', 'practice_attempt'],
   ['practice_answers', 'practice_answer'],
   ['essay_examples', 'essay'],
@@ -35,8 +37,6 @@ const SUPPORTED_TABLES = new Map([
   ['opportunity_bookmarks', 'opportunity_bookmark'],
 ])
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-
 export class SnapshotManifestError extends Error {
   constructor(message) {
     super(message)
@@ -44,13 +44,19 @@ export class SnapshotManifestError extends Error {
   }
 }
 
-function stableRecordId(sourceTable, record) {
-  for (const key of ['id', 'user_id', 'opportunity_id', 'subject_id', 'question_id', 'session_id']) {
-    if (record?.[key] !== undefined && record?.[key] !== null) {
-      return `${sourceTable}:${String(record[key])}`
-    }
-  }
-  return null
+const compositeIdentityFields = {
+  consultant_subjects: ['consultant_id', 'subject_id'],
+  consultant_application_subjects: ['application_id', 'subject_id'],
+  consultation_request_subjects: ['request_id', 'subject_id'],
+  opportunity_bookmarks: ['user_id', 'opportunity_id'],
+}
+
+export function stableRecordId(sourceTable, record) {
+  const fields = compositeIdentityFields[sourceTable]
+    ?? ['id', 'user_id', 'opportunity_id', 'subject_id', 'question_id', 'session_id', 'request_id', 'conflict_id', 'consultant_id', 'application_id']
+  const values = fields.map((key) => record?.[key])
+  if (values.some((value) => value === undefined || value === null || value === '')) return null
+  return `${sourceTable}:${JSON.stringify(values.map(String))}`
 }
 
 export function validateManifest(manifest) {
@@ -69,6 +75,7 @@ export function validateManifest(manifest) {
   if (manifest.formatVersion !== '1') errors.push('UNSUPPORTED_FORMAT_VERSION')
   if (!Array.isArray(manifest.tables)) errors.push('MISSING_TABLES')
   if (Array.isArray(manifest.tables)) {
+    const tableNames = new Set()
     for (const table of manifest.tables) {
       if (!table?.name || !SUPPORTED_TABLES.has(table.name)) {
         errors.push(`UNSUPPORTED_TABLE:${table?.name ?? 'missing'}`)
@@ -77,6 +84,8 @@ export function validateManifest(manifest) {
       if (!Number.isInteger(table?.recordCount) || table.recordCount < 0) {
         errors.push(`INVALID_RECORD_COUNT:${table?.name ?? 'missing'}`)
       }
+      if (table?.name && tableNames.has(table.name)) errors.push(`DUPLICATE_TABLE_DECLARATION:${table.name}`)
+      if (table?.name) tableNames.add(table.name)
     }
   }
   return errors
@@ -102,7 +111,7 @@ async function readJsonl(filePath) {
   return { records, malformed }
 }
 
-export async function runHistoricalSnapshotDryRun({ snapshotDirectory, onReport = () => {} }) {
+export async function runHistoricalSnapshotDryRun({ snapshotDirectory, onReport = () => {}, ledgerEntries = new Map() }) {
   const manifestPath = path.join(snapshotDirectory, 'manifest.json')
   let manifest
   try {
@@ -119,19 +128,82 @@ export async function runHistoricalSnapshotDryRun({ snapshotDirectory, onReport 
   }
 
   const transformer = new HistoricalImportTransformer()
-  const validator = new HistoricalImportValidator()
   const tableResults = {}
   const quarantine = []
   let totalRecords = 0
   let eligibleRecords = 0
-  const unresolvedMappings = []
+  const unresolvedMappings = [
+    { entity: 'practice_answers', reason: 'Individual answer records have no target model; the target stores practice attempt aggregates only.' },
+    { entity: 'consultant_schedule_exceptions', reason: 'No source-to-target mapping is defined, and schedule history does not establish exception semantics.' },
+    { entity: 'generic_events', reason: 'Only consultation_session_events has a target mapping; other event types have no target model.' },
+  ]
 
+  const sourceKeyFields = {
+    app_user: 'id', profile: 'id', user_role: 'user_id', consultant_profile: 'user_id', consultant_subject: 'consultant_id',
+    consultant_application: 'id', consultant_application_subject: 'application_id', consultant_invitation: 'id',
+    consultation_request: 'id', consultation_request_subject: 'request_id', consultation_session: 'id',
+    consultation_session_event: 'id', consultation_message: 'id', consultation_subject: 'id', consultant_working_hours: 'id',
+    consultant_schedule_period: 'id', consultant_schedule_change: 'id', consultant_schedule_history: 'id',
+    consultation_schedule_conflict: 'id', consultation_schedule_conflict_preference: 'conflict_id', in_app_notification: 'id',
+    practice_question_key: 'question_id', practice_question: 'question_id', practice_attempt: 'id', practice_answer: 'id', essay: 'id',
+    opportunity: 'id', opportunity_application: 'id', opportunity_bookmark: 'user_id', cancellation_request: 'id',
+  }
+  const knownSources = new Map([...new Set(SUPPORTED_TABLES.values())].map((entity) => [entity, new Set()]))
+  const loadedTables = new Map()
   for (const table of manifest.tables) {
     const filePath = path.join(snapshotDirectory, table.file)
-    let fileText
     try {
-      fileText = await fs.readFile(filePath)
+      const fileText = await fs.readFile(filePath)
+      const decoded = await readJsonl(filePath)
+      loadedTables.set(table.name, { fileText, ...decoded })
     } catch {
+      loadedTables.set(table.name, null)
+    }
+  }
+  // Parent identities are drawn only from independently valid, uniquely
+  // identified snapshot records. Invalid parents therefore cannot satisfy an FK.
+  const candidateParents = new Map([...new Set(SUPPORTED_TABLES.values())].map((entity) => [entity, new Map()]))
+  const parentValidator = new HistoricalImportValidator()
+  for (const table of manifest.tables) {
+    const loaded = loadedTables.get(table.name)
+    const entityType = SUPPORTED_TABLES.get(table.name)
+    if (!loaded || !entityType) continue
+    const idField = sourceKeyFields[entityType]
+    const seen = new Set()
+    for (const { record } of loaded.records) {
+      const stableId = stableRecordId(table.name, record)
+      const sourceId = record?.[idField]
+      if (!stableId || sourceId == null || seen.has(stableId)) continue
+      seen.add(stableId)
+      const sourceRow = { sourceDatabaseIdentity: manifest.sourceDatabaseIdentity, sourceTable: table.name, sourceRecordId: stableId, entityType, sourcePayload: record }
+      const transformed = await transformer.transform(sourceRow)
+      const validation = await parentValidator.validate({ sourceRow, transformed })
+      if (validation.valid && !transformed.unsupported) {
+        candidateParents.get(entityType)?.set(String(sourceId), { tableName, record })
+      }
+    }
+  }
+  let pruned = true
+  while (pruned) {
+    pruned = false
+    const validSources = new Map([...candidateParents].map(([entity, rows]) => [entity, new Set(rows.keys())]))
+    for (const [entityType, rows] of candidateParents) {
+      const entityForeignKeys = foreignKeys[entityType] ?? []
+      for (const [sourceId, candidate] of rows) {
+        const valid = entityForeignKeys.every(([field, parentType]) => {
+          const value = candidate.record?.[field]
+          return value == null || validSources.get(parentType)?.has(String(value))
+        })
+        if (!valid) { rows.delete(sourceId); pruned = true }
+      }
+    }
+  }
+  for (const [entity, rows] of candidateParents) knownSources.set(entity, new Set(rows.keys()))
+  const validator = new HistoricalImportValidator({ knownSources, ledgerEntries })
+
+  for (const table of manifest.tables) {
+    const loaded = loadedTables.get(table.name)
+    if (!loaded) {
       quarantine.push({
         sourceTable: table.name,
         reasonCode: 'MISSING_TABLE_FILE',
@@ -154,8 +226,8 @@ export async function runHistoricalSnapshotDryRun({ snapshotDirectory, onReport 
       continue
     }
 
-    const tableChecksum = checksumText(fileText)
-    const { records, malformed } = await readJsonl(filePath)
+    const tableChecksum = checksumText(loaded.fileText)
+    const { records, malformed } = loaded
     const seenIds = new Set()
     const result = {
       declaredCount: table.recordCount,
@@ -255,13 +327,20 @@ export async function runHistoricalSnapshotDryRun({ snapshotDirectory, onReport 
           reasonCode: transformed.quarantineReason ?? 'UNMAPPED_ENTITY',
           detail: 'Unsupported entity or source field mapping.',
         })
+      } else if (validation.reasonCodes.includes('CROSS_RUN_ALREADY_VERIFIED')) {
+        result.alreadyImported += 1
+      } else if (validation.reasonCodes.includes('CROSS_RUN_SOURCE_CHECKSUM_CHANGED')) {
+        result.changed += 1
+        quarantine.push({
+          sourceTable: table.name,
+          sourceRecordId: sourceTableId,
+          sourceChecksum,
+          transformedChecksum,
+          reasonCode: 'SOURCE_CHECKSUM_CHANGED',
+          detail: validation.reasonCodes,
+        })
       } else if (!validation.valid) {
-        if (validation.reasonCodes.some((reason) => reason.startsWith('MISSING_REQUIRED_FIELD'))
-          || validation.reasonCodes.some((reason) => reason.startsWith('INVALID_UUID'))
-          || validation.reasonCodes.includes('INVALID_SESSION_RANGE')) {
-          result.missingParent += validation.reasonCodes.filter((reason) =>
-            reason.includes('PARENT') || reason.includes('UUID')).length > 0 ? 1 : 0
-        }
+        if (validation.reasonCodes.some((reason) => reason.startsWith('MISSING_PARENT:'))) result.missingParent += 1
         result.invalid += 1
         quarantine.push({
           sourceTable: table.name,
@@ -279,6 +358,9 @@ export async function runHistoricalSnapshotDryRun({ snapshotDirectory, onReport 
     tableResults[table.name] = result
   }
 
+  const completeTableManifest = manifest.tables.length === SUPPORTED_TABLES.size
+    && SUPPORTED_TABLES.size === new Set(manifest.tables.map((table) => table.name)).size
+    && [...SUPPORTED_TABLES.keys()].every((name) => manifest.tables.some((table) => table.name === name))
   const report = {
     snapshotIdentity: manifest.sourceDatabaseIdentity,
     snapshotId: manifest.snapshotId,
@@ -289,8 +371,8 @@ export async function runHistoricalSnapshotDryRun({ snapshotDirectory, onReport 
     totals: {
       sourceRecords: totalRecords,
       validReady: eligibleRecords,
-      alreadyImported: 0,
-      changed: 0,
+      alreadyImported: Object.values(tableResults).reduce((sum, table) => sum + table.alreadyImported, 0),
+      changed: Object.values(tableResults).reduce((sum, table) => sum + table.changed, 0),
       invalid: Object.values(tableResults).reduce((sum, table) => sum + table.invalid, 0),
       unsupported: Object.values(tableResults).reduce((sum, table) => sum + table.unsupported, 0),
       missingParent: Object.values(tableResults).reduce((sum, table) => sum + table.missingParent, 0),
@@ -299,7 +381,11 @@ export async function runHistoricalSnapshotDryRun({ snapshotDirectory, onReport 
     },
     quarantine,
     unresolvedMappings,
-    eligibleForLaterImport: quarantine.length === 0
+    completeTableManifest,
+    eligibleForLaterImport: completeTableManifest
+      && unresolvedMappings.length === 0
+      && eligibleRecords === totalRecords
+      && quarantine.length === 0
       && Object.values(tableResults).every((table) => table.readCount === table.declaredCount),
   }
 

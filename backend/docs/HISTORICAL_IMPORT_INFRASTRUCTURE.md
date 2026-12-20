@@ -211,6 +211,108 @@ Supported entity transformers include:
 - Historical sessions always propose `historical` and may propose `unclassified` only where
   source evidence is insufficient. They never propose `operational`.
 
+## Stage 8.4 transformations and validation
+
+This stage implements deterministic transformation and validation only. No historical source
+data has been imported.
+
+### Implemented entity coverage
+
+- Users, roles, and profiles: `app_users`, `user_roles`, and `profiles`.
+- Consultant subjects, applications, application subjects, profiles, and invitations.
+- Consultation requests, request subjects, sessions, session events, messages, and subjects.
+- Consultant working hours, schedule periods, schedule change requests, and schedule history.
+- Consultation schedule conflicts and conflict preferences.
+- In-app notifications.
+- SAT question keys, question content, and attempt aggregates.
+- Essay examples.
+- Opportunities, opportunity bookmarks, and opportunity applications.
+- Consultation cancellation requests.
+
+All mapped source IDs are preserved. Composite IDs are represented in the staging identity as
+the ordered source key fields; JSON is retained as JSON, explicit nulls remain null, timestamp
+values require ISO-8601 offsets and up to six fractional digits, and the original offset and
+microseconds are retained for PostgreSQL to interpret. Calendar dates remain dates.
+Enum values map through explicit allowlists. IANA time zones and local schedule times are
+validated. Optional fields are omitted only when absent in the source; no source value is
+fabricated to satisfy a target field.
+
+### Unsupported or incomplete entities
+
+- Individual `practice_answers`: there is no target table; the current target stores attempt
+  aggregates only. These records are explicitly quarantined.
+- A standalone `consultant_schedule_exceptions` source entity: no mapping exists. Weekly
+  exceptions represented by `consultant_schedule_change_requests.scope = weekly_exception` are
+  supported as schedule changes; they are not silently remapped from a different source shape.
+- Generic `events`: only `consultation_session_events` has a target mapping. Other event types
+  are unsupported until a specific source and target mapping is defined.
+- Password verifier portability is not established. Preserving a verifier does not authorize
+  account activation; account compatibility or reset handling requires a separate decision.
+- Storage objects and fields without target columns remain unsupported pending an approved
+  mapping; they must not be inferred from signed URLs or credentials.
+
+### Validation and quarantine rules
+
+Validation checks required source fields, IDs, enum values and workflow statuses, timestamps,
+dates, JSON values, time zones, local-time ranges, email normalization, and consultation-session
+time ranges. Schedule windows must use one timezone and are compared as local clock values;
+conflict preferences allow at most 32 windows. Parent sets are built only from independently
+valid records and recursively pruned when a required parent is invalid or missing. Missing parents,
+duplicate IDs, malformed values, and changed source
+checksums receive stable reason codes and are quarantined with sanitized details. Passwords,
+tokens, and source payloads are not copied into quarantine explanations.
+
+### Idempotency and changed sources
+
+Staging uses stable source database identity, table, record ID, and source record version across
+runs. A SECURITY DEFINER database function checks run authorization and performs the insert or
+checksum comparison under the staging identity's unique index. Replaying an unchanged staged
+source identity returns the existing staging identity and does not insert a second staging row.
+A different source or transformed checksum for that identity is reported as
+`SOURCE_CHECKSUM_CHANGED` and recorded in quarantine; the previous staging row is not overwritten.
+The import ledger continues to enforce stable cross-run source and target identities, reject
+changed checksums, and recognize verified identical target state. Snapshot dry-run validation can
+also accept a read-only ledger checksum map so an operator can report prior verified imports; no
+database connection is implemented by the dry-run.
+
+### Requirements before an actual import
+
+- Obtain an approved, immutable export with complete table/record counts and trusted snapshot
+  identity. Confirm all referenced parent tables and unsupported entities are accounted for.
+- Resolve password verifier compatibility, missing parents, and any quarantined mapping decisions.
+- Independently review and approve source-to-target mapping and target initialization.
+- Implement and review a target writer and source reader, then exercise them against an isolated,
+  approved target with backups and recovery evidence.
+- Regenerate the Prisma client in an authorized stage, and run focused automated and PostgreSQL
+  integration tests before any production import.
+- Retain the existing import authorization, ledger, quarantine, and operational-session isolation
+  protections. Historical sessions must remain non-operational until a separate release approval.
+
+### Retry and migration history limits
+
+The target writer is not implemented. The coordinator therefore requires a writer adapter that
+can find a target by deterministic identity and atomically insert-if-absent, then compare the
+canonical checksum; without those methods, it returns a structured failure and performs no insert.
+Observed target checksum conflicts are quarantined. Transient failures leave a row retryable so a
+later attempt can reconcile the target before considering an insert.
+The pipeline must not be described as production ready until that adapter and its concurrency
+behavior are independently reviewed and tested.
+
+Migration `20261210100000_historical_import_infrastructure` was modified after creation during
+Stage 8.4. Do not edit it further in place. Its migration checksum may differ from the checksum
+recorded by databases where the original migration was already applied. The new forward migration
+`20261216120000_historical_import_safe_staging` adds narrowly scoped authorized staging,
+quarantine, listing, and ledger lookup functions. Deployment owners must determine whether the
+older migration was applied and reconcile Prisma migration checksums under the established
+deployment process. If legacy ledger rows exist, compare source checksum semantics and target
+identity/checksum evidence before resuming any run; do not assume those records are compatible or
+overwrite them. No database state was inspected as part of this implementation.
+
+Eligibility for later import requires every declared supported source table, no unresolved mapping,
+all declared rows parsed and valid, and an empty quarantine. Because practice answers, standalone
+schedule exceptions, and generic non-consultation events remain unresolved, current dry runs cannot
+claim eligibility for a complete historical import.
+
 ## Validation and quarantine reasons
 
 Validation is deterministic and reports:

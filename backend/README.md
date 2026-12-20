@@ -14,6 +14,14 @@ npm install
 
 Runtime PostgreSQL credentials are process-specific: the API requires `API_DATABASE_URL`, the reminder worker requires `WORKER_DATABASE_URL`, and Prisma migration commands require `DIRECT_DATABASE_URL`. Do not configure `DATABASE_URL` as a production runtime fallback. Legacy scripts or tooling that still reference `DATABASE_URL` are not supported as runtime API/worker deployment credentials. Also configure `FRONTEND_ORIGIN` (origin without a path) and `SESSION_SECRET` (at least 32 characters) through the deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator; do not commit it. Keep credentials private and never expose them in logs, chat, source control, or client configuration. The session cookie is HTTP-only, scoped to `/api`, and secure in production. Unsafe requests require the configured Origin and `X-CSRF-Protection: 1`.
 
+For a dedicated UPath testing/demo Supabase PostgreSQL project, copy each connection string from that project's **Connect** panel. Use the Supavisor **session pooler** connection for `API_DATABASE_URL` and `WORKER_DATABASE_URL` when these long-running services need pooled IPv4 access; create separate PostgreSQL LOGIN roles for API and worker and use the role-specific pooler username shown by Supabase. Use the project's **direct** connection for `DIRECT_DATABASE_URL` from an IPv6-capable network (or a project with Supabase's IPv4 add-on). Do not use the transaction pooler for these services without separately addressing transaction-pooling limitations. Require TLS with certificate and hostname verification (`sslmode=verify-full`); install/configure the provider CA when Node does not trust it. Never use `rejectUnauthorized: false`.
+
+`backend/.env.example` intentionally leaves all database URL values blank. In local development, fill them from the new project's Connect panel or a local PostgreSQL service in the untracked `backend/.env`; never place database URLs in root/Vite environment variables.
+
+Do not use Supabase's default `postgres` login for all three variables. `backend/sql/provision-historical-import-roles.sql` creates the app and protected import role identities but does not set passwords or grant the API/worker all application-table privileges. A database administrator must provision distinct credentials and least-privilege schema/table/function grants for API, worker, and migration use. Keep API and worker out of importer/reviewer memberships. The migration identity needs the DDL/ownership rights required by the checked-in migrations; do not grant those rights to runtime roles. Apply the importer-role provisioning only after reviewing its `CREATEROLE` requirement and ownership changes against the new project's managed `postgres` role.
+
+The migration chain uses PostgreSQL-native types, enums, JSONB, range/multirange operations, functions, generated columns, triggers, indexes, advisory locks, and `SKIP LOCKED`; it declares no `CREATE EXTENSION`. It requires PostgreSQL 14 or newer. The historical-import authorization migration separately checks for `pgcrypto` functions in `public` (`gen_random_bytes`, `digest`, `dearmor`, and `pgp_pub_encrypt`). Supabase commonly installs extensions into `extensions`, so verify that these functions are available in `public` before migrations; the checked-in guard intentionally fails if they are not. If the project's managed-role policy cannot provide them in `public` before the authorization migration, the current fresh-install chain is blocked and needs a separately approved schema/migration strategy; do not bypass the guard or rewrite prior migration history.
+
 The backend requires Node.js 24 (`engines.node` and `.node-version`); the locked Prisma packages require Node.js 20.19+, 22.12+, or 24+. Node.js 24 is selected for the deployed backend.
 
 In production the Express app trusts exactly one reverse-proxy hop for client IP resolution. This matches the expected Render proxy path; rate-limit IP keys rely on that topology. Do not expose the app through a different number of proxy hops without reviewing the trust setting. Authentication rate limits are process-local; consultant-application limits are persisted in PostgreSQL.
@@ -36,8 +44,9 @@ Apply it only through the migration owner identity.
 
 The separate provisioning script `backend/sql/provision-historical-import-roles.sql` is a
 manual DBA/operations prerequisite. It creates no passwords and must not be called by API or
-worker startup. Run it only against the intended Neon database after migration and source
-credentials are independently approved.
+worker startup. Run it only against the new, dedicated testing/demo Supabase PostgreSQL project
+after migration and importer credentials are independently approved. Never run it against the
+existing hosted Supabase project.
 
 The historical-import migration also requires `pgcrypto` functions in the `public` schema:
 `gen_random_bytes(integer)`, `digest(bytea,text)`, `dearmor(text)`, and
@@ -68,8 +77,8 @@ cannot prove human identity if credentials are shared.
 
 API and worker identities must never share the same PostgreSQL LOGIN. API and worker pooled
 connection credentials do not receive importer or reviewer helper privileges. The importer
-workflow should use a direct Neon connection rather than transaction pooling so custom
-transaction-local marker GUC values and batch state remain tied to the actual import transaction.
+workflow must use a direct connection or a session-mode pooler, never transaction pooling, so
+custom transaction-local marker GUC values and batch state remain tied to the actual import transaction.
 
 Configure runtime credentials separately:
 
@@ -80,9 +89,9 @@ Configure runtime credentials separately:
 
 Before approval, the migration owner provisions a stable target-instance identity with
 `register_historical_import_target_instance(identity, current_database())`.
-The identity must come from approved Neon project/branch metadata and must not be the
-source or application-assigned UUID. The same database name in another project or branch
-is not sufficient; authorization requires both database name and target-instance identity.
+The identity must come from approved metadata for the new Supabase project and database and must
+not be the source or application-assigned UUID. The same database name in another project is not
+sufficient; authorization requires both database name and target-instance identity.
 
 Before review operations, the migration owner provisions
 `register_historical_import_reviewer(application_admin_user_id)`. The fixed
@@ -142,6 +151,8 @@ npm run worker:consultation-reminders
 
 The worker requires `WORKER_DATABASE_URL`; it does not require the API-only `FRONTEND_ORIGIN` or `SESSION_SECRET`. SMTP remains optional. The worker uses the Prisma PostgreSQL adapter. It polls in configurable batches (default 10), claims due work with PostgreSQL `FOR UPDATE SKIP LOCKED`, and leases claims for 120 seconds. Reminder transactions are serialized by default while SMTP is in progress so a batch cannot consume the worker pool. Retries use exponential backoff with jitter, start at 30 seconds, cap at 6 hours, and stop after 8 attempts or the offer deadline. It rechecks the offer status and snapshotted deadline before sending or inserting a reminder. Offer expiry is processed independently of reminder-job timing, uses the consultant advisory lock shared with acceptance, and atomically declines the offer, releases its reserved slot, closes the related conflict/source appointment, and records the existing `offer_expired` resolution.
 
+At startup, the worker performs a read-only `SELECT 1`. In local or Render logs, `outcome: "database-ready"` confirms its configured connection works; `outcome: "database-unavailable"` reports only an error name/code and causes startup to exit nonzero. The API connectivity check is `GET /api/health/ready`.
+
 In-app reminders use a unique event key and are idempotent across retries. SMTP cannot guarantee exactly-once delivery if the process crashes after the mail server accepts a message but before the job completion is recorded. The worker therefore uses a stable `Message-ID`; SMTP may still deliver a duplicate after that crash window. Jobs retain their attempt count and sanitized last error, and terminal delivery failures use the existing `skipped` status. Monitor worker logs and investigate skipped email jobs when SMTP configuration or provider availability is restored. The API server does not start a reminder worker.
 
 ## Database initialization
@@ -163,7 +174,7 @@ The supplemental consultation DDL is already integrated into the second migratio
 
 ### Fresh, empty PostgreSQL target
 
-The following sequence is only for a new, empty PostgreSQL database. It is not a Supabase cutover procedure. Do not point these target migrations at the existing Supabase database. Supabase identity, user data, educational content, and other source records require a separately approved data-preserving cutover plan.
+The following sequence is only for a new, empty PostgreSQL database, including the new dedicated Supabase testing/demo project. It is not a cutover procedure. Do not point these target migrations at the existing hosted Supabase project. Supabase identity, user data, educational content, and other source records require a separately approved data-preserving cutover plan.
 
 1. **Configure the backend environment.** In `backend/`, provide `API_DATABASE_URL` for API runtime, `WORKER_DATABASE_URL` for worker runtime, `DIRECT_DATABASE_URL` for migration tooling, `FRONTEND_ORIGIN`, and a `SESSION_SECRET` of at least 32 characters through the deployment environment or a private, untracked local environment file. Generate the secret with a cryptographically secure random generator. Keep credentials private; do not paste them into logs, chat, source control, or client configuration.
 2. **Verify the target.** Through the PostgreSQL provider console or approved DBA tooling, confirm that the connection target is the intended new, empty database and that its PostgreSQL server version is 14 or later. Confirm that the role used for migrations can apply the required DDL, and provision a runtime backend role with only the privileges it needs. Do not print or share connection credentials.
@@ -173,7 +184,7 @@ The following sequence is only for a new, empty PostgreSQL database. It is not a
    npx prisma migrate deploy
    ```
 
-   Prisma reads `prisma.config.ts` for `prisma/schema.prisma`, `prisma/migrations`, and `DIRECT_DATABASE_URL`. This applies the checked-in migrations in timestamp order. Legacy `DATABASE_URL` is not a supported runtime API/worker credential. Do not run `prisma db push` as a substitute for the checked-in migrations, and do not manually apply `sql/consultations-target-schema.sql`; its supplemental DDL is already included in the migration history. Migration execution does not run the seed. Never apply these Neon-target migrations to the existing Supabase schema.
+   Prisma reads `prisma.config.ts` for `prisma/schema.prisma`, `prisma/migrations`, and `DIRECT_DATABASE_URL`. This applies the checked-in migrations in timestamp order. Legacy `DATABASE_URL` is not a supported runtime API/worker credential. Do not run `prisma db push` as a substitute for the checked-in migrations, and do not manually apply `sql/consultations-target-schema.sql`; its supplemental DDL is already included in the migration history. Migration execution does not run the seed. Never apply these migrations to the existing hosted Supabase project.
 4. **Seed reference data explicitly.** From `backend/`, run:
 
    ```sh
@@ -200,7 +211,7 @@ The ordered migrations, seed, read-only seed verification, administrator bootstr
 
 ### Data migration still requires approval
 
-No Supabase-to-Neon importer or source-data inventory is included. Before any cutover, approve a data-preserving strategy for:
+No source-to-new-target importer or source-data inventory is included. Before any cutover, approve a data-preserving strategy for:
 
 - User identities and profiles; roles and all records owned by those users.
 - SAT question content, answer keys, localized questions/options/explanations.
@@ -221,7 +232,7 @@ After configuring and verifying that `DIRECT_DATABASE_URL` points to the intende
 
 After creation, sign in through the normal login page using the account email and password. Later administrator management belongs in the protected admin workspace; this one-time command cannot create additional administrators.
 
-The application-owned `app_users` and `auth_sessions` models are target-schema additions. `user_roles.user_id` now targets `app_users` in the Prisma target schema, but existing Supabase SQL still references Supabase `auth.users`. These Neon target migrations are for the target schema only; never apply them to the existing Supabase schema. Any cutover requires a separately reviewed data-preserving migration and identity/ownership mapping. No cutover is performed here.
+The application-owned `app_users` and `auth_sessions` models are target-schema additions. `user_roles.user_id` targets `app_users` in the Prisma schema, while historical source SQL may reference Supabase `auth.users`. These migrations are for the new, dedicated testing/demo Supabase PostgreSQL project only; never apply them to the existing hosted project. Any data cutover requires a separately reviewed data-preserving migration and identity/ownership mapping. No cutover is performed here.
 
 Email verification, password reset, session cleanup, and a production distributed rate limiter remain future work.
 
@@ -275,13 +286,12 @@ Application limits follow the checked-in recruitment migrations: age 18–120; p
 
 Consultant invitation email delivery is **not implemented**. The invitation preparation endpoint only returns a token to the authorized administrator; the consultation reminder SMTP worker does not send invitation messages. Do not mark an invitation sent until an approved invitation-delivery process has delivered the token to the application email. The token possession plus account-email match is the acceptance proof; a separate email-verification workflow remains unimplemented.
 
-Historical implementation note: this section was written before the Phase 9 migrations were checked in. The Phase 9 migration history now includes the `consultant_invitations.token_hash` column, its unique index, and the custom-auth foreign-key targets. The migrations have not been verified against a live database. The legacy Supabase schema still requires a separately approved data-preserving cutover before this backend can use it; never apply the target migrations blindly to that database. The previous cutover considerations are:
-
-- Add the unique `token_hash` column to `consultant_invitations`, with no plaintext-token column.
-- Replace legacy `auth.users` foreign keys for applicant, reviewer, inviter, and consultant-profile user references with the corresponding `app_users` references while preserving delete actions. Keep `consultant_invitations.invited_user_id` without a foreign key unless that source behavior is deliberately redesigned.
-- Replace the legacy invitation check that requires `invited_user_id` for every `sent` row. This flow creates/sends the invitation before the user account exists; allow `sent` with `invited_user_id IS NULL`, while still requiring `sent_at`, and require a non-null invited user for `accepted`. Preserve the existing accepted-at/status consistency check.
-- Preserve the application rate-limit table/checks and all legacy consultant-application and subject constraints/triggers. The repository uses parameterized SQL for the atomic rate-limit upsert and per-normalized-email advisory transaction lock.
-- Enforce account-email canonicalization in PostgreSQL with a check equivalent to `normalized_email = lower(btrim(email))`, in addition to the unique constraint on `app_users.normalized_email`; application-level normalization alone is insufficient.
+The checked-in target migration history includes the
+`consultant_invitations.token_hash` column, its unique index, and custom-auth
+foreign-key targets. The former Supabase project code and migrations were
+removed from this repository; any source-data cutover remains a separately
+approved operation and must not reuse the target migrations as a source-schema
+initialization script.
 
 Invitation preparation and acceptance are transactional, and acceptance changes the single `user_roles` role from `student` to `consultant` while creating only `consultant_profiles`; it does not overwrite the separate `profiles` row or infer consultant subject assignments from application preferences. Existing accounts are rejected when an invitation is prepared, matching the source invitation flow.
 

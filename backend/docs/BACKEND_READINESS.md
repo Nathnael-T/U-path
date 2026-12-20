@@ -23,7 +23,7 @@ The mapped PostgreSQL enums are:
 
 `app_role`, `practice_subject`, `opportunity_publication_status`, `opportunity_application_status`, `consultation_request_status`, `opportunity_type`, `opportunity_location_scope`, `opportunity_work_arrangement`, `opportunity_compensation_type`, `opportunity_field_of_interest`, `editorial_content_status`, `consultant_application_status`, `consultant_invitation_status`, and `consultation_session_status`.
 
-The API runtime Prisma adapter uses `API_DATABASE_URL`; the reminder worker uses `WORKER_DATABASE_URL`. Both should use their dedicated pooled/direct credentials according to deployment design. Prisma migration commands read only `DIRECT_DATABASE_URL` from `prisma.config.ts`. Legacy `DATABASE_URL` references are not production runtime credentials. For an intended new target database, verify both URLs identify the intended target and review the complete checked-in migration history before using the approved Prisma deployment workflow to apply the complete migration history in timestamp order. Do not use `prisma db push` as a substitute for the migration history. Do not manually apply `sql/consultations-target-schema.sql` in addition to the migrations: its supplemental DDL is already integrated into the second migration. The current migration chain requires PostgreSQL 14 or newer. Never apply these Neon target migrations to the existing Supabase schema; production cutover and data preservation need separate approval.
+The API runtime Prisma adapter uses `API_DATABASE_URL`; the reminder worker uses `WORKER_DATABASE_URL`. For a dedicated UPath Supabase PostgreSQL testing/demo project, use distinct API and worker PostgreSQL LOGIN roles and Supavisor session-pooler URLs for pooled IPv4 connections. Use the project's direct connection for `DIRECT_DATABASE_URL` from an IPv6-capable host (or with the Supabase IPv4 add-on). Configure TLS with certificate and hostname verification (`sslmode=verify-full` and the provider root certificate if needed); do not disable certificate verification. Prisma migration commands read only `DIRECT_DATABASE_URL` from `prisma.config.ts`. Legacy `DATABASE_URL` references are not production runtime credentials. Confirm role privileges and the complete checked-in migration history before any approved initialization. Do not use `prisma db push` as a substitute for the migration history. Do not manually apply `sql/consultations-target-schema.sql` in addition to the migrations: its supplemental DDL is already integrated into the second migration. The schema requires PostgreSQL 14 or newer; select a currently supported Supabase version. Never apply these migrations to the existing hosted Supabase project.
 
 After confirming the intended target database is initialized, run the seed explicitly with `npx prisma db seed` from `backend/`. Prisma's `prisma.config.ts` configures this command to run `node prisma/seed.js`; migration execution does not automatically invoke the seed. The seed initializes the eight consultation subject catalog rows and singleton booking settings only. It preserves existing rows on reruns and does not create an administrator. Create the initial administrator separately and interactively with `npm run admin:create`, after verifying the same intended database. Neither command should be run against an unintended database.
 
@@ -31,9 +31,9 @@ The earlier Phase 9 preparation audit stated there was no checked-in migration o
 
 Before application startup, provision the intended PostgreSQL database and separate API and worker database roles with only required privileges. No RLS policy is represented by Prisma; authorization is enforced in Express, so database credentials must remain server-side. Configure `API_DATABASE_URL`, `WORKER_DATABASE_URL`, the allowed `FRONTEND_ORIGIN`, and a strong `SESSION_SECRET` in the deployment environment; never expose secrets to clients.
 
-Historical-import authorization also requires trusted provisioning of `pgcrypto` functions in `public`: `gen_random_bytes(integer)`, `digest(bytea,text)`, `dearmor(text)`, and `pgp_pub_encrypt(text,bytea)`. The migration fails if they are unavailable; it does not install or relocate pgcrypto. Provision and verify this prerequisite before applying the authorization migration. Approval encrypts the nonce for the registered importer public key and stores no plaintext nonce or private key.
+Historical-import authorization also requires trusted provisioning of `pgcrypto` functions in `public`: `gen_random_bytes(integer)`, `digest(bytea,text)`, `dearmor(text)`, and `pgp_pub_encrypt(text,bytea)`. The migration fails if they are unavailable; it does not install or relocate pgcrypto. Supabase's extension tooling commonly uses the `extensions` schema, so the new project's DBA must verify the required functions are available in `public` before applying the authorization migration. Approval encrypts the nonce for the registered importer public key and stores no plaintext nonce or private key.
 
-The Prisma datasource and supplemental SQL use PostgreSQL-native `uuid`, `text`, `date`, `time`, `timestamptz`, `jsonb`, and `interval` types/functions. No `CREATE EXTENSION` statement or Prisma extension requirement is declared. UUID defaults use `gen_random_uuid()`. The latest checked-in migration requires PostgreSQL 14 or newer for `range_agg` and multirange support.
+The Prisma datasource and supplemental SQL use PostgreSQL-native `uuid`, `text`, `date`, `time`, `timestamptz`, `jsonb`, and `interval` types/functions. No `CREATE EXTENSION` statement or Prisma extension requirement is declared. UUID defaults use built-in `gen_random_uuid()`. The latest checked-in migration requires PostgreSQL 14 or newer for `range_agg` and multirange support; PostgreSQL 14 support ended on Supabase in July 2026, so confirm the new project's current supported server version.
 
 Prisma does not represent the following supplemental behavior, which must be preserved outside the Prisma schema:
 
@@ -74,9 +74,13 @@ The application also uses PostgreSQL transaction advisory locks for operations t
 - Notification delivery outside the in-app notification records.
 - No live database integration test, database initialization, seed, migration, or cutover was performed.
 
-## Supabase cutover boundary
+## Historical source cutover boundary
 
-The backend runtime and target Prisma schema do not call Supabase or Supabase Auth functions. Historical Supabase migrations remain reference material and include Supabase-managed objects such as `auth.users`/`auth.uid()`. They are not a deployable target-database initialization script. Never apply the Neon target migrations to the existing Supabase schema. Any later cutover or content/data preservation plan must explicitly replace those legacy dependencies and map ownership references to `app_users`; no production Supabase data should be migrated without a separately approved plan.
+The backend runtime and target Prisma schema do not call Supabase or Supabase
+Auth functions. Supabase project code and migrations are no longer retained in
+this repository. Any later source-data cutover must use an independently
+approved mapping to `app_users`; no production source data should be migrated
+without that plan.
 
 ### Data migration still requires approval
 
@@ -86,15 +90,15 @@ No source database was accessed and no importer is implemented. An approved stra
 
 Use the detailed procedure in [the backend README](../README.md#fresh-empty-postgresql-target) only for a fresh, empty PostgreSQL database. The required order is:
 
-1. Configure `API_DATABASE_URL`, `WORKER_DATABASE_URL`, `DIRECT_DATABASE_URL`, `FRONTEND_ORIGIN`, and `SESSION_SECRET` in the deployment environment or a local untracked `.env` file; do not expose credentials.
-2. Verify the database target is the intended target database and PostgreSQL 14 or later. Confirm the direct migration role can apply the required DDL and provision the runtime backend role with only its required privileges using the provider console or approved DBA tooling.
-3. Configure API runtime `API_DATABASE_URL`, worker runtime `WORKER_DATABASE_URL`, and migration `DIRECT_DATABASE_URL`. Do not share runtime credentials or use `DATABASE_URL` as a production fallback. From `backend/`, apply the complete checked-in migration history in timestamp order with `npx prisma migrate deploy`; Prisma 7 reads the migration URL from `prisma.config.ts`. Never substitute `prisma db push` or apply these target migrations to the existing Supabase schema.
+1. Configure `API_DATABASE_URL`, `WORKER_DATABASE_URL`, `DIRECT_DATABASE_URL`, `FRONTEND_ORIGIN`, and `SESSION_SECRET` in the deployment environment or a local untracked `.env` file; do not expose credentials. For the API and worker use distinct Supavisor session-pooler logins/URLs when pooled IPv4 connections are needed. Use a direct URL for `DIRECT_DATABASE_URL` from an IPv6-capable migration host or with the project's IPv4 add-on. Require SSL certificate and hostname verification.
+2. Verify the database target is the new dedicated testing/demo project and the PostgreSQL server version is currently supported (the schema requires 14 or later). Confirm the migration role can apply the required DDL, the API and worker have only their reviewed privileges, and the required `pgcrypto` functions are visible in `public`.
+3. Do not share runtime credentials or use `DATABASE_URL` as a production fallback. From `backend/`, apply the complete checked-in migration history in timestamp order with `npx prisma migrate deploy`; Prisma 7 reads the migration URL from `prisma.config.ts`. Never substitute `prisma db push` or apply these target migrations to the existing hosted Supabase project.
 4. From `backend/`, explicitly seed with `npx prisma db seed`.
 5. Use pgAdmin or approved read-only tooling to verify the eight consultation subject IDs (`college-planning`, `college-research`, `common-app`, `essays`, `financial-aid`, `sat-reading-writing`, `sat-math`, `opportunities`) and the singleton booking settings (30-day window, 12-hour notice, 15-minute break).
 6. Create the initial administrator with `npm run admin:create` from `backend/`.
-7. Start the API with `npm start`; check `GET /api/health` for HTTP liveness and `GET /api/health/ready` for a database connectivity result. Do not claim database readiness until the second endpoint succeeds against the intended database.
+7. Start the API with `npm start`; check `GET /api/health` for HTTP liveness and `GET /api/health/ready` for a database connectivity result. Start the worker separately and confirm its startup log reports `database-ready`; it exits nonzero with a sanitized error name/code if `SELECT 1` fails. Do not claim service database readiness until both checks succeed against the intended database.
 
-The migration command does not run the seed. Do not run `prisma db push` or apply `sql/consultations-target-schema.sql` separately. This sequence is not an approved Supabase cutover procedure, and none of these operations is claimed to have been executed against PostgreSQL.
+The migration command does not run the seed. Do not run `prisma db push` or apply `sql/consultations-target-schema.sql` separately. This sequence initializes only the new dedicated project; it is not a cutover from the existing hosted Supabase project. None of these operations is claimed to have been executed against PostgreSQL.
 
 ## Implemented scheduling behavior versus pending policy approval
 

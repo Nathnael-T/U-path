@@ -67,16 +67,47 @@ function handleShutdown(signal) {
 process.once('SIGINT', () => handleShutdown('SIGINT'))
 process.once('SIGTERM', () => handleShutdown('SIGTERM'))
 
-console.info(JSON.stringify({
-  jobType: 'worker',
-  jobId: 'process',
-  attempt: 0,
-  outcome: 'started',
-}))
+async function startWorker() {
+  console.info(JSON.stringify({
+    jobType: 'worker',
+    jobId: 'process',
+    attempt: 0,
+    outcome: 'started',
+  }))
 
-worker.start().catch(async () => {
-  process.exitCode = 1
-  await shutdown('worker-failed').catch(() => {
+  try {
+    await prisma.$queryRaw`SELECT 1`
+  } catch (error) {
     process.exitCode = 1
+    console.error(JSON.stringify({
+      jobType: 'worker',
+      jobId: 'process',
+      attempt: 0,
+      outcome: 'database-unavailable',
+      errorName: typeof error?.name === 'string' ? error.name : 'Error',
+      errorCode: typeof error?.code === 'string'
+        ? error.code
+        : typeof error?.cause?.code === 'string' ? error.cause.code : undefined,
+    }))
+    await shutdown('database-unavailable').catch(() => {
+      process.exitCode = 1
+    })
+    return
+  }
+
+  console.info(JSON.stringify({
+    jobType: 'worker',
+    jobId: 'process',
+    attempt: 0,
+    outcome: 'database-ready',
+  }))
+
+  worker.start().catch(async () => {
+    process.exitCode = 1
+    await shutdown('worker-failed').catch(() => {
+      process.exitCode = 1
+    })
   })
-})
+}
+
+void startWorker()

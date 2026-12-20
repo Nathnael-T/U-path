@@ -67,8 +67,8 @@ test('duplicate IDs and valid records are deterministically separated', async ()
       tables: [{ name: 'app_users', file: 'app_users.jsonl', recordCount: 2 }],
     }))
     await writeFile(path.join(directory, 'app_users.jsonl'),
-      `${JSON.stringify({ id: '00000000-0000-4000-8000-000000000001', email: 'a@example.test', normalized_email: 'a@example.test', password_hash: 'hash' })}\n`
-      + `${JSON.stringify({ id: '00000000-0000-4000-8000-000000000001', email: 'a@example.test', normalized_email: 'a@example.test', password_hash: 'hash' })}\n`)
+      `${JSON.stringify({ id: '00000000-0000-4000-8000-000000000001', email: 'a@example.test', normalized_email: 'a@example.test', password_hash: 'hash', created_at: '2025-01-01T00:00:00Z', updated_at: '2025-01-01T00:00:00Z' })}\n`
+      + `${JSON.stringify({ id: '00000000-0000-4000-8000-000000000001', email: 'a@example.test', normalized_email: 'a@example.test', password_hash: 'hash', created_at: '2025-01-01T00:00:00Z', updated_at: '2025-01-01T00:00:00Z' })}\n`)
 
     const report = await runHistoricalSnapshotDryRun({ snapshotDirectory: directory })
     assert.equal(report.tableResults.app_users.valid, 1)
@@ -99,6 +99,30 @@ test('unsupported practice answers and invalid relationships are quarantined', a
     const report = await runHistoricalSnapshotDryRun({ snapshotDirectory: directory })
     assert.ok(report.quarantine.some((item) => item.reasonCode === 'PRACTICE_ANSWER_TARGET_NOT_SUPPORTED'))
     assert.ok(report.quarantine.some((item) => item.reasonCode === 'VALIDATION_FAILED'))
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('invalid parents do not satisfy foreign keys and an incomplete manifest cannot be eligible', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'upath-invalid-parent-'))
+  const id = '00000000-0000-4000-8000-000000000001'
+  try {
+    await writeFile(path.join(directory, 'manifest.json'), JSON.stringify({
+      sourceDatabaseIdentity: 'source-identity-verified', snapshotId: 'snapshot-invalid-parent',
+      exportedAt: '2025-01-01T00:00:00Z', formatVersion: '1', tables: [
+        { name: 'app_users', file: 'app_users.jsonl', recordCount: 1 },
+        { name: 'user_roles', file: 'user_roles.jsonl', recordCount: 1 },
+      ],
+    }))
+    await writeFile(path.join(directory, 'app_users.jsonl'), `${JSON.stringify({ id, email: 'bad', normalized_email: 'bad', password_hash: 'hash', created_at: '2025-01-01T00:00:00Z', updated_at: '2025-01-01T00:00:00Z' })}\n`)
+    await writeFile(path.join(directory, 'user_roles.jsonl'), `${JSON.stringify({ user_id: id, role: 'student' })}\n`)
+    const report = await runHistoricalSnapshotDryRun({ snapshotDirectory: directory })
+    assert.ok(report.quarantine.some((item) => item.sourceTable === 'user_roles' && item.detail.includes('MISSING_PARENT:user_id:app_user')))
+    assert.equal(report.tableResults.user_roles.missingParent, 1)
+    assert.equal(report.completeTableManifest, false)
+    assert.equal(report.eligibleForLaterImport, false)
+    assert.ok(report.unresolvedMappings.length > 0)
   } finally {
     await rm(directory, { recursive: true, force: true })
   }

@@ -1,8 +1,8 @@
 BEGIN;
 
 -- One-time supplemental DDL for the custom PostgreSQL target, after the Prisma
--- baseline has created the consultation tables. This file is not a Supabase
--- migration and has not been applied to any database.
+-- baseline has created the consultation tables. This file is target-schema
+-- DDL and has not been applied to any database.
 --
 -- Prisma owns the model columns, enums, foreign keys, primary/unique keys, and
 -- ordinary indexes represented in schema.prisma. This file owns only the

@@ -313,7 +313,7 @@ BEGIN
   FOR UPDATE;
 
   IF FOUND THEN
-    IF ledger_row.source_checksum <> staging_row.deterministic_checksum THEN
+    IF ledger_row.source_checksum <> staging_row.source_checksum THEN
       UPDATE public.import_ledger AS ledger
       SET status = 'conflict',
           sanitized_error = jsonb_build_object(
@@ -368,7 +368,7 @@ BEGIN
   FOR UPDATE;
 
   IF FOUND THEN
-    IF ledger_row.source_checksum = staging_row.deterministic_checksum
+    IF ledger_row.source_checksum = staging_row.source_checksum
        AND ledger_row.target_table = p_target_table
        AND ledger_row.target_identity IS NOT DISTINCT FROM p_target_identity
        AND ledger_row.target_checksum IS NOT DISTINCT FROM p_target_checksum
@@ -409,7 +409,7 @@ BEGIN
     staging_row.source_table,
     staging_row.entity_type,
     staging_row.source_record_id,
-    staging_row.deterministic_checksum,
+    staging_row.source_checksum,
     p_target_table,
     p_target_identity,
     p_target_checksum,
