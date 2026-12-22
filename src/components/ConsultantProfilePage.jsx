@@ -4,6 +4,8 @@ import { useLanguage } from '../context/LanguageContext'
 import { getAuthenticatedUserRole } from '../lib/roles'
 import { apiRequest } from '../lib/api'
 import { Button, Card, EmptyState, Feedback, LoadingState } from './UiPrimitives'
+import { clearFieldValidation, getFieldErrorProps, mapApiFieldErrors } from '../lib/formValidation'
+import { FieldError } from './FieldError'
 
 const DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 
@@ -21,6 +23,7 @@ function ConsultantProfilePage() {
   const [weekStart, setWeekStart] = useState(getCurrentWeekMonday())
   const [scheduleBusy, setScheduleBusy] = useState(false)
   const [scheduleError, setScheduleError] = useState('')
+  const [scheduleFieldErrors, setScheduleFieldErrors] = useState({})
   const [scheduleMessage, setScheduleMessage] = useState('')
   const [hoursRefresh, setHoursRefresh] = useState(0)
   const existingWeekException = scheduleScope === 'weekly_exception'
@@ -83,11 +86,13 @@ function ConsultantProfilePage() {
     if (scheduleBusy) return
     setScheduleBusy(true)
     setScheduleError('')
+    setScheduleFieldErrors({})
     setScheduleMessage('')
     const proposed = [...editableHours.filter((hour) => !excludedHours.includes(hour.id)).map(({ iso_weekday, starts_local, ends_local, time_zone }) => ({ iso_weekday, starts_local: String(starts_local).slice(0, 5), ends_local: String(ends_local).slice(0, 5), time_zone })), { ...scheduleDraft, iso_weekday: Number(scheduleDraft.iso_weekday) }]
     try {
       if (scheduleScope === 'weekly_exception' && !isMonday(weekStart)) {
-        setScheduleError('schedule.weekStartMonday')
+        setScheduleError('')
+        setScheduleFieldErrors({ weekStart: 'Choose a Monday for the weekly exception.' })
         return
       }
       await apiRequest('/api/consultations/consultant/schedule-change-requests', {
@@ -98,7 +103,19 @@ function ConsultantProfilePage() {
       })
       setScheduleMessage('hours.success')
     } catch (submitError) {
-      setScheduleError(submitError.message || 'schedule.error')
+      const validation = mapApiFieldErrors(submitError,
+        ['scope', 'weekStart', 'iso_weekday', 'starts_local', 'ends_local', 'time_zone'],
+        {
+          week_start: 'weekStart',
+          'schedule.*.iso_weekday': 'iso_weekday',
+          'schedule.*.starts_local': 'starts_local',
+          'schedule.*.ends_local': 'ends_local',
+          'schedule.*.time_zone': 'time_zone',
+        })
+      setScheduleFieldErrors(validation.fieldErrors)
+      setScheduleError(validation.formErrors.length
+        ? validation.formErrors.join(' ')
+        : (submitError.fieldErrors?.length ? '' : submitError.message || 'schedule.error'))
     } finally {
       setScheduleBusy(false)
     }
@@ -135,7 +152,7 @@ function ConsultantProfilePage() {
             <label htmlFor={`keep-hour-${hour.id}`} className={`min-w-0 break-words ${excludedHours.includes(hour.id) ? 'text-[var(--color-muted)] line-through' : 'text-[var(--color-ink)]'}`}>{formatWeekday(hour.iso_weekday, language)} · {String(hour.starts_local).slice(0, 5)}–{String(hour.ends_local).slice(0, 5)} · {hour.time_zone}</label>
           </li>)}</ul> : <EmptyState className="mt-4" title={t('consultant.workflow.hours.empty')} />}
           {schedulePeriods.length > 0 && <div className="mt-5 border-t border-[var(--color-border)] pt-4"><h3 className="font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.exceptions')}</h3><ul className="mt-2 space-y-2 text-sm text-[var(--color-muted)]">{schedulePeriods.map((period) => <li key={period.week_start} className="rounded-xl bg-[var(--color-canvas)] p-3"><strong>{period.week_start}</strong> · {period.schedule.map((block) => `${formatWeekday(block.iso_weekday, language)} ${block.starts_local.slice(0, 5)}–${block.ends_local.slice(0, 5)} ${block.time_zone}`).join('; ')}</li>)}</ul></div>}
-          <ScheduleRequest hours={editableHours} draft={scheduleDraft} setDraft={setScheduleDraft} scope={scheduleScope} setScope={setScheduleScope} weekStart={weekStart} setWeekStart={setWeekStart} busy={scheduleBusy} t={t} language={language} onSubmit={submitScheduleChange} />
+          <ScheduleRequest hours={editableHours} draft={scheduleDraft} setDraft={setScheduleDraft} scope={scheduleScope} setScope={setScheduleScope} weekStart={weekStart} setWeekStart={setWeekStart} fieldErrors={scheduleFieldErrors} setFieldErrors={setScheduleFieldErrors} setScheduleError={setScheduleError} busy={scheduleBusy} t={t} language={language} onSubmit={submitScheduleChange} />
     </Card>
     <Card>
       <h2 className="font-serif text-xl font-semibold text-[var(--color-ink)]">{t('consultant.portal.passwordTitle')}</h2>
@@ -144,7 +161,7 @@ function ConsultantProfilePage() {
   </main>
 }
 
-function ScheduleRequest({ hours, draft, setDraft, scope, setScope, weekStart, setWeekStart, busy, t, language, onSubmit }) {
+function ScheduleRequest({ hours, draft, setDraft, scope, setScope, weekStart, setWeekStart, fieldErrors, setFieldErrors, setScheduleError, busy, t, language, onSubmit }) {
   const overlapsHour = hours.some((hour) => Number(hour.iso_weekday) === Number(draft.iso_weekday)
     && String(hour.time_zone) === draft.time_zone
     && draft.starts_local < String(hour.ends_local).slice(0, 5)
@@ -153,25 +170,27 @@ function ScheduleRequest({ hours, draft, setDraft, scope, setScope, weekStart, s
     <h3 className="font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.submitTitle')}</h3>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <label className="block text-sm font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.scope')}
-        <select value={scope} onChange={(event) => setScope(event.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">
+        <select value={scope} onChange={(event) => { setScope(event.target.value); setFieldErrors((current) => clearFieldValidation(current, 'scope')); setScheduleError('') }} {...getFieldErrorProps('schedule-scope', fieldErrors.scope)} className={`mt-1 block min-h-11 w-full rounded-xl border bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] ${fieldErrors.scope ? 'border-rose-600' : 'border-[var(--color-border-strong)]'}`}>
           <option value="recurring">{t('consultant.workflow.hours.recurring')}</option>
           <option value="weekly_exception">{t('consultant.workflow.hours.weeklyException')}</option>
         </select>
+        <FieldError id="schedule-scope" error={fieldErrors.scope} />
       </label>
-      {scope === 'weekly_exception' && <ScheduleField label={t('consultant.workflow.hours.weekStart')} type="date" required value={weekStart} onChange={setWeekStart} />}
+      {scope === 'weekly_exception' && <ScheduleField id="schedule-week-start" label={t('consultant.workflow.hours.weekStart')} type="date" required value={weekStart} error={fieldErrors.weekStart} onChange={(value) => { setWeekStart(value); setFieldErrors((current) => clearFieldValidation(current, 'weekStart')); setScheduleError('') }} />}
     </div>
     <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <label className="block text-sm font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.day')}<select value={draft.iso_weekday} onChange={(event) => setDraft((current) => ({ ...current, iso_weekday: event.target.value }))} className="mt-1 block min-h-11 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">{DAY_KEYS.map((day, index) => <option key={day} value={index + 1}>{formatWeekday(index + 1, language)}</option>)}</select></label>
-      <ScheduleField label={t('consultant.workflow.hours.start')} type="time" required value={draft.starts_local} onChange={(value) => setDraft((current) => ({ ...current, starts_local: value }))} />
-      <ScheduleField label={t('consultant.workflow.hours.end')} type="time" required value={draft.ends_local} onChange={(value) => setDraft((current) => ({ ...current, ends_local: value }))} />
-      <ScheduleField label={t('consultant.workflow.hours.zone')} required value={draft.time_zone} onChange={(value) => setDraft((current) => ({ ...current, time_zone: value }))} />
+      <label className="block text-sm font-semibold text-[var(--color-ink)]">{t('consultant.workflow.hours.day')}<select value={draft.iso_weekday} onChange={(event) => { setDraft((current) => ({ ...current, iso_weekday: event.target.value })); setFieldErrors((current) => clearFieldValidation(current, 'iso_weekday')); setScheduleError('') }} {...getFieldErrorProps('schedule-day', fieldErrors.iso_weekday)} className={`mt-1 block min-h-11 w-full rounded-xl border bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] ${fieldErrors.iso_weekday ? 'border-rose-600' : 'border-[var(--color-border-strong)]'}`}>{DAY_KEYS.map((day, index) => <option key={day} value={index + 1}>{formatWeekday(index + 1, language)}</option>)}</select><FieldError id="schedule-day" error={fieldErrors.iso_weekday} /></label>
+      <ScheduleField id="schedule-start" label={t('consultant.workflow.hours.start')} type="time" required value={draft.starts_local} error={fieldErrors.starts_local} onChange={(value) => { setDraft((current) => ({ ...current, starts_local: value })); setFieldErrors((current) => clearFieldValidation(current, 'starts_local')); setScheduleError('') }} />
+      <ScheduleField id="schedule-end" label={t('consultant.workflow.hours.end')} type="time" required value={draft.ends_local} error={fieldErrors.ends_local} onChange={(value) => { setDraft((current) => ({ ...current, ends_local: value })); setFieldErrors((current) => clearFieldValidation(current, 'ends_local')); setScheduleError('') }} />
+      <ScheduleField id="schedule-zone" label={t('consultant.workflow.hours.zone')} required value={draft.time_zone} error={fieldErrors.time_zone} onChange={(value) => { setDraft((current) => ({ ...current, time_zone: value })); setFieldErrors((current) => clearFieldValidation(current, 'time_zone')); setScheduleError('') }} />
     </div>
     <Button type="submit" disabled={busy || overlapsHour} className="mt-4">{busy ? t('consultant.workflow.hours.submitting') : t('consultant.workflow.hours.submit')}</Button>
   </form>
 }
 
-function ScheduleField({ label, onChange, ...props }) {
-  return <label className="block min-w-0 text-sm font-semibold text-[var(--color-ink)]">{label}<input onChange={(event) => onChange(event.target.value)} className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:cursor-not-allowed disabled:bg-[var(--color-canvas)]" {...props} /></label>
+function ScheduleField({ label, onChange, error, id, ...props }) {
+  const inputId = id || label
+  return <label htmlFor={inputId} className="block min-w-0 text-sm font-semibold text-[var(--color-ink)]">{label}<input id={inputId} onChange={(event) => onChange(event.target.value)} {...getFieldErrorProps(inputId, error)} className={`mt-1 block min-h-11 w-full min-w-0 rounded-xl border bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:cursor-not-allowed disabled:bg-[var(--color-canvas)] ${error ? 'border-rose-600' : 'border-[var(--color-border-strong)]'}`} {...props} /><FieldError id={inputId} error={error} /></label>
 }
 
 function formatWeekday(isoWeekday, language) {

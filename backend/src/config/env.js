@@ -11,10 +11,12 @@ function isOrigin(value) {
 
 const apiDatabaseEnvironmentSchema = z.object({
   API_DATABASE_URL: z.string().url().refine(isPostgreSqlUrl, 'API_DATABASE_URL must use PostgreSQL'),
+  DATABASE_CA_CERT_PATH: z.string().trim().min(1).optional(),
 })
 
 const workerDatabaseEnvironmentSchema = z.object({
   WORKER_DATABASE_URL: z.string().url().refine(isPostgreSqlUrl, 'WORKER_DATABASE_URL must use PostgreSQL'),
+  DATABASE_CA_CERT_PATH: z.string().trim().min(1).optional(),
 })
 
 const apiEnvironmentSchema = apiDatabaseEnvironmentSchema.extend({
@@ -74,6 +76,7 @@ export function parseEnvironment(environment) {
     nodeEnv: values.NODE_ENV,
     port: values.PORT,
     databaseUrl: values.API_DATABASE_URL,
+    databaseCaCertificatePath: values.DATABASE_CA_CERT_PATH,
     frontendOrigin: values.FRONTEND_ORIGIN,
     sessionSecret: values.SESSION_SECRET,
     sessionCookieName: values.SESSION_COOKIE_NAME,
@@ -117,6 +120,7 @@ export function parseWorkerEnvironment(environment) {
 
   return {
     databaseUrl: result.data.WORKER_DATABASE_URL,
+    databaseCaCertificatePath: result.data.DATABASE_CA_CERT_PATH,
     smtp: parseSmtpConfiguration(environment),
     batchSize: batchSizeResult.data,
     maxConcurrentTransactions: concurrencyResult.data,

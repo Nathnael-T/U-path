@@ -8,6 +8,7 @@ import SmtpReminderEmailProvider from '../modules/consultations/smtp-reminder-em
 const config = loadWorkerEnvironment()
 const prisma = createPrismaClient(config.databaseUrl, {
   poolMaximum: config.databasePoolMaximum,
+  caCertificatePath: config.databaseCaCertificatePath,
 })
 const consultationsRepository = new ConsultationsRepository(prisma)
 const emailProvider = new SmtpReminderEmailProvider(config.smtp)

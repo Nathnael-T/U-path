@@ -20,7 +20,9 @@ import ConsultationsRepository from './modules/consultations/consultations.repos
 import ConsultationsService from './modules/consultations/consultations.service.js'
 
 const config = loadEnvironment()
-const prisma = createPrismaClient(config.databaseUrl)
+const prisma = createPrismaClient(config.databaseUrl, {
+  caCertificatePath: config.databaseCaCertificatePath,
+})
 const authRepository = new AuthRepository(prisma)
 const authService = new AuthService({ repository: authRepository, config })
 const services = {

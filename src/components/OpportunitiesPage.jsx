@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { apiRequest, fetchAllPages } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { filterOpportunities, getDeadlinePresentation, sortOpportunitiesByDeadline } from '../lib/opportunityFilters'
+import { clearFieldValidation, getFieldErrorProps, mapApiFieldErrors } from '../lib/formValidation'
+import { FieldError } from './FieldError'
 
 const initialForm = {
   grade_level: '',
@@ -242,14 +244,20 @@ function ApplicationPanel({ opportunity, onClose, onSuccess }) {
   const { t } = useLanguage()
   const [form, setForm] = useState(initialForm)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const questions = Array.isArray(opportunity.application_questions) ? opportunity.application_questions.filter((question) => typeof question === 'string') : []
 
-  const updateField = (field, value) => setForm((current) => ({ ...current, [field]: value }))
+  const updateField = (field, value) => {
+    setForm((current) => ({ ...current, [field]: value }))
+    setFieldErrors((current) => clearFieldValidation(current, field))
+    setError('')
+  }
 
   const submit = async (event) => {
     event.preventDefault()
     setError('')
+    setFieldErrors({})
     if (!user) {
       setError(t('opportunities.error.account'))
       return
@@ -277,25 +285,37 @@ function ApplicationPanel({ opportunity, onClose, onSuccess }) {
       })
       onSuccess(application)
     } catch (submitError) {
-      setError(submitError.status === 409
-        ? t('opportunities.error.duplicate')
-        : submitError.status === 404
-          ? t('opportunities.error.unavailable')
-          : submitError.message || t('opportunities.error.submit'))
+      if (submitError.status === 409) {
+        setError(t('opportunities.error.duplicate'))
+      } else if (submitError.status === 404) {
+        setError(t('opportunities.error.unavailable'))
+      } else {
+        const validation = mapApiFieldErrors(submitError,
+          ['grade_level', 'motivation', 'relevant_experience', 'skills', 'achievements', 'availability'],
+          {})
+        setFieldErrors(validation.fieldErrors)
+        setError(validation.formErrors.length
+          ? validation.formErrors.join(' ')
+          : (submitError.fieldErrors?.length ? '' : submitError.message || t('opportunities.error.submit')))
+      }
     } finally {
       setSubmitting(false)
     }
   }
 
-  return <div className="fixed inset-0 z-20 overflow-y-auto bg-slate-900/40 px-4 py-8" role="dialog" aria-modal="true" aria-labelledby="application-title"><div className="mx-auto max-w-2xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-start justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-[0.15em] text-amber-600">{t('opportunities.application')}</p><h2 id="application-title" className="mt-2 text-2xl font-bold">{opportunity.title}</h2></div><button type="button" onClick={onClose} aria-label={t('opportunities.closeApplication')} className="rounded-lg p-2 text-2xl text-slate-500 hover:bg-slate-100">×</button></div><p className="mt-4 text-sm text-slate-600">{t('opportunities.applicationNotice')}</p>{error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}<form onSubmit={submit} className="mt-6 space-y-4"><TextField label={t('opportunities.grade')} value={form.grade_level} onChange={(value) => updateField('grade_level', value)} maxLength={100} required placeholder={t('opportunities.gradeHint')} /><TextArea label={t('opportunities.motivation')} value={form.motivation} onChange={(value) => updateField('motivation', value)} maxLength={3000} required placeholder={t('opportunities.motivationHint')} /><TextArea label={t('opportunities.experience')} value={form.relevant_experience} onChange={(value) => updateField('relevant_experience', value)} maxLength={3000} placeholder={t('opportunities.experienceHint')} /><TextArea label={t('opportunities.skills')} value={form.skills} onChange={(value) => updateField('skills', value)} maxLength={2000} placeholder={t('opportunities.skillsHint')} /><TextArea label={t('opportunities.achievements')} value={form.achievements} onChange={(value) => updateField('achievements', value)} maxLength={2000} placeholder={t('opportunities.achievementsHint')} /><TextArea label={t('opportunities.availability')} value={form.availability} onChange={(value) => updateField('availability', value)} maxLength={1500} required placeholder={t('opportunities.availabilityHint')} />{questions.map((question, index) => <TextArea key={`${question}-${index}`} label={question} value={form.responses[index] || ''} onChange={(value) => setForm((current) => ({ ...current, responses: { ...current.responses, [index]: value } }))} maxLength={2000} required />)}<div className="flex flex-wrap justify-end gap-3 pt-3"><button type="button" onClick={onClose} className="rounded-full border border-slate-300 px-5 py-3 font-semibold text-slate-700">{t('opportunities.cancel')}</button><button type="submit" disabled={submitting} className="rounded-full bg-indigo-700 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">{submitting ? t('opportunities.submitting') : t('opportunities.submit')}</button></div></form></div></div>
+  return <div className="fixed inset-0 z-20 overflow-y-auto bg-slate-900/40 px-4 py-8" role="dialog" aria-modal="true" aria-labelledby="application-title"><div className="mx-auto max-w-2xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-start justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-[0.15em] text-amber-600">{t('opportunities.application')}</p><h2 id="application-title" className="mt-2 text-2xl font-bold">{opportunity.title}</h2></div><button type="button" onClick={onClose} aria-label={t('opportunities.closeApplication')} className="rounded-lg p-2 text-2xl text-slate-500 hover:bg-slate-100">×</button></div><p className="mt-4 text-sm text-slate-600">{t('opportunities.applicationNotice')}</p>{error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}<form onSubmit={submit} className="mt-6 space-y-4"><TextField name="grade_level" label={t('opportunities.grade')} value={form.grade_level} onChange={(value) => updateField('grade_level', value)} error={fieldErrors.grade_level} maxLength={100} required placeholder={t('opportunities.gradeHint')} /><TextArea name="motivation" label={t('opportunities.motivation')} value={form.motivation} onChange={(value) => updateField('motivation', value)} error={fieldErrors.motivation} maxLength={3000} required placeholder={t('opportunities.motivationHint')} /><TextArea name="relevant_experience" label={t('opportunities.experience')} value={form.relevant_experience} onChange={(value) => updateField('relevant_experience', value)} error={fieldErrors.relevant_experience} maxLength={3000} placeholder={t('opportunities.experienceHint')} /><TextArea name="skills" label={t('opportunities.skills')} value={form.skills} onChange={(value) => updateField('skills', value)} error={fieldErrors.skills} maxLength={2000} placeholder={t('opportunities.skillsHint')} /><TextArea name="achievements" label={t('opportunities.achievements')} value={form.achievements} onChange={(value) => updateField('achievements', value)} error={fieldErrors.achievements} maxLength={2000} placeholder={t('opportunities.achievementsHint')} /><TextArea name="availability" label={t('opportunities.availability')} value={form.availability} onChange={(value) => updateField('availability', value)} error={fieldErrors.availability} maxLength={1500} required placeholder={t('opportunities.availabilityHint')} />{questions.map((question, index) => <TextArea key={`${question}-${index}`} label={question} value={form.responses[index] || ''} onChange={(value) => setForm((current) => ({ ...current, responses: { ...current.responses, [index]: value } }))} maxLength={2000} required />)}<div className="flex flex-wrap justify-end gap-3 pt-3"><button type="button" onClick={onClose} className="rounded-full border border-slate-300 px-5 py-3 font-semibold text-slate-700">{t('opportunities.cancel')}</button><button type="submit" disabled={submitting} className="rounded-full bg-indigo-700 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">{submitting ? t('opportunities.submitting') : t('opportunities.submit')}</button></div></form></div></div>
 }
 
-function TextField({ label, value, onChange, ...props }) {
-  return <label className="block text-sm font-semibold text-slate-700">{label}<input value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 font-normal outline-none ring-indigo-200 focus:border-indigo-500 focus:ring-4" {...props} /></label>
+function TextField({ label, value, onChange, name, error, ...props }) {
+  const generatedId = useId()
+  const inputId = name || generatedId
+  return <div className="block text-sm font-semibold text-slate-700"><label htmlFor={inputId}>{label}</label><input id={inputId} name={name} value={value} onChange={(event) => onChange(event.target.value)} {...getFieldErrorProps(inputId, error)} className={`mt-2 w-full rounded-xl border px-4 py-3 font-normal outline-none ring-indigo-200 focus:border-indigo-500 focus:ring-4 ${error ? 'border-rose-600' : 'border-slate-300'}`} {...props} /><FieldError id={inputId} error={error} /></div>
 }
 
-function TextArea({ label, value, onChange, ...props }) {
-  return <label className="block text-sm font-semibold text-slate-700">{label}<textarea value={value} onChange={(event) => onChange(event.target.value)} rows="4" className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 font-normal outline-none ring-indigo-200 focus:border-indigo-500 focus:ring-4" {...props} /></label>
+function TextArea({ label, value, onChange, name, error, ...props }) {
+  const generatedId = useId()
+  const inputId = name || generatedId
+  return <div className="block text-sm font-semibold text-slate-700"><label htmlFor={inputId}>{label}</label><textarea id={inputId} name={name} value={value} onChange={(event) => onChange(event.target.value)} rows="4" {...getFieldErrorProps(inputId, error)} className={`mt-2 w-full rounded-xl border px-4 py-3 font-normal outline-none ring-indigo-200 focus:border-indigo-500 focus:ring-4 ${error ? 'border-rose-600' : 'border-slate-300'}`} {...props} /><FieldError id={inputId} error={error} /></div>
 }
 
 function StatusBadge({ status }) {

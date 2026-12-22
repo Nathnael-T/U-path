@@ -21,6 +21,20 @@ test('environment parsing applies safe session defaults without exposing values'
   assert.equal(Object.hasOwn(config, 'sessionSecret'), true)
 })
 
+test('database CA certificate path is parsed for API and worker runtime', () => {
+  const caCertificatePath = 'C:\\certificates\\supabase-root-ca.crt'
+  assert.equal(
+    parseEnvironment({ ...requiredEnvironment, DATABASE_CA_CERT_PATH: caCertificatePath })
+      .databaseCaCertificatePath,
+    caCertificatePath,
+  )
+  assert.equal(
+    parseWorkerEnvironment({ ...requiredEnvironment, DATABASE_CA_CERT_PATH: caCertificatePath })
+      .databaseCaCertificatePath,
+    caCertificatePath,
+  )
+})
+
 test('production cookies are secure, including SameSite=None', () => {
   const config = parseEnvironment({
     ...requiredEnvironment,

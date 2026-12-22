@@ -438,6 +438,54 @@ test('missing booking settings are returned as an explicit server configuration 
   assert.deepEqual(body, { error: 'Consultation booking settings are not initialized.' })
 })
 
+test('development error logging includes sanitized Prisma diagnostics', () => {
+  let loggedMessage
+  let loggedFields
+  const logger = {
+    error(message, fields) {
+      loggedMessage = message
+      loggedFields = fields
+    },
+  }
+  let statusCode
+  let body
+  const error = Object.assign(
+    new Error('Database operation failed at postgresql://user:password@localhost/db'),
+    {
+      code: 'P2010',
+      meta: {
+        code: '42P01',
+        table: 'app_users',
+        password: 'do-not-log',
+        nested: { token: 'do-not-log-token', hint: 'safe hint' },
+      },
+      stack: 'Error: Database operation failed at postgresql://user:password@localhost/db\n at test',
+    },
+  )
+
+  errorHandler(error, {}, {
+    status(code) {
+      statusCode = code
+      return this
+    },
+    json(value) {
+      body = value
+      return this
+    },
+  }, () => {}, { nodeEnv: 'development', logger })
+
+  assert.equal(statusCode, 500)
+  assert.deepEqual(body, { error: 'Internal server error' })
+  assert.equal(loggedMessage, 'Request failed.')
+  assert.equal(loggedFields.code, 'P2010')
+  assert.equal(loggedFields.meta.password, '[REDACTED]')
+  assert.equal(loggedFields.meta.nested.token, '[REDACTED]')
+  assert.equal(loggedFields.meta.nested.hint, 'safe hint')
+  assert.doesNotMatch(loggedFields.message, /postgresql:\/\//)
+  assert.doesNotMatch(loggedFields.stack, /postgresql:\/\//)
+  assert.doesNotMatch(JSON.stringify(loggedFields), /do-not-log/)
+})
+
 test('schedule lock contention maps PostgreSQL 55P03 to a retryable API conflict', async () => {
   const databaseError = Object.assign(new Error('Consultant schedule is being changed.'), {
     code: 'P2010',

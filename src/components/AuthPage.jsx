@@ -5,6 +5,9 @@ import { Button, Card, Feedback } from './UiPrimitives'
 import { PasswordVisibilityButton } from './PasswordVisibilityButton'
 import { getAuthenticatedLandingRoute } from '../lib/authRoutes'
 import { getAuthenticatedUserRole } from '../lib/roles'
+import { clearFieldValidation, getFieldErrorProps, mapApiFieldErrors } from '../lib/formValidation'
+import { FieldError } from './FieldError'
+import { useNotifications } from '../context/NotificationContext'
 
 const modes = {
   signIn: 'signin',
@@ -28,6 +31,7 @@ function consumeReturnRoute() {
 function AuthPage({ initialMode, onNavigate }) {
   const { user, loading: authLoading, signIn, signUp } = useAuth()
   const { t } = useLanguage()
+  const { notify } = useNotifications()
   const [mode, setMode] = useState(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -37,6 +41,7 @@ function AuthPage({ initialMode, onNavigate }) {
   const [displayName, setDisplayName] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [callbackRoutingUserId, setCallbackRoutingUserId] = useState('')
 
@@ -44,6 +49,7 @@ function AuthPage({ initialMode, onNavigate }) {
     setMode(initialMode)
     setMessage('')
     setError('')
+    setFieldErrors({})
     setPasswordVisible(false)
     setConfirmationVisible(false)
   }, [initialMode])
@@ -53,6 +59,11 @@ function AuthPage({ initialMode, onNavigate }) {
     const { role, error: roleError } = getAuthenticatedUserRole(authenticatedUser)
     if (roleError) throw roleError
     return getAuthenticatedLandingRoute({ role, isAdmin: role === 'admin', intendedRoute })
+  }
+
+  const clearAuthFieldError = (field) => {
+    setFieldErrors((current) => clearFieldValidation(current, field))
+    setError('')
   }
 
   useEffect(() => {
@@ -67,18 +78,22 @@ function AuthPage({ initialMode, onNavigate }) {
     setMode(nextMode)
     setMessage('')
     setError('')
+    setFieldErrors({})
     setPasswordVisible(false)
     setConfirmationVisible(false)
     onNavigate(`auth/${nextMode}`)
   }
 
   const validatePassword = () => {
-    if (password.length < 6) {
-      setError(t('auth.passwordShort'))
+    if (password.length < 12) {
+      const passwordError = 'Your password must contain at least 12 characters.'
+      setError(passwordError)
+      setFieldErrors((current) => ({ ...current, password: passwordError }))
       return false
     }
     if (password !== confirmation) {
       setError(t('auth.passwordMismatch'))
+      setFieldErrors((current) => ({ ...current, confirmation: t('auth.passwordMismatch') }))
       return false
     }
     return true
@@ -88,6 +103,7 @@ function AuthPage({ initialMode, onNavigate }) {
     event.preventDefault()
     setError('')
     setMessage('')
+    setFieldErrors({})
 
     setSubmitting(true)
     try {
@@ -106,7 +122,18 @@ function AuthPage({ initialMode, onNavigate }) {
         setError(t('auth.recoveryUnavailable'))
       }
     } catch (submitError) {
-      setError(submitError.message || t('auth.roleLookupError'))
+      const validation = mapApiFieldErrors(submitError, ['email', 'password', 'displayName'], {
+        display_name: 'displayName',
+      })
+      setFieldErrors(validation.fieldErrors)
+      if (validation.formErrors.length) {
+        setError(validation.formErrors.join(' '))
+      } else if (submitError.fieldErrors?.length) {
+        setError('')
+      } else {
+        setError('')
+        notify(submitError.name === 'ApiError' ? submitError.message : t('auth.roleLookupError'), 'error')
+      }
     } finally {
       setSubmitting(false)
     }
@@ -143,10 +170,11 @@ function AuthPage({ initialMode, onNavigate }) {
       {message && <Feedback role="status" className="mb-5 border-0 bg-emerald-50 text-emerald-800">{message}</Feedback>}
       {error && <Feedback role="alert" variant="error" className="mb-5 border-0">{error}</Feedback>}
       <form onSubmit={submit} className="space-y-4">
-        {isSignUp && <Field label={t('auth.displayName')} value={displayName} onChange={setDisplayName} autoComplete="name" />}
-        <Field label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" required />
-        <PasswordField label={t('auth.password')} value={password} onChange={setPassword} visible={passwordVisible} onToggle={() => setPasswordVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete={isSignUp ? 'new-password' : 'current-password'} required />
-        {isSignUp && <PasswordField label={t('auth.confirmPassword')} value={confirmation} onChange={setConfirmation} visible={confirmationVisible} onToggle={() => setConfirmationVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete="new-password" required />}
+        {Object.entries(fieldErrors).filter(([field]) => !['email', 'password', 'display_name', 'displayName'].includes(field)).map(([field, fieldMessage]) => <p key={field} role="alert" className="text-sm text-rose-800">{fieldMessage}</p>)}
+        {isSignUp && <Field label={t('auth.displayName')} value={displayName} onChange={setDisplayName} autoComplete="name" error={fieldErrors.displayName} onValueChange={() => clearAuthFieldError('displayName')} />}
+        <Field label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="email" required error={fieldErrors.email} onValueChange={() => clearAuthFieldError('email')} />
+        <PasswordField label={t('auth.password')} value={password} onChange={setPassword} visible={passwordVisible} onToggle={() => setPasswordVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete={isSignUp ? 'new-password' : 'current-password'} required error={fieldErrors.password} onValueChange={() => clearAuthFieldError('password')} />
+        {isSignUp && <PasswordField label={t('auth.confirmPassword')} value={confirmation} onChange={setConfirmation} visible={confirmationVisible} onToggle={() => setConfirmationVisible((visible) => !visible)} showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete="new-password" required error={fieldErrors.confirmation} onValueChange={() => clearAuthFieldError('confirmation')} />}
         <Button type="submit" disabled={submitting} className="w-full">
           {submitting ? t('auth.pleaseWaitButton') : isSignUp ? t('auth.createAccount') : t('nav.signIn')}
         </Button>
@@ -160,25 +188,27 @@ function AuthPage({ initialMode, onNavigate }) {
   )
 }
 
-function Field({ label, type = 'text', value, onChange, ...props }) {
+function Field({ label, type = 'text', value, onChange, error, onValueChange, ...props }) {
+  const inputId = useId()
   return (
-    <label className="block text-sm font-semibold text-slate-700">
-      {label}
-      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-4 py-3 font-normal transition focus:border-[var(--color-forest)]" {...props} />
-    </label>
+    <div className="block text-sm font-semibold text-slate-700">
+      <label htmlFor={inputId}>{label}</label>
+      <input id={inputId} type={type} value={value} onChange={(event) => { onChange(event.target.value); onValueChange?.() }} {...getFieldErrorProps(inputId, error)} className={`mt-2 w-full rounded-xl border bg-white px-4 py-3 font-normal transition focus:border-[var(--color-forest)] ${error ? 'border-rose-600' : 'border-[var(--color-border-strong)]'}`} {...props} />
+      <FieldError id={inputId} error={error} />
+    </div>
   )
 }
 
-function PasswordField({ label, value, onChange, visible, onToggle, showLabel, hideLabel, ...props }) {
+function PasswordField({ label, value, onChange, visible, onToggle, showLabel, hideLabel, error, onValueChange, ...props }) {
   const inputId = useId()
-  const toggleLabel = visible ? hideLabel : showLabel
   return (
     <div className="text-sm font-semibold text-slate-700">
       <label htmlFor={inputId}>{label}</label>
       <span className="relative mt-2 block">
-        <input id={inputId} type={visible ? 'text' : 'password'} value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-xl border border-[var(--color-border-strong)] bg-white py-3 ps-4 pe-14 font-normal transition focus:border-[var(--color-forest)]" {...props} />
+        <input id={inputId} type={visible ? 'text' : 'password'} value={value} onChange={(event) => { onChange(event.target.value); onValueChange?.() }} {...getFieldErrorProps(inputId, error)} className={`w-full rounded-xl border bg-white py-3 ps-4 pe-14 font-normal transition focus:border-[var(--color-forest)] ${error ? 'border-rose-600' : 'border-[var(--color-border-strong)]'}`} {...props} />
         <PasswordVisibilityButton visible={visible} showLabel={showLabel} hideLabel={hideLabel} onClick={onToggle} />
       </span>
+      <FieldError id={inputId} error={error} />
     </div>
   )
 }

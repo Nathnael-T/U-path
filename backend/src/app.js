@@ -57,7 +57,13 @@ export function createApp({ authService, config, services = {}, prisma }) {
     ))
   }
   app.use(notFound)
-  app.use(errorHandler)
+  app.use((error, request, response, next) => errorHandler(
+    error,
+    request,
+    response,
+    next,
+    { nodeEnv: config.nodeEnv },
+  ))
 
   return app
 }

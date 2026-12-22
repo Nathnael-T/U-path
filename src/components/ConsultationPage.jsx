@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { apiRequest, fetchAllPages } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
@@ -6,6 +6,8 @@ import { Button, Card, EmptyState, Feedback, LoadingState } from './UiPrimitives
 import { BOOKING_DURATION_CHOICES, getConsultantDateOptions, getSlotSelectionKey, getUtcRangeForZonedDate, getZonedDateKey } from '../lib/consultationAvailability'
 import { canAdvanceBookingStep } from '../lib/consultationBookingFlow'
 import { getConsultationSubjectLabel } from '../lib/consultationSubjects'
+import { clearFieldValidation, getFieldErrorProps, mapApiFieldErrors } from '../lib/formValidation'
+import { FieldError } from './FieldError'
 
 const blank = { account_name: '', topic: '', grade_level: '', intended_term: '', target_countries: '', background: '', questions: '', contact_method: 'Email', contact_detail: '' }
 const STEPS = ['subjects', 'slots', 'details', 'review']
@@ -40,6 +42,7 @@ function ConsultationPage() {
   const busyRef = useRef(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [availabilityError, setAvailabilityError] = useState('')
   const [historyError, setHistoryError] = useState('')
 
@@ -252,6 +255,12 @@ function ConsultationPage() {
   const toggleSubject = (id) => {
     clearSlotChoices()
     setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
+    setFieldErrors((current) => clearFieldValidation(current, 'subjects'))
+  }
+  const updateBookingField = (field, value) => {
+    setForm((current) => ({ ...current, [field]: value }))
+    setFieldErrors((current) => clearFieldValidation(current, field))
+    setError('')
   }
   const nextFromSelection = () => {
     if (!canAdvanceBookingStep(step, {
@@ -282,6 +291,7 @@ function ConsultationPage() {
     busyRef.current = true
     setBusy(true)
     setError('')
+    setFieldErrors({})
     setMessage('')
     try {
       await apiRequest('/api/consultations/bookings', {
@@ -322,7 +332,14 @@ function ConsultationPage() {
         setError(t('booking.errorStaleSlot'))
         setStep(2)
       } else {
-        setError(bookingError.message || t('booking.errorSubmit'))
+        const validation = mapApiFieldErrors(bookingError,
+          ['account_name', 'topic', 'grade_level', 'intended_term', 'target_countries', 'background', 'questions', 'contact_method', 'contact_detail', 'subjects'],
+          { subject_ids: 'subjects' })
+        setFieldErrors(validation.fieldErrors)
+        setError(validation.formErrors.length
+          ? validation.formErrors.join(' ')
+          : (bookingError.fieldErrors?.length ? '' : bookingError.message || t('booking.errorSubmit')))
+        if (bookingError.fieldErrors?.length) setStep(3)
       }
     } finally {
       busyRef.current = false
@@ -422,12 +439,13 @@ function ConsultationPage() {
           {subjectsLoading ? <LoadingState className="mt-5">{t('booking.subjectsLoading')}</LoadingState>
             : subjectsError ? <Feedback variant="error" role="alert" className="mt-5">{t('booking.errorAvailability')} <Button type="button" variant="secondary" className="ms-2 min-h-9 px-3 py-1 text-xs" onClick={() => { setSubjectsLoading(true); setSubjectsError(false); setCatalogRefresh((value) => value + 1) }}>{t('booking.retry')}</Button></Feedback>
               : subjects.length === 0 ? <EmptyState className="mt-5" title={t('booking.noSubjects')} />
-              : <fieldset className="mt-5">
+              : <fieldset className="mt-5" aria-invalid={Boolean(fieldErrors.subjects)} aria-describedby={fieldErrors.subjects ? 'booking-subjects-error' : undefined}>
                 <legend className="text-sm font-semibold text-[var(--color-ink)]">{t('booking.subjectSummary')}</legend>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">{subjects.map((subject) => <label key={subject.id} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-[var(--color-border)] p-3 text-sm leading-5 text-[var(--color-ink)] transition hover:bg-[var(--color-canvas)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-forest)]">
                   <input type="checkbox" checked={selected.includes(subject.id)} onChange={() => toggleSubject(subject.id)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-forest)]" />
                   <span>{getConsultationSubjectLabel(subject, t)}</span>
                 </label>)}</div>
+                <FieldError id="booking-subjects" error={fieldErrors.subjects} />
               </fieldset>}
           <div className="mt-6 flex justify-end"><Button type="button" onClick={nextFromSelection} disabled={subjectsLoading || subjects.length === 0 || selected.length === 0}>{t('booking.continue')}</Button></div>
         </section>}
@@ -483,26 +501,26 @@ function ConsultationPage() {
 
         {step === 3 && <form className="mt-6 space-y-5" onSubmit={(event) => { event.preventDefault(); setError(''); setStep(4) }}>
           <div><h2 className="font-serif text-2xl font-semibold text-[var(--color-ink)]">{t('booking.detailsTitle')}</h2><p className="mt-2 text-sm leading-6 text-[var(--color-muted)]">{t('booking.detailsIntro')}</p></div>
-          <Field label={t('consultation.name')} value={form.account_name} onChange={(value) => setForm((current) => ({ ...current, account_name: value }))} required maxLength={160} autoComplete="name" />
+          <Field name="account_name" error={fieldErrors.account_name} label={t('consultation.name')} value={form.account_name} onChange={(value) => updateBookingField('account_name', value)} required maxLength={160} autoComplete="name" />
           <label className="block text-sm font-semibold text-[var(--color-ink)]">{t('consultation.email')}
             <input readOnly type="email" value={user?.email || ''} className="mt-1.5 min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-canvas)] px-3 py-2.5 font-normal text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]" />
             <span className="mt-1 block text-xs font-normal text-[var(--color-muted)]">{t('booking.accountEmailNote')}</span>
           </label>
-          <Field label={t('consultation.topic')} value={form.topic} onChange={(value) => setForm((current) => ({ ...current, topic: value }))} required maxLength={160} />
+          <Field name="topic" error={fieldErrors.topic} label={t('consultation.topic')} value={form.topic} onChange={(value) => updateBookingField('topic', value)} required maxLength={160} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('consultation.grade')} value={form.grade_level} onChange={(value) => setForm((current) => ({ ...current, grade_level: value }))} required />
-            <Field label={t('consultation.term')} value={form.intended_term} onChange={(value) => setForm((current) => ({ ...current, intended_term: value }))} required />
+            <Field name="grade_level" error={fieldErrors.grade_level} label={t('consultation.grade')} value={form.grade_level} onChange={(value) => updateBookingField('grade_level', value)} required />
+            <Field name="intended_term" error={fieldErrors.intended_term} label={t('consultation.term')} value={form.intended_term} onChange={(value) => updateBookingField('intended_term', value)} required />
           </div>
-          <Field label={t('consultation.countries')} value={form.target_countries} onChange={(value) => setForm((current) => ({ ...current, target_countries: value }))} required />
-          <TextArea label={t('consultation.background')} hint={t('booking.backgroundHint')} value={form.background} onChange={(value) => setForm((current) => ({ ...current, background: value }))} required minLength={20} maxLength={3000} />
-          <TextArea label={t('consultation.questions')} hint={t('booking.questionsHint')} value={form.questions} onChange={(value) => setForm((current) => ({ ...current, questions: value }))} required minLength={10} maxLength={3000} />
-          <SelectField label={t('consultation.contactMethod')} value={form.contact_method} onChange={(event) => setForm((current) => ({ ...current, contact_method: event.target.value, contact_detail: '' }))}>
+          <Field name="target_countries" error={fieldErrors.target_countries} label={t('consultation.countries')} value={form.target_countries} onChange={(value) => updateBookingField('target_countries', value)} required />
+          <TextArea name="background" error={fieldErrors.background} label={t('consultation.background')} hint={t('booking.backgroundHint')} value={form.background} onChange={(value) => updateBookingField('background', value)} required minLength={20} maxLength={3000} />
+          <TextArea name="questions" error={fieldErrors.questions} label={t('consultation.questions')} hint={t('booking.questionsHint')} value={form.questions} onChange={(value) => updateBookingField('questions', value)} required minLength={10} maxLength={3000} />
+          <SelectField name="contact_method" error={fieldErrors.contact_method} label={t('consultation.contactMethod')} value={form.contact_method} onChange={(event) => { setForm((current) => ({ ...current, contact_method: event.target.value, contact_detail: '' })); setFieldErrors((current) => clearFieldValidation(clearFieldValidation(current, 'contact_method'), 'contact_detail')) }}>
             <option value="Email">{t('consultation.emailOption')}</option>
             <option value="Phone call">{t('consultation.phoneOption')}</option>
             <option value="Zoom">Zoom</option>
             <option value="Google Meet">{t('booking.googleMeet')}</option>
           </SelectField>
-          {form.contact_method !== 'Email' && <Field label={contactDetailLabel} value={form.contact_detail} onChange={(value) => setForm((current) => ({ ...current, contact_detail: value }))} required />}
+          {form.contact_method !== 'Email' && <Field name="contact_detail" error={fieldErrors.contact_detail} label={contactDetailLabel} value={form.contact_detail} onChange={(value) => updateBookingField('contact_detail', value)} required />}
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
             <Button type="button" variant="secondary" onClick={() => { setStep(2); setError('') }}>{t('booking.back')}</Button>
             <Button type="submit">{t('booking.review')}</Button>
@@ -599,26 +617,32 @@ function ConsultationPage() {
   </main>
 }
 
-function Field({ label, hint, value, onChange, ...props }) {
-  const hintId = hint ? `${props.id || label.replaceAll(' ', '-')}-hint` : undefined
-  return <label className="block text-sm font-semibold text-[var(--color-ink)]">{label}
-    <input value={value} onChange={(event) => onChange(event.target.value)} aria-describedby={hintId} className="mt-1.5 min-h-11 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2.5 font-normal text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:cursor-not-allowed disabled:bg-[var(--color-canvas)]" {...props} />
-    {hint && <span id={hintId} className="mt-1 block text-xs font-normal text-[var(--color-muted)]">{hint}</span>}
-  </label>
+function Field({ label, hint, value, onChange, name, error, ...props }) {
+  const generatedId = useId()
+  const inputId = name || props.id || generatedId
+  const hintId = hint ? `${inputId}-hint` : undefined
+  const describedBy = [error ? `${inputId}-error` : '', hintId].filter(Boolean).join(' ') || undefined
+  return <div className="block text-sm font-semibold text-[var(--color-ink)]"><label htmlFor={inputId}>{label}
+    <input id={inputId} name={name} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={Boolean(error)} aria-describedby={describedBy} className={`mt-1.5 min-h-11 w-full rounded-xl border bg-white px-3 py-2.5 font-normal text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:cursor-not-allowed disabled:bg-[var(--color-canvas)] ${error ? 'border-rose-600' : 'border-[var(--color-border-strong)]'}`} {...props} />
+  </label><FieldError id={inputId} error={error} />{hint && <span id={hintId} className="mt-1 block text-xs font-normal text-[var(--color-muted)]">{hint}</span>}</div>
 }
 
-function TextArea({ label, hint, value, onChange, ...props }) {
-  const hintId = hint ? `${props.id || label.replaceAll(' ', '-')}-hint` : undefined
-  return <label className="block text-sm font-semibold text-[var(--color-ink)]">{label}
-    <textarea value={value} onChange={(event) => onChange(event.target.value)} aria-describedby={hintId} className="mt-1.5 min-h-28 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2.5 font-normal leading-6 text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:cursor-not-allowed disabled:bg-[var(--color-canvas)]" {...props} />
-    {hint && <span id={hintId} className="mt-1 block text-xs font-normal text-[var(--color-muted)]">{hint}</span>}
-  </label>
+function TextArea({ label, hint, value, onChange, name, error, ...props }) {
+  const generatedId = useId()
+  const inputId = name || props.id || generatedId
+  const hintId = hint ? `${inputId}-hint` : undefined
+  const describedBy = [error ? `${inputId}-error` : '', hintId].filter(Boolean).join(' ') || undefined
+  return <div className="block text-sm font-semibold text-[var(--color-ink)]"><label htmlFor={inputId}>{label}
+    <textarea id={inputId} name={name} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={Boolean(error)} aria-describedby={describedBy} className={`mt-1.5 min-h-28 w-full rounded-xl border bg-white px-3 py-2.5 font-normal leading-6 text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:cursor-not-allowed disabled:bg-[var(--color-canvas)] ${error ? 'border-rose-600' : 'border-[var(--color-border-strong)]'}`} {...props} />
+  </label><FieldError id={inputId} error={error} />{hint && <span id={hintId} className="mt-1 block text-xs font-normal text-[var(--color-muted)]">{hint}</span>}</div>
 }
 
-function SelectField({ label, children, ...props }) {
-  return <label className="block text-sm font-semibold text-[var(--color-ink)]">{label}
-    <select className="mt-1.5 min-h-11 w-full rounded-xl border border-[var(--color-border-strong)] bg-white px-3 py-2.5 font-normal text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:cursor-not-allowed disabled:bg-[var(--color-canvas)]" {...props}>{children}</select>
-  </label>
+function SelectField({ label, children, name, error, ...props }) {
+  const generatedId = useId()
+  const inputId = name || generatedId
+  return <div className="block text-sm font-semibold text-[var(--color-ink)]"><label htmlFor={inputId}>{label}
+    <select id={inputId} name={name} {...getFieldErrorProps(inputId, error)} className={`mt-1.5 min-h-11 w-full rounded-xl border bg-white px-3 py-2.5 font-normal text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:cursor-not-allowed disabled:bg-[var(--color-canvas)] ${error ? 'border-rose-600' : 'border-[var(--color-border-strong)]'}`} {...props}>{children}</select>
+  </label><FieldError id={inputId} error={error} /></div>
 }
 
 function ReviewRow({ label, value }) {

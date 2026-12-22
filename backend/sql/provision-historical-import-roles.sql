@@ -527,7 +527,7 @@ DECLARE
 BEGIN
   IF pg_catalog.current_setting('server_version_num')::integer >= 160000 THEN
     EXECUTE pg_catalog.format(
-      'GRANT upath_authorization_guard TO %I WITH ADMIN TRUE, INHERIT FALSE, SET TRUE',
+      'GRANT upath_authorization_guard TO %I WITH ADMIN FALSE, INHERIT FALSE, SET TRUE',
       caller_name
     );
   ELSE
@@ -608,6 +608,8 @@ $block$;
 -- preflight verifies schema and source-owner authority before any mutation.
 GRANT CREATE ON SCHEMA public TO upath_authorization_guard;
 
+SET ROLE upath_authorization_guard;
+
 ALTER TABLE public.historical_import_runs OWNER TO upath_authorization_guard;
 ALTER TABLE public.historical_import_target_instances OWNER TO upath_authorization_guard;
 ALTER TABLE public.historical_import_reviewer_mappings OWNER TO upath_authorization_guard;
@@ -636,9 +638,12 @@ ALTER FUNCTION public.list_historical_import_ready_rows(uuid, text, integer) OWN
 ALTER FUNCTION public.find_historical_import_ledger(uuid, text, text, text) OWNER TO upath_authorization_guard;
 ALTER FUNCTION public.enforce_historical_import_operational_release() OWNER TO upath_authorization_guard;
 
+RESET ROLE;
+
 REVOKE CREATE ON SCHEMA public FROM upath_authorization_guard;
 
 GRANT SELECT ON TABLE public.user_roles TO upath_migration_owner;
+GRANT SELECT ON TABLE public.user_roles, public.consultation_sessions TO upath_authorization_guard;
 
 -- API runtime access. SELECT is limited to application tables referenced by
 -- repositories; writes are granted separately by the repository operations.
@@ -670,7 +675,7 @@ GRANT INSERT, UPDATE, DELETE ON TABLE public.essay_examples TO upath_api;
 GRANT INSERT, UPDATE ON TABLE public.consultant_applications, public.consultant_invitations TO upath_api;
 GRANT INSERT ON TABLE public.consultant_application_subjects TO upath_api;
 GRANT INSERT, UPDATE ON TABLE public.consultation_requests, public.consultation_sessions,
-  public.consultation_schedule_change_requests, public.consultation_schedule_conflict_preferences,
+  public.consultant_schedule_change_requests, public.consultation_schedule_conflict_preferences,
   public.in_app_notifications,
   public.consultation_cancellation_requests
 TO upath_api;
@@ -695,51 +700,51 @@ GRANT INSERT ON TABLE public.consultation_session_events, public.in_app_notifica
 -- changes as that owner, then return to the administrator for application
 -- table and wrapper grants.
 SET ROLE upath_authorization_guard;
-REVOKE ALL ON TABLE public.historical_import_runs FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
-REVOKE ALL ON TABLE public.historical_import_target_instances FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
-REVOKE ALL ON TABLE public.historical_import_reviewer_mappings FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
-REVOKE ALL ON TABLE public.historical_import_importer_public_keys FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
-REVOKE ALL ON TABLE public.import_staging_rows FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
-REVOKE ALL ON TABLE public.import_ledger FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
-REVOKE ALL ON TABLE public.import_quarantine FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
-REVOKE ALL ON TABLE public.import_operational_releases FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+REVOKE ALL ON TABLE public.historical_import_runs FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+REVOKE ALL ON TABLE public.historical_import_target_instances FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+REVOKE ALL ON TABLE public.historical_import_reviewer_mappings FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+REVOKE ALL ON TABLE public.historical_import_importer_public_keys FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+REVOKE ALL ON TABLE public.import_staging_rows FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+REVOKE ALL ON TABLE public.import_ledger FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+REVOKE ALL ON TABLE public.import_quarantine FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+REVOKE ALL ON TABLE public.import_operational_releases FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 
 REVOKE ALL ON FUNCTION public.create_historical_import_run_draft(text, text, text, text, text, text)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.approve_historical_import_run(uuid, timestamptz, text)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.get_historical_import_nonce_handoff(uuid)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.revoke_historical_import_run(uuid)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.complete_historical_import_run(uuid)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.begin_historical_import_run(uuid, text)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.is_historical_import_authorized(uuid)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.register_historical_import_target_instance(text, text)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.register_historical_import_reviewer(uuid)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.register_historical_import_importer_public_key(text)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.revoke_historical_import_importer_public_key()
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.claim_historical_import_ledger(uuid, uuid, text, text, text)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.verify_historical_import_ledger(uuid, uuid, text)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.stage_historical_import_row(jsonb)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.quarantine_historical_import_row(jsonb)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.list_historical_import_ready_rows(uuid, text, integer)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.find_historical_import_ledger(uuid, text, text, text)
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 REVOKE ALL ON FUNCTION public.enforce_historical_import_operational_release()
-  FROM PUBLIC, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
+  FROM PUBLIC, anon, authenticated, service_role, upath_api, upath_worker, upath_historical_importer, upath_import_reviewer, upath_migration_owner;
 RESET ROLE;
 
 GRANT USAGE ON SCHEMA public TO upath_api, upath_worker, upath_historical_importer, upath_import_reviewer;

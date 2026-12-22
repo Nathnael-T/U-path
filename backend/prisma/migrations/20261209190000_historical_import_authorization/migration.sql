@@ -181,8 +181,8 @@ BEGIN
   IF p_public_key_armor IS NULL OR pg_catalog.length(p_public_key_armor) < 100 THEN
     RETURN false;
   END IF;
-  IF pg_catalog.position('-----BEGIN PGP PUBLIC KEY BLOCK-----' in p_public_key_armor) <> 1
-     OR pg_catalog.position('-----END PGP PUBLIC KEY BLOCK-----' in p_public_key_armor) = 0 THEN
+  IF pg_catalog.strpos(p_public_key_armor, '-----BEGIN PGP PUBLIC KEY BLOCK-----') <> 1
+     OR pg_catalog.strpos(p_public_key_armor, '-----END PGP PUBLIC KEY BLOCK-----') = 0 THEN
     RETURN false;
   END IF;
 
@@ -195,8 +195,8 @@ BEGIN
   IF public_key_bytes IS NULL OR pg_catalog.octet_length(public_key_bytes) = 0 THEN
     RETURN false;
   END IF;
-  IF pg_catalog.position('-----BEGIN PGP PUBLIC KEY BLOCK-----' in p_public_key_armor) <> 1
-     OR pg_catalog.position('-----END PGP PUBLIC KEY BLOCK-----' in p_public_key_armor) = 0 THEN
+  IF pg_catalog.strpos(p_public_key_armor, '-----BEGIN PGP PUBLIC KEY BLOCK-----') <> 1
+     OR pg_catalog.strpos(p_public_key_armor, '-----END PGP PUBLIC KEY BLOCK-----') = 0 THEN
     RETURN false;
   END IF;
 

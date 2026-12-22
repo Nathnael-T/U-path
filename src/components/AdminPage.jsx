@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { apiRequest, fetchAllPages } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
@@ -6,6 +6,8 @@ import { AdminLearningContent } from './AdminLearningContent'
 import { ConsultantApplicationsSection } from './ConsultantApplicationsSection'
 import { ConsultationAdminWorkspace } from './ConsultationAdminWorkspace'
 import { ADMIN_OVERVIEW_VIEW } from '../lib/routeAccess'
+import { clearFieldValidation, getFieldErrorProps, mapApiFieldErrors } from '../lib/formValidation'
+import { FieldError } from './FieldError'
 
 const emptyOpportunity = { title: '', organization: '', summary: '', eligibility: '', deadline: '', official_url: '', publication_status: 'draft', application_questions: '', opportunity_type: '', location_scope: '', location_details: '', work_arrangement: '', compensation_type: '', field_of_interest: '' }
 const metadataOptions = {
@@ -25,6 +27,7 @@ function AdminPage() {
   const [contentLoadError, setContentLoadError] = useState(false)
   const [opportunityLoadError, setOpportunityLoadError] = useState(false)
   const [error, setError] = useState('')
+  const [opportunityFieldErrors, setOpportunityFieldErrors] = useState({})
   const [opportunities, setOpportunities] = useState([])
   const [applications, setApplications] = useState([])
   const [consultations, setConsultations] = useState([])
@@ -119,12 +122,18 @@ function AdminPage() {
     return () => window.removeEventListener('collegeprep-admin-home', showOverview)
   }, [])
 
-  const updateOpportunityField = (event) => setOpportunity((current) => ({ ...current, [event.target.name]: event.target.value }))
+  const updateOpportunityField = (event) => {
+    const { name, value } = event.target
+    setOpportunity((current) => ({ ...current, [name]: value }))
+    setOpportunityFieldErrors((current) => clearFieldValidation(current, name))
+    setError('')
+  }
 
   const saveOpportunity = async (event) => {
     event.preventDefault()
     if (savingOpportunity) return
     setError('')
+    setOpportunityFieldErrors({})
     setOpportunityMessage('')
     const invalidMetadata = Object.entries(metadataOptions).some(([field, allowed]) => opportunity[field] && !allowed.includes(opportunity[field]))
     if (invalidMetadata) {
@@ -158,8 +167,12 @@ function AdminPage() {
       setEditingId(null)
       await loadAdminData()
       setOpportunityMessage(t('cms.saveSuccess'))
-    } catch {
-      setError(t('admin.error.save'))
+    } catch (saveError) {
+      const validation = mapApiFieldErrors(saveError, Object.keys(emptyOpportunity))
+      setOpportunityFieldErrors(validation.fieldErrors)
+      setError(validation.formErrors.length
+        ? validation.formErrors.join(' ')
+        : (saveError.fieldErrors?.length ? '' : saveError.message || t('admin.error.save')))
     } finally {
       setSavingOpportunity(false)
     }
@@ -240,7 +253,7 @@ function AdminPage() {
 
         {activeView === 'overview' && <Overview consultations={consultations} pending={pendingConsultations} dataLoadError={dataLoadError} setActiveView={setActiveView} t={t} />}
         {(activeView === 'consultations' || activeView === 'sessions') && <ConsultationAdminWorkspace />}
-        {activeView === 'opportunities' && <div className="space-y-6"><ReviewSection title={t('admin.applications')} empty={t('admin.view.noApplications')} count={applications.length} countLabel={t('admin.view.count', { count: applications.length })}>{applications.map((item) => <ReviewItem key={item.id} title={t('admin.opportunityApplication')} subtitle={t('admin.submittedBy', { date: new Date(item.created_at).toLocaleString(language), user: item.user_id })} status={item.status} options={['under_review', 'accepted', 'rejected']} onStatus={(status) => changeStatus('opportunity_applications', item.id, status)} details={<><p><strong>{t('admin.grade')}</strong> {item.grade_level}</p><p><strong>{t('admin.motivation')}</strong> {item.motivation}</p><p><strong>{t('admin.experience')}</strong> {item.relevant_experience || t('admin.notProvided')}</p><p><strong>{t('admin.skills')}</strong> {item.skills || t('admin.notProvided')}</p><p><strong>{t('admin.achievements')}</strong> {item.achievements || t('admin.notProvided')}</p><p><strong>{t('admin.availability')}</strong> {item.availability}</p><p><strong>{t('admin.opportunityQuestions')}</strong> {Object.keys(item.responses || {}).length ? JSON.stringify(item.responses) : t('admin.none')}</p></>} />)}</ReviewSection><OpportunityManager opportunity={opportunity} setOpportunity={setOpportunity} editingId={editingId} setEditingId={setEditingId} savingOpportunity={savingOpportunity} message={opportunityMessage} setMessage={setOpportunityMessage} loading={loading} loadError={opportunityLoadError} onReload={loadAdminData} onFieldChange={updateOpportunityField} onSubmit={saveOpportunity} opportunities={opportunities} t={t} /></div>}
+        {activeView === 'opportunities' && <div className="space-y-6"><ReviewSection title={t('admin.applications')} empty={t('admin.view.noApplications')} count={applications.length} countLabel={t('admin.view.count', { count: applications.length })}>{applications.map((item) => <ReviewItem key={item.id} title={t('admin.opportunityApplication')} subtitle={t('admin.submittedBy', { date: new Date(item.created_at).toLocaleString(language), user: item.user_id })} status={item.status} options={['under_review', 'accepted', 'rejected']} onStatus={(status) => changeStatus('opportunity_applications', item.id, status)} details={<><p><strong>{t('admin.grade')}</strong> {item.grade_level}</p><p><strong>{t('admin.motivation')}</strong> {item.motivation}</p><p><strong>{t('admin.experience')}</strong> {item.relevant_experience || t('admin.notProvided')}</p><p><strong>{t('admin.skills')}</strong> {item.skills || t('admin.notProvided')}</p><p><strong>{t('admin.achievements')}</strong> {item.achievements || t('admin.notProvided')}</p><p><strong>{t('admin.availability')}</strong> {item.availability}</p><p><strong>{t('admin.opportunityQuestions')}</strong> {Object.keys(item.responses || {}).length ? JSON.stringify(item.responses) : t('admin.none')}</p></>} />)}</ReviewSection><OpportunityManager opportunity={opportunity} setOpportunity={setOpportunity} editingId={editingId} setEditingId={setEditingId} savingOpportunity={savingOpportunity} fieldErrors={opportunityFieldErrors} setFieldErrors={setOpportunityFieldErrors} message={opportunityMessage} setMessage={setOpportunityMessage} loading={loading} loadError={opportunityLoadError} onReload={loadAdminData} onFieldChange={updateOpportunityField} onSubmit={saveOpportunity} opportunities={opportunities} t={t} /></div>}
         {activeView === 'consultant-applications' && <ConsultantApplicationsSection applications={consultantApplications} invitationStatuses={consultantInvitationStatuses} loadError={consultantLoadError} invitationLoadError={consultantInvitationLoadError} loading={loading} onReview={reviewConsultantApplication} onInvite={inviteConsultantApplication} onMarkInvitationSent={markInvitationSent} onFailInvitation={failInvitation} />}
         {(activeView === 'essay-content' || activeView === 'sat-content') && <AdminLearningContent type={activeView} essays={essayExamples} questions={practiceQuestions} onReload={loadAdminData} loading={loading} loadError={contentLoadError} />}
       </div>
@@ -277,18 +290,20 @@ function Overview({ consultations, pending, dataLoadError, setActiveView, t }) {
   </>
 }
 
-function OpportunityManager({ opportunity, setOpportunity, editingId, setEditingId, savingOpportunity, message, setMessage, loading, loadError, onReload, onFieldChange, onSubmit, opportunities, t }) {
+function OpportunityManager({ opportunity, setOpportunity, editingId, setEditingId, savingOpportunity, fieldErrors, setFieldErrors, message, setMessage, loading, loadError, onReload, onFieldChange, onSubmit, opportunities, t }) {
   const formRef = useRef(null)
   const focusForm = () => focusContentForm(formRef.current)
   const startCreate = () => {
     setOpportunity(emptyOpportunity)
     setEditingId(null)
+    setFieldErrors({})
     setMessage('')
     focusForm()
   }
   const startEdit = (item) => {
     setEditingId(item.id)
     setOpportunity({ ...emptyOpportunity, ...item, deadline: item.deadline || '', location_details: item.location_details || '', opportunity_type: item.opportunity_type || '', location_scope: item.location_scope || '', work_arrangement: item.work_arrangement || '', compensation_type: item.compensation_type || '', field_of_interest: item.field_of_interest || '', application_questions: (item.application_questions || []).join('\n') })
+    setFieldErrors({})
     setMessage('')
     focusForm()
   }
@@ -306,22 +321,30 @@ function OpportunityManager({ opportunity, setOpportunity, editingId, setEditing
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="opportunity-form-heading" className="text-2xl font-semibold">{t(editingId ? 'admin.edit' : 'admin.createOpportunity')}</h2></div>
       {savingOpportunity && <p role="status" aria-live="polite" className="mt-4 text-sm text-slate-600">{t('admin.saving')}</p>}
       {message && <p role="status" aria-live="polite" className="mt-4 text-sm text-emerald-800">{message}</p>}
-      <form onSubmit={onSubmit} className="mt-5 grid gap-4 md:grid-cols-2"><AdminInput label={t('admin.titleField')} name="title" value={opportunity.title} onChange={onFieldChange} required /><AdminInput label={t('admin.organization')} name="organization" value={opportunity.organization} onChange={onFieldChange} required /><AdminInput label={t('admin.officialUrl')} name="official_url" type="url" value={opportunity.official_url} onChange={onFieldChange} required /><AdminInput label={t('admin.deadline')} name="deadline" type="date" value={opportunity.deadline} onChange={onFieldChange} /><AdminTextArea label={t('admin.summary')} name="summary" value={opportunity.summary} onChange={onFieldChange} required /><AdminTextArea label={t('admin.eligibility')} name="eligibility" value={opportunity.eligibility} onChange={onFieldChange} required />
-        <AdminSelect label={t('admin.opMeta.type')} name="opportunity_type" value={opportunity.opportunity_type} onChange={onFieldChange} t={t} options={ [['volunteering', 'op.discovery.volunteering'], ['internship', 'op.discovery.internship']]} />
-        <AdminSelect label={t('admin.opMeta.locationScope')} name="location_scope" value={opportunity.location_scope} onChange={onFieldChange} t={t} options={[['ethiopia', 'op.discovery.ethiopia'], ['international', 'op.discovery.international'], ['remote', 'op.discovery.remote']]} />
-        <AdminInput label={t('admin.opMeta.locationDetails')} name="location_details" value={opportunity.location_details} onChange={onFieldChange} maxLength={240} />
-        <AdminSelect label={t('admin.opMeta.work')} name="work_arrangement" value={opportunity.work_arrangement} onChange={onFieldChange} t={t} options={[['remote', 'op.discovery.remote'], ['in_person', 'op.discovery.inPerson'], ['hybrid', 'op.discovery.hybrid']]} />
-        <AdminSelect label={t('admin.opMeta.compensation')} name="compensation_type" value={opportunity.compensation_type} onChange={onFieldChange} t={t} options={[['paid', 'op.discovery.paid'], ['voluntary_unpaid', 'op.discovery.unpaid'], ['expenses_stipend', 'op.discovery.expenses']]} />
-        <AdminSelect label={t('admin.opMeta.field')} name="field_of_interest" value={opportunity.field_of_interest} onChange={onFieldChange} t={t} options={[['technology', 'op.discovery.technology'], ['education', 'op.discovery.education'], ['environment_community', 'op.discovery.environment'], ['business_entrepreneurship', 'op.discovery.business'], ['health_science', 'op.discovery.health'], ['other', 'op.discovery.other']]} />
-        <AdminTextArea label={t('admin.questions')} name="application_questions" value={opportunity.application_questions} onChange={onFieldChange} /><label className="text-sm font-semibold text-slate-700">{t('admin.publicationStatus')}<select className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal" name="publication_status" value={opportunity.publication_status} onChange={onFieldChange}><option value="draft">{t('admin.draft')}</option><option value="published">{t('admin.published')}</option><option value="archived">{t('admin.archived')}</option></select></label><div className="flex flex-wrap items-center gap-3 md:col-span-2"><button disabled={savingOpportunity} className="rounded-full bg-[var(--color-forest)] px-5 py-3 font-semibold text-white hover:bg-[var(--color-forest-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:opacity-60">{savingOpportunity ? t('admin.saving') : editingId ? t('admin.saveChanges') : t('admin.createOpportunity')}</button>{editingId && <button type="button" onClick={startCreate} className="rounded-full border border-[var(--color-border-strong)] px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">{t('admin.cancelEdit')}</button>}</div>
+      <form onSubmit={onSubmit} className="mt-5 grid gap-4 md:grid-cols-2">
+        <AdminInput label={t('admin.titleField')} name="title" value={opportunity.title} onChange={onFieldChange} error={fieldErrors.title} required />
+        <AdminInput label={t('admin.organization')} name="organization" value={opportunity.organization} onChange={onFieldChange} error={fieldErrors.organization} required />
+        <AdminInput label={t('admin.officialUrl')} name="official_url" type="url" value={opportunity.official_url} onChange={onFieldChange} error={fieldErrors.official_url} required />
+        <AdminInput label={t('admin.deadline')} name="deadline" type="date" value={opportunity.deadline} onChange={onFieldChange} error={fieldErrors.deadline} />
+        <AdminTextArea label={t('admin.summary')} name="summary" value={opportunity.summary} onChange={onFieldChange} error={fieldErrors.summary} required />
+        <AdminTextArea label={t('admin.eligibility')} name="eligibility" value={opportunity.eligibility} onChange={onFieldChange} error={fieldErrors.eligibility} required />
+        <AdminSelect label={t('admin.opMeta.type')} name="opportunity_type" value={opportunity.opportunity_type} onChange={onFieldChange} error={fieldErrors.opportunity_type} t={t} options={ [['volunteering', 'op.discovery.volunteering'], ['internship', 'op.discovery.internship']]} />
+        <AdminSelect label={t('admin.opMeta.locationScope')} name="location_scope" value={opportunity.location_scope} onChange={onFieldChange} error={fieldErrors.location_scope} t={t} options={[['ethiopia', 'op.discovery.ethiopia'], ['international', 'op.discovery.international'], ['remote', 'op.discovery.remote']]} />
+        <AdminInput label={t('admin.opMeta.locationDetails')} name="location_details" value={opportunity.location_details} onChange={onFieldChange} error={fieldErrors.location_details} maxLength={240} />
+        <AdminSelect label={t('admin.opMeta.work')} name="work_arrangement" value={opportunity.work_arrangement} onChange={onFieldChange} error={fieldErrors.work_arrangement} t={t} options={[['remote', 'op.discovery.remote'], ['in_person', 'op.discovery.inPerson'], ['hybrid', 'op.discovery.hybrid']]} />
+        <AdminSelect label={t('admin.opMeta.compensation')} name="compensation_type" value={opportunity.compensation_type} onChange={onFieldChange} error={fieldErrors.compensation_type} t={t} options={[['paid', 'op.discovery.paid'], ['voluntary_unpaid', 'op.discovery.unpaid'], ['expenses_stipend', 'op.discovery.expenses']]} />
+        <AdminSelect label={t('admin.opMeta.field')} name="field_of_interest" value={opportunity.field_of_interest} onChange={onFieldChange} error={fieldErrors.field_of_interest} t={t} options={[['technology', 'op.discovery.technology'], ['education', 'op.discovery.education'], ['environment_community', 'op.discovery.environment'], ['business_entrepreneurship', 'op.discovery.business'], ['health_science', 'op.discovery.health'], ['other', 'op.discovery.other']]} />
+        <AdminTextArea label={t('admin.questions')} name="application_questions" value={opportunity.application_questions} onChange={onFieldChange} error={fieldErrors.application_questions} />
+        <div className="text-sm font-semibold text-slate-700"><label htmlFor="publication_status">{t('admin.publicationStatus')}</label><select id="publication_status" className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal" name="publication_status" value={opportunity.publication_status} onChange={onFieldChange} {...getFieldErrorProps('publication_status', fieldErrors.publication_status)}><option value="draft">{t('admin.draft')}</option><option value="published">{t('admin.published')}</option><option value="archived">{t('admin.archived')}</option></select><FieldError id="publication_status" error={fieldErrors.publication_status} /></div>
+        <div className="flex flex-wrap items-center gap-3 md:col-span-2"><button disabled={savingOpportunity} className="rounded-full bg-[var(--color-forest)] px-5 py-3 font-semibold text-white hover:bg-[var(--color-forest-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)] disabled:opacity-60">{savingOpportunity ? t('admin.saving') : editingId ? t('admin.saveChanges') : t('admin.createOpportunity')}</button>{editingId && <button type="button" onClick={startCreate} className="rounded-full border border-[var(--color-border-strong)] px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-forest)]">{t('admin.cancelEdit')}</button>}</div>
       </form>
     </section>
   </>
 }
 
-function AdminInput({ label, ...props }) { return <label className="text-sm font-semibold text-slate-700">{label}<input className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 font-normal" {...props} /></label> }
-function AdminSelect({ label, name, value, onChange, options, t }) { return <label className="text-sm font-semibold text-slate-700">{label}<select name={name} value={value} onChange={onChange} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal"><option value="">{t('admin.opMeta.unknown')}</option>{options.map(([option, key]) => <option key={option} value={option}>{t(key)}</option>)}</select></label> }
-function AdminTextArea({ label, ...props }) { return <label className="text-sm font-semibold text-slate-700">{label}<textarea className="mt-2 min-h-28 w-full rounded-xl border border-slate-300 px-4 py-3 font-normal" {...props} /></label> }
+function AdminInput({ label, error, ...props }) { const generatedId = useId(); const inputId = props.name || generatedId; return <div className="text-sm font-semibold text-slate-700"><label htmlFor={inputId}>{label}</label><input id={inputId} className={`mt-2 w-full rounded-xl border px-4 py-3 font-normal ${error ? 'border-rose-600' : 'border-slate-300'}`} {...getFieldErrorProps(inputId, error)} {...props} /><FieldError id={inputId} error={error} /></div> }
+function AdminSelect({ label, name, value, onChange, options, t, error }) { return <div className="text-sm font-semibold text-slate-700"><label htmlFor={name}>{label}</label><select id={name} name={name} value={value} onChange={onChange} {...getFieldErrorProps(name, error)} className={`mt-2 w-full rounded-xl border bg-white px-4 py-3 font-normal ${error ? 'border-rose-600' : 'border-slate-300'}`}><option value="">{t('admin.opMeta.unknown')}</option>{options.map(([option, key]) => <option key={option} value={option}>{t(key)}</option>)}</select><FieldError id={name} error={error} /></div> }
+function AdminTextArea({ label, error, ...props }) { const generatedId = useId(); const inputId = props.name || generatedId; return <div className="text-sm font-semibold text-slate-700"><label htmlFor={inputId}>{label}</label><textarea id={inputId} className={`mt-2 min-h-28 w-full rounded-xl border px-4 py-3 font-normal ${error ? 'border-rose-600' : 'border-slate-300'}`} {...getFieldErrorProps(inputId, error)} {...props} /><FieldError id={inputId} error={error} /></div> }
 function ReviewSection({ title, empty, children, countLabel }) { return <section className="rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-sm sm:p-7" aria-labelledby="review-section-heading"><div className="flex flex-wrap items-center justify-between gap-3"><h2 id="review-section-heading" className="text-2xl font-semibold">{title}</h2>{countLabel && <span className="rounded-full bg-[var(--color-canvas)] px-3 py-1 text-xs font-semibold text-slate-600">{countLabel}</span>}</div><div className="mt-5 space-y-4">{children || <p className="rounded-2xl bg-[var(--color-canvas)] p-4 text-sm text-slate-600">{empty}</p>}</div></section> }
 function ReviewItem({ title, subtitle, status, options, onStatus, details, actions }) { const [open, setOpen] = useState(false); const { t } = useLanguage(); return <article className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas)] p-4"><div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><h3 className="font-semibold">{title}</h3><p className="mt-1 break-words text-sm text-slate-600">{subtitle}</p><p className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${statusTone(status)}`}>{t('admin.review', { status: formatStatus(status, t) })}</p></div><div className="flex flex-wrap items-center gap-2">{actions}<button type="button" onClick={() => setOpen((value) => !value)} className="rounded-full border border-[var(--color-border-strong)] bg-white px-3 py-2 text-sm font-semibold">{open ? t('admin.hideDetails') : t('admin.viewDetails')}</button><select aria-label={t('admin.changeStatus', { title })} value={status} onChange={(event) => onStatus(event.target.value)} className="max-w-full rounded-full border border-[var(--color-border-strong)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-forest)]"><option value={status}>{formatStatus(status, t)}</option>{options.filter((option) => option !== status).map((option) => <option key={option} value={option}>{formatStatus(option, t)}</option>)}</select></div></div>{open && <div className="mt-4 space-y-2 border-t border-[var(--color-border)] pt-4 text-sm leading-6 text-slate-700">{details}</div>}</article> }
 function formatStatus(status, t) { return t(`status.${status}`) || status }

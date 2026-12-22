@@ -12,7 +12,8 @@
     "worker:consultation-reminders": "node src/workers/consultation-reminders.js",
     "historical-import:dry-run": "node src/workers/historical-import-dry-run.js",
     "test": "node --test",
-    "admin:create": "node prisma/admin-create.js"
+    "admin:create": "node prisma/admin-create.js",
+    "admin:manage": "node prisma/admin-manage.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -21,12 +22,12 @@
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.3",
-    "nodemailer": "^7.0.7",
+    "nodemailer": "^11.1.0",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "prisma": "^7.10.1"
+    "prisma": "^6.19.3"
   },
   "allowScripts": {
     "prisma@7.10.1": true,
