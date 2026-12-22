@@ -35,6 +35,24 @@ test('database CA certificate path is parsed for API and worker runtime', () => 
   )
 })
 
+test('database CA base64 PEM is parsed for API and worker runtime', () => {
+  const caCertificateBase64 = 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0t'
+  assert.equal(
+    parseEnvironment({
+      ...requiredEnvironment,
+      DATABASE_CA_CERT_PEM_BASE64: caCertificateBase64,
+    }).databaseCaCertificateBase64,
+    caCertificateBase64,
+  )
+  assert.equal(
+    parseWorkerEnvironment({
+      ...requiredEnvironment,
+      DATABASE_CA_CERT_PEM_BASE64: caCertificateBase64,
+    }).databaseCaCertificateBase64,
+    caCertificateBase64,
+  )
+})
+
 test('production cookies are secure, including SameSite=None', () => {
   const config = parseEnvironment({
     ...requiredEnvironment,

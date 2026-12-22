@@ -4,6 +4,27 @@ const fs = require("node:fs");
 const tls = require("node:tls");
 const { Client } = require("pg");
 const CA_CERTIFICATE_PATH = process.env.DATABASE_CA_CERT_PATH;
+const CA_CERTIFICATE_BASE64 = process.env.DATABASE_CA_CERT_PEM_BASE64;
+
+function resolveCertificate() {
+  if (CA_CERTIFICATE_PATH && CA_CERTIFICATE_BASE64) {
+    throw new Error();
+  }
+  if (CA_CERTIFICATE_BASE64) {
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(CA_CERTIFICATE_BASE64)) {
+      throw new Error();
+    }
+    const certificate = Buffer.from(CA_CERTIFICATE_BASE64, "base64").toString("utf8");
+    if (!certificate.includes("-----BEGIN CERTIFICATE-----")
+      || !certificate.includes("-----END CERTIFICATE-----")
+      || /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(certificate)) {
+      throw new Error();
+    }
+    return certificate;
+  }
+  if (!CA_CERTIFICATE_PATH) throw new Error();
+  return fs.readFileSync(CA_CERTIFICATE_PATH, "utf8");
+}
 
 function connectionStringWithoutSslParameters(connectionString) {
   const parsed = new URL(connectionString);
@@ -24,9 +45,7 @@ async function verifyIdentity(environmentVariable, expectedRole) {
   try {
     const connectionString = process.env[environmentVariable];
     if (!connectionString) throw new Error();
-    if (!CA_CERTIFICATE_PATH) throw new Error();
-
-    const ca = fs.readFileSync(CA_CERTIFICATE_PATH, "utf8");
+    const ca = resolveCertificate();
     client = new Client({
       connectionString: connectionStringWithoutSslParameters(connectionString),
       connectionTimeoutMillis: 10_000,

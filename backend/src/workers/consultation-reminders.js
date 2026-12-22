@@ -9,6 +9,7 @@ const config = loadWorkerEnvironment()
 const prisma = createPrismaClient(config.databaseUrl, {
   poolMaximum: config.databasePoolMaximum,
   caCertificatePath: config.databaseCaCertificatePath,
+  caCertificateBase64: config.databaseCaCertificateBase64,
 })
 const consultationsRepository = new ConsultationsRepository(prisma)
 const emailProvider = new SmtpReminderEmailProvider(config.smtp)

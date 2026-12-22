@@ -332,6 +332,7 @@ export async function runAdminManage({
   args = process.argv.slice(2),
   databaseUrl = process.env.DIRECT_DATABASE_URL,
   caCertificatePath = process.env.DATABASE_CA_CERT_PATH,
+  caCertificateBase64 = process.env.DATABASE_CA_CERT_PEM_BASE64,
 } = {}) {
   if (args.length > 0) {
     errorOutput.write('This command does not accept command-line arguments.\n')
@@ -350,7 +351,11 @@ export async function runAdminManage({
   let succeeded = false
   try {
     prisma = prismaFactory(databaseUrl, caCertificatePath
-      ? { caCertificatePath }
+      || caCertificateBase64
+      ? {
+          caCertificatePath: caCertificatePath || undefined,
+          caCertificateBase64: caCertificateBase64 || undefined,
+        }
       : undefined)
     const terminal = createInterface({ input, output })
 
